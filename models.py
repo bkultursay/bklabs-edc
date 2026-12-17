@@ -3,7 +3,20 @@ from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Foreig
 from sqlalchemy.orm import relationship
 from database import Base
 
-# 1. KULLANICILAR TABLOSU (email alanı eklendi)
+
+# 0. MERKEZLER (SITES) TABLOSU
+class Site(Base):
+    __tablename__ = "sites"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    users = relationship("User", back_populates="site")
+    cases = relationship("Case", back_populates="site")
+
+
+# 1. KULLANICILAR TABLOSU
 class User(Base):
     __tablename__ = "users"
 
@@ -12,11 +25,33 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     full_name = Column(String, nullable=False)
-    role = Column(String, default="researcher")  # 'admin' veya 'researcher'
-    center = Column(String, nullable=True)  # Kullanıcının bağlı olduğu merkez (admin atar)
+    phone = Column(String, nullable=True)
+    role = Column(String, default="researcher")  # 'admin' (super_admin) veya 'researcher' (data_entry)
+    center = Column(String, nullable=True)       # Eski metin alanı (geçiş uyumluluğu için)
+    site_id = Column(Integer, ForeignKey("sites.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    site = relationship("Site", back_populates="users")
     memberships = relationship("ProjectMember", back_populates="user")
+
+
+# 1.5. TEK KULLANIMLIK DAVET BAĞLANTILARI
+class InviteToken(Base):
+    __tablename__ = "invite_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token = Column(String, unique=True, index=True, nullable=False)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    site_id = Column(Integer, ForeignKey("sites.id"), nullable=False)
+    email = Column(String, nullable=True)  # Opsiyonel bilgi notu
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    used_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    project = relationship("Project")
+    site = relationship("Site")
 
 
 # 2. PROJELER (ÇALIŞMALAR) TABLOSU
@@ -27,13 +62,11 @@ class Project(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     is_longitudinal = Column(Boolean, default=False)
-    # True ise admin onayıyla farklı merkezler de birbirinin vakalarını görebilir
     allow_peer_view = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
     visits = relationship("Visit", back_populates="project", cascade="all, delete-orphan")
-    # Yalnızca arşivlenmemiş bölümler
     sections = relationship(
         "Section", back_populates="project", cascade="all, delete-orphan", order_by="Section.order_index",
         primaryjoin="and_(Project.id == Section.project_id, Section.is_archived == False)",
@@ -78,7 +111,6 @@ class Section(Base):
     is_archived = Column(Boolean, default=False, nullable=False, server_default="0")
 
     project = relationship("Project", back_populates="sections")
-    # Yalnızca arşivlenmemiş değişkenler
     variables = relationship(
         "Variable", back_populates="section", cascade="all, delete-orphan", order_by="Variable.order_index",
         primaryjoin="and_(Section.id == Variable.section_id, Variable.is_archived == False)",
@@ -94,7 +126,7 @@ class Variable(Base):
     var_name = Column(String, nullable=False)
     label = Column(String, nullable=False)
     unit = Column(String, nullable=True)
-    var_type = Column(String, nullable=False)       # numeric, single_choice, multi_choice, date, calculated, text
+    var_type = Column(String, nullable=False)
     choices_json = Column(Text, nullable=True)
     min_val = Column(Float, nullable=True)
     max_val = Column(Float, nullable=True)
@@ -114,12 +146,14 @@ class Case(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     case_code = Column(String, nullable=False)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
-    center = Column(String, nullable=True)  # Vakanın ait olduğu merkez
+    center = Column(String, nullable=True)  # Eski metin alanı (geçiş uyumluluğu için)
+    site_id = Column(Integer, ForeignKey("sites.id"), nullable=True)
     is_locked = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     project = relationship("Project", back_populates="cases")
     creator = relationship("User")
+    site = relationship("Site", back_populates="cases")
     values = relationship("CaseValue", back_populates="case", cascade="all, delete-orphan")
 
     __table_args__ = (UniqueConstraint("project_id", "case_code", name="uq_project_case_code"),)

@@ -95,6 +95,19 @@
         <div class="max-w-4xl mx-auto">
 
             <!-- Üst Bilgi Barı ve Kilit Kontrolü -->
+
+            {% if case.is_locked %}
+            <div class="mb-4 px-4 py-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-2.5 text-xs text-[#e43631]">
+                <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+                <div>
+                    <span class="font-semibold">Kilitli Kayıt</span> — Bu vaka kilitlenmiştir; düzenleme yapılamaz.
+                    {% if user.role == 'admin' %}
+                    Kilidi açmak için üstteki kilit butonunu kullanabilirsiniz.
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
             <div class="bg-white border border-slate-200 rounded-lg p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <div class="flex items-center space-x-2.5">
@@ -420,7 +433,10 @@
         });
     </script>
     <script>
-    lucide.createIcons();
-</script>
+        lucide.createIcons();
+        document.body.addEventListener('htmx:afterSwap', () => {
+            lucide.createIcons();
+        });
+    </script>
 </body>
 </html>

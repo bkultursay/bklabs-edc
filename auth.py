@@ -1,6 +1,7 @@
 import os
 import secrets
 import sys
+import time
 from fastapi import Request, Depends
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
@@ -8,13 +9,13 @@ from itsdangerous import URLSafeSerializer, BadSignature
 from database import get_db
 import models
 
-# Şifre hashleme motoru (ekstra C derlemesi gerektirmeyen güvenli standart)
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+
+SESSION_IDLE_SECONDS = 30 * 60          # 30 dakika hareketsizlik
+SESSION_ABSOLUTE_SECONDS = 12 * 60 * 60  # 12 saat mutlak oturum süresi
 
 
 def _load_env_file():
-    """Lokal kullanım için: proje klasöründeki .env dosyasını okur (git'e eklenmez).
-    Render'da .env yerine Environment sekmesindeki değişkenler kullanılır."""
     base = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
     path = os.path.join(base, ".env")
     if not os.path.exists(path):
@@ -30,8 +31,6 @@ def _load_env_file():
 
 _load_env_file()
 
-# Tarayıcı çerezini (cookie) imzalamak için gizli anahtar.
-# SECRET_KEY tanımlı değilse rastgele üretilir (her yeniden başlatmada oturumlar kapanır).
 SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 serializer = URLSafeSerializer(SECRET_KEY, salt="session-cookie")
 
@@ -44,25 +43,43 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def create_session_token(user_id: int) -> str:
-    return serializer.dumps({"user_id": user_id})
+def create_session_token(user_id: int, login_at: float = None) -> str:
+    now = time.time()
+    return serializer.dumps({
+        "user_id": user_id,
+        "login_at": login_at if login_at is not None else now,
+        "last_active": now,
+    })
+
+
+def decode_session_token(token: str):
+    """Geçerliyse payload sözlüğünü döner, süresi dolmuş veya bozuksa None döner."""
+    try:
+        data = serializer.loads(token)
+        now = time.time()
+        login_at = float(data.get("login_at", 0))
+        last_active = float(data.get("last_active", 0))
+        if now - login_at > SESSION_ABSOLUTE_SECONDS:
+            return None
+        if now - last_active > SESSION_IDLE_SECONDS:
+            return None
+        return data
+    except (BadSignature, ValueError, TypeError):
+        return None
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)):
-    """Tarayıcıdaki çerezden giriş yapmış kullanıcıyı bulur."""
     token = request.cookies.get("session_token")
     if not token:
         return None
-    try:
-        data = serializer.loads(token)
-        user_id = data.get("user_id")
-        return db.query(models.User).filter(models.User.id == user_id).first()
-    except BadSignature:
+    data = decode_session_token(token)
+    if not data:
         return None
+    user_id = data.get("user_id")
+    return db.query(models.User).filter(models.User.id == user_id).first()
 
 
 def ensure_admin_exists(db: Session):
-    """Sistem ilk açıldığında admin kullanıcısı yoksa otomatik oluşturur."""
     admin_user = db.query(models.User).filter(models.User.username == "admin").first()
     if not admin_user:
         admin_password = os.environ.get("ADMIN_PASSWORD")

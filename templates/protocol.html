@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | Protokol &amp; Kriterler - {{ project.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html { font-size: 19px; }
+        body {
+            background-color: #f8fafc;
+            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    <!-- SOL SABİT MENÜ (HİBRİT PROJE BAĞLAMI) -->
+    {% set active_nav = 'protocol' %}
+{% include '_project_sidebar.html' %}
+
+    <!-- SAĞ ANA ÇALIŞMA ALANI -->
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+        <div class="max-w-5xl mx-auto space-y-5">
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Protokol &amp; Kriterler</h2>
+                    <p class="text-xs text-slate-500">{{ project.title }} &middot; PID {{ project.id }}</p>
+                </div>
+                {% if user.role == 'admin' %}
+                <button type="button" onclick="toggleEditMode()" id="toggle-edit-btn"
+                    class="inline-flex items-center px-3.5 py-1.5 border border-[#377eb8] text-[#377eb8] bg-white hover:bg-blue-50 text-xs font-medium rounded transition">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5 mr-1.5"></i>
+                    <span>Protokolü Düzenle</span>
+                </button>
+                {% endif %}
+            </div>
+
+            {% if saved %}
+            <div class="px-4 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                <span>Protokol bilgileri ve akış şeması kaydedildi.</span>
+            </div>
+            {% endif %}
+
+            <!-- GÖRÜNTÜLEME MODU -->
+            <div id="protocol-view" class="space-y-4">
+                {% if protocol.summary %}
+                <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Çalışma Özeti</h3>
+                    <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ protocol.summary }}</p>
+                </div>
+                {% endif %}
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Dahil Edilme -->
+                    <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700">Dahil Edilme Kriterleri</h3>
+                        </div>
+                        {% if inclusion_items %}
+                        <ul class="space-y-2 text-xs text-slate-700">
+                            {% for item in inclusion_items %}
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0"></i>
+                                <span>{{ item }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <p class="text-xs text-slate-400">Henüz dahil edilme kriteri eklenmedi.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Dışlama -->
+                    <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#e43631]"></span>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700">Dışlama Kriterleri</h3>
+                        </div>
+                        {% if exclusion_items %}
+                        <ul class="space-y-2 text-xs text-slate-700">
+                            {% for item in exclusion_items %}
+                            <li class="flex items-start gap-2">
+                                <i data-lucide="x" class="w-3.5 h-3.5 text-[#e43631] mt-0.5 shrink-0"></i>
+                                <span>{{ item }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <p class="text-xs text-slate-400">Henüz dışlama kriteri eklenmedi.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Akış Şeması -->
+                <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Çalışma Akış Şeması</h3>
+                    {% if protocol.image_url %}
+                    <div class="border border-slate-100 rounded-lg overflow-hidden bg-slate-50 flex justify-center p-2">
+                        <img src="{{ protocol.image_url }}" alt="Çalışma Akış Şeması" class="max-h-[600px] w-auto object-contain rounded">
+                    </div>
+                    {% else %}
+                    <div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">
+                        Henüz bir akış şeması görseli yüklenmedi.
+                        {% if user.role == 'admin' %}Sağ üstteki <strong>"Protokolü Düzenle"</strong> butonuyla PNG/JPG/SVG yükleyebilirsiniz.{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- DÜZENLEME MODU (SADECE ADMIN) -->
+            {% if user.role == 'admin' %}
+            <form id="protocol-edit" action="/project/{{ project.id }}/protocol/save" method="POST" enctype="multipart/form-data"
+                class="hidden bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-4 text-xs">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Çalışma Özeti</label>
+                    <textarea name="summary" rows="3" placeholder="Çalışmanın amacı, tasarımı ve veri girişi için kısa hatırlatmalar..."
+                        class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">{{ protocol.summary }}</textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Dahil Edilme Kriterleri <span class="text-slate-400 font-normal">(Her satıra bir madde)</span></label>
+                        <textarea name="inclusion" rows="6" placeholder="18 yaş ve üzeri hastalar&#10;Akut koroner sendrom tanısı..."
+                            class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">{{ protocol.inclusion }}</textarea>
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Dışlama Kriterleri <span class="text-slate-400 font-normal">(Her satıra bir madde)</span></label>
+                        <textarea name="exclusion" rows="6" placeholder="Onam vermeyen hastalar&#10;Eksik bazal EKG..."
+                            class="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">{{ protocol.exclusion }}</textarea>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block font-medium text-slate-700 mb-1">Akış Şeması Görseli <span class="text-slate-400 font-normal">(PNG, JPG, WEBP veya SVG)</span></label>
+                    <input type="file" name="flowchart" accept=".png,.jpg,.jpeg,.webp,.svg"
+                        class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slate-300 file:text-xs file:font-medium file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100">
+                    {% if protocol.image_url %}
+                    <label class="inline-flex items-center gap-1.5 mt-2 text-[#e43631] cursor-pointer">
+                        <input type="checkbox" name="remove_image" value="1" class="rounded">
+                        <span>Mevcut görseli kaldır</span>
+                    </label>
+                    {% endif %}
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="toggleEditMode()" class="px-3.5 py-1.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50">İptal</button>
+                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm">Kaydet</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </main>
+
+    <script>
+        function toggleEditMode() {
+            const view = document.getElementById('protocol-view');
+            const edit = document.getElementById('protocol-edit');
+            const btn = document.getElementById('toggle-edit-btn');
+            if (!edit) return;
+            const editing = edit.classList.contains('hidden');
+            edit.classList.toggle('hidden', !editing);
+            view.classList.toggle('hidden', editing);
+            btn.querySelector('span').textContent = editing ? 'Görüntülemeye Dön' : 'Protokolü Düzenle';
+        }
+        lucide.createIcons();
+    </script>
+</body>
+</html>

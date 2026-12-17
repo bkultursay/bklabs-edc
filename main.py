@@ -2,22 +2,26 @@ import io
 import csv
 import json
 import math
-from datetime import date
-from urllib.parse import quote
-from sqlalchemy import and_, or_
+import os
+import secrets
+import sys
 import zipfile
-import pandas as pd
-import stats_engine
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import List, Optional
+from urllib.parse import quote
+
+import pandas as pd
 from fastapi import FastAPI, Request, Form, Depends, Query, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from fastapi import File, UploadFile
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
+import auth
 import database
 import models
-import auth
+import stats_engine
 
 # Veritabanı tablolarını oluştur ve varsayılan admin hesabını hazırla
 models.Base.metadata.create_all(bind=database.engine)
@@ -26,8 +30,6 @@ with database.SessionLocal() as db:
     auth.ensure_admin_exists(db)
 
 app = FastAPI(title="BKLabs Clinical EDC")
-import os
-import sys
 
 if getattr(sys, 'frozen', False):
     RESOURCE_DIR = sys._MEIPASS
@@ -36,6 +38,115 @@ else:
 
 templates = Jinja2Templates(directory=os.path.join(RESOURCE_DIR, "templates"))
 
+PROTOCOL_DIR = os.path.join("static", "protocols")
+os.makedirs(PROTOCOL_DIR, exist_ok=True)
+
+def _protocol_json_path(project_id: int) -> str:
+    return os.path.join(PROTOCOL_DIR, f"project_{project_id}.json")
+
+
+def _load_protocol(project_id: int) -> dict:
+    path = _protocol_json_path(project_id)
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {
+        "summary": "",
+        "inclusion": "",
+        "exclusion": "",
+        "image_url": ""
+    }
+
+@app.get("/project/{project_id}/protocol", response_class=HTMLResponse)
+def view_protocol(
+    project_id: int,
+    request: Request,
+    saved: Optional[str] = None,
+    db: Session = Depends(database.get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project or not _has_project_access(user, project, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    protocol = _load_protocol(project.id)
+    inclusion_items = [line.strip() for line in (protocol.get("inclusion") or "").splitlines() if line.strip()]
+    exclusion_items = [line.strip() for line in (protocol.get("exclusion") or "").splitlines() if line.strip()]
+
+    return templates.TemplateResponse(
+        "protocol.html",
+        {
+            "request": request,
+            "user": user,
+            "project": project,
+            "protocol": protocol,
+            "inclusion_items": inclusion_items,
+            "exclusion_items": exclusion_items,
+            "saved": saved == "1"
+        }
+    )
+
+
+@app.post("/project/{project_id}/protocol/save")
+async def save_protocol(
+    project_id: int,
+    request: Request,
+    summary: str = Form(""),
+    inclusion: str = Form(""),
+    exclusion: str = Form(""),
+    flowchart: Optional[UploadFile] = File(None),
+    remove_image: Optional[str] = Form(None),
+    db: Session = Depends(database.get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project:
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    protocol = _load_protocol(project.id)
+    protocol["summary"] = summary.strip()
+    protocol["inclusion"] = inclusion.strip()
+    protocol["exclusion"] = exclusion.strip()
+
+    if remove_image == "1":
+        protocol["image_url"] = ""
+
+    if flowchart and flowchart.filename:
+        ext = os.path.splitext(flowchart.filename)[1].lower()
+        if ext in [".png", ".jpg", ".jpeg", ".webp", ".svg"]:
+            filename = f"project_{project.id}_flow{ext}"
+            save_path = os.path.join(PROTOCOL_DIR, filename)
+            content = await flowchart.read()
+            with open(save_path, "wb") as f:
+                f.write(content)
+            protocol["image_url"] = f"/static/protocols/{filename}"
+
+    with open(_protocol_json_path(project.id), "w", encoding="utf-8") as f:
+        json.dump(protocol, f, ensure_ascii=False, indent=2)
+
+    return RedirectResponse(url=f"/project/{project.id}/protocol?saved=1", status_code=303)
+
+
+@app.middleware("http")
+async def refresh_session_middleware(request: Request, call_next):
+    """Her geçerli istekte last_active süresini yeniler (30 dk hareketsizlik / 12 saat mutlak)."""
+    response = await call_next(request)
+    token = request.cookies.get("session_token")
+    if token and request.url.path != "/logout":
+        data = auth.decode_session_token(token)
+        if data:
+            new_token = auth.create_session_token(data["user_id"], login_at=data["login_at"])
+            response.set_cookie(key="session_token", value=new_token, httponly=True, samesite="lax")
+    return response
 
 
 def _get_user_initials(full_name: str) -> str:
@@ -59,21 +170,26 @@ def _has_project_access(user: models.User, project: models.Project, db: Session)
 
 
 def _visible_cases(user: models.User, project: models.Project, db: Session):
-    """Kullanıcının bu projede görebileceği vakalar. Vaka okuyan her yer bunu kullanmalı.
-    - Admin: hepsi
-    - Araştırmacı: kendi merkezinin vakaları (+ henüz merkeze bağlanmamış kendi vakaları)
-    - Admin merkezler arası görünümü açtıysa: projedeki tüm vakalar
-    """
+    """Kullanıcının bu projede görebileceği vakalar."""
     query = db.query(models.Case).filter(models.Case.project_id == project.id)
     if user.role == "admin" or project.allow_peer_view:
         return query
-    own_unassigned = and_(models.Case.created_by == user.id, models.Case.center.is_(None))
-    if user.center:
-        return query.filter(or_(models.Case.center == user.center, own_unassigned))
+    own_unassigned = and_(models.Case.created_by == user.id, models.Case.site_id.is_(None))
+    if user.site_id:
+        return query.filter(or_(models.Case.site_id == user.site_id, own_unassigned))
     return query.filter(own_unassigned)
 
 
-# 1. ANA SAYFA VE GİRİŞ / KAYIT EKRANI
+def _can_edit_case(user: models.User, case: models.Case) -> bool:
+    """Admin her vakayı; veri girişçisi ise kendi merkezindeki (veya kendi oluşturduğu) vakayı düzenleyebilir."""
+    if user.role == "admin":
+        return True
+    if user.site_id and case.site_id == user.site_id:
+        return True
+    return case.created_by == user.id
+
+
+# 1. ANA SAYFA VE GİRİŞ / DAVETLE KAYIT EKRANI
 @app.get("/", response_class=HTMLResponse)
 def root(request: Request, db: Session = Depends(database.get_db)):
     user = auth.get_current_user(request, db)
@@ -102,41 +218,92 @@ def login(
     return response
 
 
-@app.post("/register", response_class=HTMLResponse)
-def register(
+@app.get("/register", response_class=HTMLResponse)
+def register_page(
     request: Request,
+    token: Optional[str] = Query(None),
+    db: Session = Depends(database.get_db),
+):
+    if not token:
+        return templates.TemplateResponse(
+            "login.html",
+            {"request": request, "error": "Bu platform sadece davet ile erişilebilir. Geçerli bir davet bağlantısı gereklidir."},
+        )
+
+    invite = (
+        db.query(models.InviteToken)
+        .filter(models.InviteToken.token == token.strip())
+        .first()
+    )
+    if not invite or invite.used_at is not None or invite.expires_at < datetime.utcnow():
+        return templates.TemplateResponse(
+            "login.html",
+            {"request": request, "error": "Davet bağlantısı geçersiz, daha önce kullanılmış veya süresi dolmuş."},
+        )
+
+    return templates.TemplateResponse(
+        "register_invite.html",
+        {"request": request, "invite": invite},
+    )
+
+
+@app.post("/register", response_class=HTMLResponse)
+def register_with_invite(
+    request: Request,
+    token: str = Form(...),
     full_name: str = Form(...),
     email: str = Form(...),
+    phone: str = Form(""),
     username: str = Form(...),
     password: str = Form(...),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
 ):
+    invite = (
+        db.query(models.InviteToken)
+        .filter(models.InviteToken.token == token.strip())
+        .first()
+    )
+    if not invite or invite.used_at is not None or invite.expires_at < datetime.utcnow():
+        return templates.TemplateResponse(
+            "login.html",
+            {"request": request, "error": "Davet bağlantısı geçersiz, kullanılmış veya süresi dolmuş."},
+        )
+
     clean_username = username.strip()
     clean_email = email.strip().lower()
 
     existing_user = db.query(models.User).filter(
         (models.User.username == clean_username) | (models.User.email == clean_email)
     ).first()
-
     if existing_user:
         return templates.TemplateResponse(
-            "login.html",
-            {"request": request, "error": "Bu kullanıcı adı veya e-posta zaten kayıtlı."}
+            "register_invite.html",
+            {"request": request, "invite": invite, "error": "Bu kullanıcı adı veya e-posta zaten kayıtlı."},
         )
 
+    site = db.query(models.Site).filter(models.Site.id == invite.site_id).first()
     new_user = models.User(
         full_name=full_name.strip(),
         email=clean_email,
+        phone=phone.strip() or None,
         username=clean_username,
         password_hash=auth.hash_password(password),
-        role="researcher"
+        role="researcher",
+        site_id=invite.site_id,
+        center=site.name if site else None,
     )
     db.add(new_user)
+    db.flush()
+
+    db.add(models.ProjectMember(project_id=invite.project_id, user_id=new_user.id))
+
+    invite.used_at = datetime.utcnow()
+    invite.used_by = new_user.id
     db.commit()
 
     return templates.TemplateResponse(
         "login.html",
-        {"request": request, "success": "Kaydınız oluşturuldu. Kullanıcı adı ve şifrenizle giriş yapabilirsiniz."}
+        {"request": request, "success": "Hesabınız oluşturuldu. Kullanıcı adı ve şifrenizle giriş yapabilirsiniz."},
     )
 
 
@@ -149,7 +316,12 @@ def logout():
 
 # 2. KONTROL PANELİ (DASHBOARD)
 @app.get("/dashboard", response_class=HTMLResponse)
-def dashboard(request: Request, db: Session = Depends(database.get_db)):
+def dashboard(
+    request: Request,
+    site_error: Optional[str] = None,
+    site_msg: Optional[str] = None,
+    db: Session = Depends(database.get_db),
+):
     user = auth.get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -157,6 +329,8 @@ def dashboard(request: Request, db: Session = Depends(database.get_db)):
     if user.role == "admin":
         projects = db.query(models.Project).order_by(models.Project.created_at.desc()).all()
         all_users = db.query(models.User).order_by(models.User.created_at.desc()).all()
+        sites = db.query(models.Site).order_by(models.Site.name.asc()).all()
+        invites = db.query(models.InviteToken).order_by(models.InviteToken.created_at.desc()).limit(30).all()
     else:
         projects = (
             db.query(models.Project)
@@ -166,6 +340,8 @@ def dashboard(request: Request, db: Session = Depends(database.get_db)):
             .all()
         )
         all_users = []
+        sites = []
+        invites = []
 
     return templates.TemplateResponse(
         "dashboard.html",
@@ -173,7 +349,13 @@ def dashboard(request: Request, db: Session = Depends(database.get_db)):
             "request": request,
             "user": user,
             "projects": projects,
-            "all_users": all_users
+            "all_users": all_users,
+            "sites": sites,
+            "invites": invites,
+            "site_error": site_error,
+            "site_msg": site_msg,
+            "base_url": str(request.base_url).rstrip("/"),
+            "now": datetime.utcnow(),
         }
     )
 
@@ -207,7 +389,7 @@ def create_project(
     return RedirectResponse(url="/dashboard", status_code=303)
 
 
-# 4. PROJE ÜYELERİNİ GÜNCELLEME (SADECE ADMIN)
+# 4. PROJE ÜYELERİNİ, MERKEZLERİ VE DAVETLERİ GÜNCELLEME (SADECE ADMIN)
 @app.post("/projects/{project_id}/members")
 def update_project_members(
     project_id: int,
@@ -240,12 +422,95 @@ def toggle_cross_center(project_id: int, request: Request, db: Session = Depends
     return RedirectResponse(url="/dashboard", status_code=303)
 
 
-@app.post("/users/{user_id}/center")
-def update_user_center(
+@app.post("/sites/create")
+def create_site(
+    request: Request,
+    name: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    clean_name = " ".join(name.split())
+    if not clean_name:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez adı boş olamaz.')}#users", status_code=303)
+
+    exists = db.query(models.Site).filter(models.Site.name == clean_name).first()
+    if exists:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Bu isimde bir merkez zaten kayıtlı.')}#users", status_code=303)
+
+    db.add(models.Site(name=clean_name))
+    db.commit()
+    return RedirectResponse(url=f"/dashboard?site_msg={quote(f'{clean_name} merkezi eklendi.')}#users", status_code=303)
+
+
+@app.post("/sites/{site_id}/rename")
+def rename_site(
+    site_id: int,
+    request: Request,
+    name: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    site = db.query(models.Site).filter(models.Site.id == site_id).first()
+    if not site:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
+
+    clean_name = " ".join(name.split())
+    if not clean_name:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Yeni merkez adı boş olamaz.')}#users", status_code=303)
+
+    clash = db.query(models.Site).filter(models.Site.name == clean_name, models.Site.id != site_id).first()
+    if clash:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Bu isimde başka bir merkez zaten var.')}#users", status_code=303)
+
+    site.name = clean_name
+    # Eski center metin alanlarını da senkronize tut
+    db.query(models.User).filter(models.User.site_id == site.id).update({"center": clean_name}, synchronize_session=False)
+    db.query(models.Case).filter(models.Case.site_id == site.id).update({"center": clean_name}, synchronize_session=False)
+    db.commit()
+    return RedirectResponse(url=f"/dashboard?site_msg={quote('Merkez adı güncellendi.')}#users", status_code=303)
+
+
+@app.post("/sites/{site_id}/delete")
+def delete_site(
+    site_id: int,
+    request: Request,
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    site = db.query(models.Site).filter(models.Site.id == site_id).first()
+    if not site:
+        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
+
+    user_count = db.query(models.User).filter(models.User.site_id == site.id).count()
+    case_count = db.query(models.Case).filter(models.Case.site_id == site.id).count()
+
+    if user_count > 0 or case_count > 0:
+        msg = f"'{site.name}' silinemez: {user_count} üye ve {case_count} vaka bağlı. Önce üyeleri ve vakaları başka merkeze taşıyın."
+        return RedirectResponse(url=f"/dashboard?site_error={quote(msg)}#users", status_code=303)
+
+    # Bağlı üye/vaka yoksa bu merkeze ait davet linklerini temizleyip merkezi sil
+    db.query(models.InviteToken).filter(models.InviteToken.site_id == site.id).delete(synchronize_session=False)
+    site_name = site.name
+    db.delete(site)
+    db.commit()
+    return RedirectResponse(url=f"/dashboard?site_msg={quote(f'{site_name} merkezi silindi.')}#users", status_code=303)
+
+
+@app.post("/users/{user_id}/site")
+def update_user_site(
     user_id: int,
     request: Request,
-    center: str = Form(""),
-    db: Session = Depends(database.get_db)
+    site_id: Optional[str] = Form(None),
+    db: Session = Depends(database.get_db),
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
@@ -253,14 +518,106 @@ def update_user_center(
 
     target = db.query(models.User).filter(models.User.id == user_id).first()
     if target:
-        target.center = " ".join(center.split()) or None
-        if target.center:
-            # Kullanıcının daha önce girdiği, henüz merkezi olmayan vakalar bu merkeze bağlanır
+        sid = int(site_id) if site_id and site_id.isdigit() else None
+        site = db.query(models.Site).filter(models.Site.id == sid).first() if sid else None
+        target.site_id = site.id if site else None
+        target.center = site.name if site else None
+        if site:
             db.query(models.Case).filter(
-                models.Case.created_by == target.id, models.Case.center.is_(None)
-            ).update({"center": target.center}, synchronize_session=False)
+                models.Case.created_by == target.id, models.Case.site_id.is_(None)
+            ).update({"site_id": site.id, "center": site.name}, synchronize_session=False)
         db.commit()
     return RedirectResponse(url="/dashboard#users", status_code=303)
+
+
+@app.post("/invites/create")
+def create_invite(
+    request: Request,
+    project_id: int = Form(...),
+    site_id: int = Form(...),
+    email: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    invite = models.InviteToken(
+        token=secrets.token_urlsafe(24),
+        project_id=project_id,
+        site_id=site_id,
+        email=email.strip().lower() or None,
+        created_by=user.id,
+        expires_at=datetime.utcnow() + timedelta(days=7),
+    )
+    db.add(invite)
+    db.commit()
+    return RedirectResponse(url="/dashboard#invites", status_code=303)
+
+
+# 4.5. PROFİL VE ŞİFRE YÖNETİMİ
+@app.get("/profile", response_class=HTMLResponse)
+def profile_page(
+    request: Request,
+    saved: Optional[int] = None,
+    error: Optional[str] = None,
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    return templates.TemplateResponse(
+        "profile.html",
+        {"request": request, "user": user, "saved": (saved == 1), "error": error},
+    )
+
+
+@app.post("/profile/update")
+def update_profile(
+    request: Request,
+    full_name: str = Form(...),
+    email: str = Form(...),
+    phone: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    clean_email = email.strip().lower()
+    clash = db.query(models.User).filter(models.User.email == clean_email, models.User.id != user.id).first()
+    if clash:
+        return RedirectResponse(url=f"/profile?error={quote('Bu e-posta adresi başka bir kullanıcıda kayıtlı.')}", status_code=303)
+
+    user.full_name = full_name.strip()
+    user.email = clean_email
+    user.phone = phone.strip() or None
+    db.commit()
+    return RedirectResponse(url="/profile?saved=1", status_code=303)
+
+
+@app.post("/profile/password")
+def change_password(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    if not auth.verify_password(current_password, user.password_hash):
+        return RedirectResponse(url=f"/profile?error={quote('Mevcut şifreniz hatalı.')}", status_code=303)
+    if len(new_password) < 6:
+        return RedirectResponse(url=f"/profile?error={quote('Yeni şifre en az 6 karakter olmalıdır.')}", status_code=303)
+    if new_password != confirm_password:
+        return RedirectResponse(url=f"/profile?error={quote('Yeni şifreler birbiriyle uyuşmuyor.')}", status_code=303)
+
+    user.password_hash = auth.hash_password(new_password)
+    db.commit()
+    return RedirectResponse(url="/profile?saved=1", status_code=303)
 
 
 # ==============================================================================
@@ -408,7 +765,6 @@ def _variable_has_data(var_id: int, db: Session) -> bool:
 
 
 def _remove_variable(var: models.Variable, db: Session):
-    """Verisi olan değişken arşivlenir, hiç verisi olmayan gerçekten silinir."""
     if _variable_has_data(var.id, db):
         var.is_archived = True
     else:
@@ -664,6 +1020,7 @@ def restore_variable(
 def list_cases(
     project_id: int,
     request: Request,
+    site_id: Optional[str] = Query(None),
     error: Optional[str] = None,
     db: Session = Depends(database.get_db)
 ):
@@ -675,7 +1032,25 @@ def list_cases(
     if not project or not _has_project_access(user, project, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    cases = _visible_cases(user, project, db).order_by(models.Case.id.asc()).all()
+    base_query = _visible_cases(user, project, db)
+
+    # Merkez filtresi (Admin veya cross-center açıkken kullanılabilir)
+    sites = db.query(models.Site).order_by(models.Site.name.asc()).all()
+    selected_site_id = int(site_id) if site_id and site_id.isdigit() else None
+    selected_site = None
+    site_contacts = []
+
+    if selected_site_id:
+        selected_site = next((s for s in sites if s.id == selected_site_id), None)
+        if selected_site:
+            base_query = base_query.filter(models.Case.site_id == selected_site.id)
+            site_contacts = db.query(models.User).filter(models.User.site_id == selected_site.id).all()
+    elif user.role != "admin" and user.site_id:
+        selected_site = next((s for s in sites if s.id == user.site_id), None)
+        if selected_site:
+            site_contacts = db.query(models.User).filter(models.User.site_id == selected_site.id).all()
+
+    cases = base_query.order_by(models.Case.id.asc()).all()
 
     total_vars = sum(len(sec.variables) for sec in project.sections)
     users_map = {u.id: u.full_name for u in db.query(models.User).all()}
@@ -683,8 +1058,6 @@ def list_cases(
     cases_data = []
     locked_count = 0
     total_filled_all_cases = 0
-
-    # Bölüm bazlı genel doluluk takibi (en eksik bölümü bulmak için)
     sec_filled_totals = {sec.id: 0 for sec in project.sections}
 
     for c in cases:
@@ -726,10 +1099,9 @@ def list_cases(
             "case": c,
             "creator_name": users_map.get(c.created_by, "Bilinmiyor"),
             "section_cells": section_cells,
-            "can_edit": (user.role == "admin" or c.created_by == user.id)
+            "can_edit": _can_edit_case(user, c)
         })
 
-    # 4 kompakt özet kartı hesaplamaları
     total_cases = len(cases)
     max_possible_cells = total_cases * total_vars
     overall_percent = int(round((total_filled_all_cases / max_possible_cells) * 100)) if max_possible_cells > 0 else 0
@@ -762,11 +1134,14 @@ def list_cases(
             "project": project,
             "cases_data": cases_data,
             "stats": stats,
+            "sites": sites,
+            "selected_site_id": selected_site_id,
+            "selected_site": selected_site,
+            "site_contacts": site_contacts,
             "user_initials": _get_user_initials(user.full_name),
             "error": error
         }
     )
-
 
 @app.post("/project/{project_id}/cases/create")
 def create_case(
@@ -791,7 +1166,6 @@ def create_case(
         .first()
     )
     if existing:
-        # Başka merkezin vakasıysa kimin açtığını söyleme
         msg = f"Bu vaka kodu ({clean_code}) zaten kullanılıyor. Lütfen sonuna baş harflerinizi ekleyin."
         return RedirectResponse(
             url=f"/project/{project_id}/cases?error={quote(msg)}",
@@ -803,6 +1177,7 @@ def create_case(
         case_code=clean_code,
         created_by=user.id,
         center=user.center,
+        site_id=user.site_id,
         is_locked=False
     )
     db.add(new_case)
@@ -823,9 +1198,8 @@ def _render_case_form(
     submitted: Optional[dict] = None,
     errors: Optional[List[str]] = None,
 ):
-    can_edit = (user.role == "admin" or case.created_by == user.id)
+    can_edit = _can_edit_case(user, case)
 
-    # Mevcut değerleri sözlüğe al (hata sonrası tekrar gösterimde kullanıcının yazdıkları korunur)
     values_map = {cv.variable_id: (cv.value or "") for cv in case.values}
 
     sections_nav = []
@@ -886,7 +1260,6 @@ def _render_case_form(
 
 
 def _validate_value(var: models.Variable, value: str, range_confirmed: bool):
-    """(kaydedilecek değer, hata mesajı) döner."""
     if value == "":
         return "", None
 
@@ -965,7 +1338,7 @@ async def save_case_section(
     if not case:
         return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
 
-    can_edit = (user.role == "admin" or case.created_by == user.id)
+    can_edit = _can_edit_case(user, case)
     if not can_edit or case.is_locked:
         return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
@@ -980,7 +1353,6 @@ async def save_case_section(
     if not section:
         return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
-    # Varsayılan visit kaydını bul
     visit = db.query(models.Visit).filter(models.Visit.project_id == project_id).order_by(models.Visit.order_index).first()
     visit_id = visit.id if visit else None
 
@@ -989,7 +1361,6 @@ async def save_case_section(
     to_save = {}
     errors = []
 
-    # Önce tüm alanları doğrula; tek bir hata bile varsa hiçbir şey kaydedilmez
     for v in section.variables:
         raw_val = form_data.get(f"var_{v.id}")
         clean_val = str(raw_val).strip() if raw_val is not None else ""
@@ -1015,7 +1386,6 @@ async def save_case_section(
             db.add(models.CaseValue(case_id=case.id, visit_id=visit_id, variable_id=var_id, value=value))
     db.commit()
 
-    # Sonraki bölüme mi geçilecek yoksa aynı bölümde mi kalınacak?
     target_section_id = section_id
     if next_action == "next":
         idx = next((i for i, s in enumerate(project.sections) if s.id == section_id), None)
@@ -1040,7 +1410,6 @@ def toggle_case_lock(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    # Kilitleme ve kilit açma yalnızca admin yetkisindedir
     if user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
@@ -1051,6 +1420,7 @@ def toggle_case_lock(
 
     sec_param = f"?section_id={int(current_section_id)}" if current_section_id and current_section_id.isdigit() else ""
     return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}{sec_param}", status_code=303)
+
 
 # ==============================================================================
 # 7. R / CSV / DATA DICTIONARY (.ZIP) DIŞA AKTARMA (SADECE ADMIN + KİLİTLİ KAYITLAR)
@@ -1076,7 +1446,6 @@ def export_project_zip(
     if not project:
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    # Güvenlik: Yalnızca kilitli (is_locked == True) kayıtlar dışa aktarılabilir
     query = db.query(models.Case).filter(
         models.Case.project_id == project_id,
         models.Case.is_locked == True
@@ -1098,9 +1467,8 @@ def export_project_zip(
 
     users_map = {u.id: u.full_name for u in db.query(models.User).all()}
 
-    # Değişkenleri bölüm ve sıra düzeninde topla
     ordered_vars = []
-    choices_lookup = {}  # var_id -> {"0": "Yok", "1": "Var"}
+    choices_lookup = {}
 
     for sec in project.sections:
         for v in sec.variables:
@@ -1113,12 +1481,10 @@ def export_project_zip(
     var_headers = [v.var_name for _, v, _ in ordered_vars]
     all_headers = meta_headers + var_headers
 
-    # 1. dataset_raw.csv (Ham sayısal kodlar)
     raw_buf = io.StringIO()
     raw_writer = csv.writer(raw_buf)
     raw_writer.writerow(all_headers)
 
-    # 2. dataset_labeled.csv (Etiketli metin karşılıkları)
     lbl_buf = io.StringIO()
     lbl_writer = csv.writer(lbl_buf)
     lbl_writer.writerow(all_headers)
@@ -1146,7 +1512,6 @@ def export_project_zip(
         raw_writer.writerow(raw_row)
         lbl_writer.writerow(lbl_row)
 
-    # 3. data_dictionary.csv
     dict_buf = io.StringIO()
     dict_writer = csv.writer(dict_buf)
     dict_writer.writerow(["var_name", "section", "label", "var_type", "unit", "min_val", "max_val", "choices"])
@@ -1166,10 +1531,9 @@ def export_project_zip(
             choices_str
         ])
 
-    # 4. load_data.R (RStudio için otomatik factor, tarih ve etiket betiği)
     r_lines = [
         "# ============================================================================",
-        f"# BKLabs Clinical EDC - Otomatik R Veri Hazirlama Betigi",
+        "# BKLabs Clinical EDC - Otomatik R Veri Hazirlama Betigi",
         f"# Proje: {_escape_r_string(project.title)}",
         f"# Olusturulma Tarihi: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"# Disa Aktarilan Kilitli Vaka Sayisi: {len(cases)}",
@@ -1212,7 +1576,6 @@ def export_project_zip(
         ""
     ])
 
-    # Tüm dosyaları bellekte .zip paketine yaz
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("dataset_raw.csv", raw_buf.getvalue().encode("utf-8-sig"))
@@ -1230,12 +1593,12 @@ def export_project_zip(
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
+
 # ==============================================================================
 # 8. KEŞİFÇİ VERİ ANALİZİ VE İSTATİSTİK MOTORU (ADMIN + ARAŞTIRMACILAR)
 # ==============================================================================
 
 def _parse_choice_map(var):
-    """Variable.choices_json alanından {kod_str: etiket} sözlüğü döner."""
     mapping = {}
     if getattr(var, "choices_json", None):
         try:
@@ -1316,7 +1679,6 @@ def project_analysis_data(
     cases = [c for c in _visible_cases(user, project, db).all() if (not locked_only or c.is_locked)]
     all_vars = {v.id: v for sec in project.sections for v in sec.variables}
 
-    # Projeyi pandas DataFrame'e dönüştür (kolon adları: v_{id})
     records = []
     for c in cases:
         row = {"_case_id": c.id, "_case_code": c.case_code}

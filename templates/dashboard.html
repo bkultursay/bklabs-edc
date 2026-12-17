@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="tr">
-    
 <head>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -12,17 +11,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        html {
-            font-size: 19px;
-        }
+        html { font-size: 19px; }
         body {
             background-color: #f8fafc;
             font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-font-smoothing: antialiased;
         }
-        code, pre, .font-mono {
-            font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important;
-        }
+        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
         .btn-primary { background-color: #377eb8; }
         .btn-primary:hover { background-color: #2b6594; }
     </style>
@@ -32,19 +27,12 @@
     <!-- SOL SABİT MENÜ (SIDEBAR) -->
     <aside class="w-56 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
         <div>
-            <!-- Marka Başlığı -->
             <div class="px-5 py-4 border-b border-slate-100">
                 <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
                 <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
             </div>
 
-            <!-- Navigasyon Sekmeleri -->
-            <!-- SOL MENÜDEKİ <nav> -->
-                <nav class="p-3 space-y-1 text-xs font-medium"
-                  hx-boost="true"
-                  hx-target="#main-content"
-                 hx-select="#main-content"
-                  hx-swap="outerHTML">
+            <nav class="p-3 space-y-1 text-xs font-medium">
                 <button type="button" id="nav-projects" onclick="switchView('projects')"
                     class="w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold">
                     <span class="flex items-center">
@@ -59,20 +47,32 @@
                     class="w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
                     <span class="flex items-center">
                         <i data-lucide="users" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
-                        Araştırmacılar
+                        Araştırmacılar &amp; Merkezler
                     </span>
                     <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[11px]">{{ all_users|length }}</span>
+                </button>
+
+                <button type="button" id="nav-invites" onclick="switchView('invites')"
+                    class="w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <span class="flex items-center">
+                        <i data-lucide="link-2" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Davet Bağlantıları
+                    </span>
+                    <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[11px]">{{ invites|length }}</span>
                 </button>
                 {% endif %}
             </nav>
         </div>
 
-        <!-- Alt Kullanıcı Bilgisi ve Çıkış -->
+        <!-- Alt Kullanıcı Bilgisi, Profilim ve Çıkış -->
         <div class="p-4 border-t border-slate-100 text-xs">
             <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
             <div class="text-[11px] text-slate-400 mb-3">
-                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}{{ user.site.name if user.site else 'Araştırmacı' }}{% endif %}
             </div>
+            <a href="/profile" class="block w-full text-center py-1.5 px-3 mb-1.5 border border-slate-200 rounded text-slate-600 hover:border-[#377eb8] hover:text-[#377eb8] transition">
+                Profilim
+            </a>
             <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
                 Çıkış Yap
             </a>
@@ -81,25 +81,31 @@
 
     <!-- SAĞ ANA ÇALIŞMA ALANI -->
     <main id="main-content" class="flex-1 p-6 overflow-y-auto">
-        
+
         <!-- GÖRÜNÜM 1: ÇALIŞMALAR (PROJELER) -->
-        <div id="view-projects" class="max-w-5xl mx-auto">
-            <div class="flex items-center justify-between mb-5">
+        <div id="view-projects" class="max-w-6xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div>
                     <h2 class="text-base font-semibold text-slate-900">Aktif Çalışmalar</h2>
                     <p class="text-xs text-slate-500">Veri girişi veya form düzenlemesi için bir çalışma seçin.</p>
                 </div>
-                {% if user.role == 'admin' %}
-                <button type="button" onclick="openModal('modal-new-project')"
-                    class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
-                    <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
-                    <span>Yeni Proje</span>
-                </button>
-                {% endif %}
+                <div class="flex items-center gap-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="project-search" oninput="filterProjects()" placeholder="Çalışma ara..."
+                            class="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-52">
+                    </div>
+                    {% if user.role == 'admin' %}
+                    <button type="button" onclick="openModal('modal-new-project')"
+                        class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
+                        <span>Yeni Proje</span>
+                    </button>
+                    {% endif %}
+                </div>
             </div>
 
             {% if projects|length == 0 %}
-            <!-- Boş Durum Kartı (Henüz proje atanmamış araştırmacı veya ilk açılış) -->
             <div class="bg-white border border-slate-200 rounded-lg p-8 text-center">
                 <p class="text-sm font-medium text-slate-700">Henüz tanımlı bir çalışma bulunmuyor.</p>
                 <p class="text-xs text-slate-400 mt-1">
@@ -111,43 +117,56 @@
                 </p>
             </div>
             {% else %}
-            <!-- Kompakt Projeler Tablosu -->
             <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                             <th class="py-2.5 px-4">Çalışma Adı</th>
-                            <th class="py-2.5 px-4 text-center">Yapı</th>
-                            <th class="py-2.5 px-4 text-center">Merkezler Arası Görünüm</th>
-                            <th class="py-2.5 px-4 text-center">Vaka Sayısı</th>
+                            <th class="py-2.5 px-3 text-center">Durum</th>
+                            <th class="py-2.5 px-3 text-center">Form</th>
+                            <th class="py-2.5 px-3 text-center">Değişken</th>
+                            <th class="py-2.5 px-3 text-center">Vaka</th>
+                            <th class="py-2.5 px-3 text-center">Merkez Görünümü</th>
                             <th class="py-2.5 px-4 text-right">İşlemler</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody id="projects-tbody" class="divide-y divide-slate-100">
                         {% for p in projects %}
-                        <tr class="hover:bg-slate-50/70 transition">
-                            <td class="py-3 px-4 font-semibold text-slate-800">{{ p.title }}</td>
-                            <td class="py-3 px-4 text-center">
-                                {% if p.is_longitudinal %}
-                                <span class="px-2 py-0.5 rounded bg-blue-50 text-[#377eb8] text-[11px]">Longitudinal</span>
+                        {% set sec_count = p.sections|length %}
+                        {% set ns = namespace(var_count=0) %}
+                        {% for s in p.sections %}{% set ns.var_count = ns.var_count + (s.variables|length) %}{% endfor %}
+                        <tr class="project-row hover:bg-slate-50/70 transition" data-title="{{ p.title|lower }}">
+                            <td class="py-3 px-4">
+                                <a href="/project/{{ p.id }}/cases" class="font-semibold text-slate-800 hover:text-[#377eb8] transition">
+                                    {{ p.title }}
+                                </a>
+                                <div class="text-[11px] text-slate-400">
+                                    PID {{ p.id }} &middot; {{ "Longitudinal" if p.is_longitudinal else "Kesitsel" }}
+                                </div>
+                            </td>
+                            <td class="py-3 px-3 text-center">
+                                {% if p.cases|length > 0 %}
+                                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">Aktif</span>
                                 {% else %}
-                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Kesitsel</span>
+                                <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-medium">Tasarım</span>
                                 {% endif %}
                             </td>
-                            <td class="py-3 px-4 text-center text-slate-500">
+                            <td class="py-3 px-3 text-center font-mono text-slate-600">{{ sec_count }}</td>
+                            <td class="py-3 px-3 text-center font-mono text-slate-600">{{ ns.var_count }}</td>
+                            <td class="py-3 px-3 text-center font-semibold text-slate-800">{{ p.cases|length }}</td>
+                            <td class="py-3 px-3 text-center text-slate-500">
                                 {% if user.role == 'admin' %}
                                 <form action="/projects/{{ p.id }}/cross-center" method="POST">
                                     <button type="submit" title="Değiştirmek için tıklayın"
-                                        class="px-2.5 py-1 rounded border text-[11px] transition {% if p.allow_peer_view %}border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100{% else %}border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
-                                        {{ "Açık · Kapat" if p.allow_peer_view else "Kapalı · İzin ver" }}
+                                        class="px-2 py-0.5 rounded border text-[11px] transition {% if p.allow_peer_view %}border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100{% else %}border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
+                                        {{ "Açık" if p.allow_peer_view else "Kapalı" }}
                                     </button>
                                 </form>
                                 {% else %}
                                 {{ "Açık" if p.allow_peer_view else "Kapalı" }}
                                 {% endif %}
                             </td>
-                            <td class="py-3 px-4 text-center font-medium text-slate-700">{{ p.cases|length }}</td>
-                            <td class="py-3 px-4 text-right space-x-1.5">
+                            <td class="py-3 px-4 text-right space-x-1">
                                 {% if user.role == 'admin' %}
                                 <button type="button" data-id="{{ p.id }}" data-title="{{ p.title }}" onclick="openMembersModal(this.dataset.id, this.dataset.title)"
                                     class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">
@@ -171,21 +190,83 @@
             {% endif %}
         </div>
 
-        <!-- GÖRÜNÜM 2: KAYITLI ARAŞTIRMACILAR (SADECE ADMIN) -->
+        <!-- GÖRÜNÜM 2: ARAŞTIRMACILAR & MERKEZLER (SADECE ADMIN) -->
         {% if user.role == 'admin' %}
-        <div id="view-users" class="max-w-5xl mx-auto hidden">
-            <div class="mb-5">
-                <h2 class="text-base font-semibold text-slate-900">Kayıtlı Araştırmacılar</h2>
-                <p class="text-xs text-slate-500">Sisteme kayıt olan ekip üyelerini buradan görüntüleyebilir, Çalışmalar sekmesindeki "Üyeler" butonundan projelere atayabilirsiniz.</p>
+        <div id="view-users" class="max-w-6xl mx-auto hidden space-y-5">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Araştırmacılar &amp; Merkezler</h2>
+                    <p class="text-xs text-slate-500">Önce merkezleri oluşturun, ardından araştırmacıları ilgili merkeze atayın.</p>
+                </div>
+
+                <!-- Yeni Merkez Ekleme Formu -->
+                <form action="/sites/create" method="POST" class="flex items-center gap-2 text-xs">
+                    <input type="text" name="name" placeholder="Yeni merkez adı..." required
+                        class="px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-56">
+                    <button type="submit" class="px-3.5 py-1.5 btn-primary text-white font-medium rounded shadow-sm transition">
+                        + Merkez Ekle
+                    </button>
+                </form>
             </div>
 
+            {% if site_error %}
+            <div class="px-3.5 py-2.5 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
+                {{ site_error }}
+            </div>
+            {% endif %}
+            {% if site_msg %}
+            <div class="px-3.5 py-2.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {{ site_msg }}
+            </div>
+            {% endif %}
+
+            <!-- Kayıtlı Merkezler -->
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Kayıtlı Merkezler ({{ sites|length }})
+                </div>
+                {% if sites %}
+                <ul class="divide-y divide-slate-100 text-xs">
+                    {% for s in sites %}
+                    <li class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i data-lucide="building-2" class="w-4 h-4 text-[#377eb8] shrink-0"></i>
+                            <span class="font-medium text-slate-800 truncate">{{ s.name }}</span>
+                            <span class="text-[11px] text-slate-400 shrink-0">({{ s.users|length }} üye, {{ s.cases|length }} vaka)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <form action="/sites/{{ s.id }}/rename" method="POST" class="flex items-center gap-1.5">
+                                <input type="text" name="name" value="{{ s.name }}" required
+                                    class="w-44 px-2 py-1 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#377eb8]">
+                                <button type="submit" class="px-2.5 py-1 border border-[#377eb8] text-[#377eb8] rounded hover:bg-blue-50 transition">
+                                    Adı Güncelle
+                                </button>
+                            </form>
+                            <form action="/sites/{{ s.id }}/delete" method="POST"
+                                onsubmit="return confirm('{{ s.name }} merkezini silmek istediğinize emin misiniz? Bağlı üye veya vaka varsa işlem iptal edilir.');">
+                                <button type="submit" class="px-2.5 py-1 border border-red-200 text-[#e43631] rounded hover:bg-red-50 transition">
+                                    Sil
+                                </button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="px-4 py-5 text-center text-xs text-slate-400">
+                    Henüz kayıtlı merkez bulunmuyor. Sağ üstten ilk merkezinizi ekleyebilirsiniz.
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Araştırmacılar Tablosu -->
             <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                             <th class="py-2.5 px-4">İsim Soyisim</th>
                             <th class="py-2.5 px-4">Kullanıcı Adı</th>
-                            <th class="py-2.5 px-4">E-posta</th>
+                            <th class="py-2.5 px-4">E-posta / Tel</th>
                             <th class="py-2.5 px-4">Merkez</th>
                             <th class="py-2.5 px-4 text-center">Rol</th>
                         </tr>
@@ -194,15 +275,24 @@
                         {% for u in all_users %}
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-2.5 px-4 font-medium text-slate-800">{{ u.full_name }}</td>
-                            <td class="py-2.5 px-4 text-slate-600">{{ u.username }}</td>
-                            <td class="py-2.5 px-4 text-slate-500">{{ u.email }}</td>
+                            <td class="py-2.5 px-4 text-slate-600 font-mono">{{ u.username }}</td>
+                            <td class="py-2.5 px-4 text-slate-500">
+                                <div>{{ u.email }}</div>
+                                {% if u.phone %}<div class="text-[11px] text-slate-400">{{ u.phone }}</div>{% endif %}
+                            </td>
                             <td class="py-2.5 px-4">
                                 {% if u.role != 'admin' %}
-                                <form action="/users/{{ u.id }}/center" method="POST" class="flex items-center space-x-1.5">
-                                    <input type="text" name="center" value="{{ u.center or '' }}" list="center-options" placeholder="Atanmadı"
-                                        class="w-40 px-2 py-1 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                                <form action="/users/{{ u.id }}/site" method="POST" class="flex items-center space-x-1.5">
+                                    <select name="site_id" class="w-44 px-2 py-1 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                                        <option value="">Atanmadı</option>
+                                        {% for s in sites %}
+                                        <option value="{{ s.id }}" {% if u.site_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                                        {% endfor %}
+                                    </select>
                                     <button type="submit" class="px-2 py-1 border border-[#377eb8] text-[#377eb8] rounded hover:bg-blue-50">Kaydet</button>
                                 </form>
+                                {% else %}
+                                <span class="text-slate-400 text-[11px]">Tüm Merkezler</span>
                                 {% endif %}
                             </td>
                             <td class="py-2.5 px-4 text-center">
@@ -217,12 +307,97 @@
                     </tbody>
                 </table>
             </div>
-            <datalist id="center-options">
-                {% for c in all_users|map(attribute='center')|select|unique %}
-                <option value="{{ c }}"></option>
-                {% endfor %}
-            </datalist>
-            <p class="text-[11px] text-slate-400 mt-2">Aynı merkez adına sahip araştırmacılar birbirlerinin vakalarını görebilir. Var olan bir merkez için listeden seçin ki yazım farkı olmasın.</p>
+        </div>
+
+        <!-- GÖRÜNÜM 3: DAVET BAĞLANTILARI (SADECE ADMIN) -->
+        <div id="view-invites" class="max-w-6xl mx-auto hidden space-y-5">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">Tek Kullanımlık Davet Bağlantıları</h2>
+                <p class="text-xs text-slate-500">Seçilen proje ve merkez için 7 gün geçerli, tek kullanımlık kayıt linki oluşturun.</p>
+            </div>
+
+            <form action="/invites/create" method="POST" class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-wrap items-end gap-3 text-xs">
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Proje</label>
+                    <select name="project_id" required class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[200px]">
+                        {% for p in projects %}
+                        <option value="{{ p.id }}">{{ p.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Merkez</label>
+                    <select name="site_id" required class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[180px]">
+                        {% for s in sites %}
+                        <option value="{{ s.id }}">{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">E-posta Notu <span class="text-slate-400 font-normal">(Opsiyonel)</span></label>
+                    <input type="email" name="email" placeholder="ornek@kurum.edu.tr"
+                        class="px-3 py-1.5 border border-slate-300 rounded bg-white w-52">
+                </div>
+                <button type="submit" {% if not projects or not sites %}disabled{% endif %}
+                    class="px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm disabled:opacity-40">
+                    Davet Linki Oluştur
+                </button>
+            </form>
+
+            {% if not sites %}
+            <div class="px-4 py-3 rounded text-xs bg-amber-50 border border-amber-200 text-amber-900">
+                Davet linki oluşturmak için önce <strong>Araştırmacılar &amp; Merkezler</strong> sekmesinden en az bir merkez ekleyin.
+            </div>
+            {% endif %}
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                            <th class="py-2.5 px-4">Proje &amp; Merkez</th>
+                            <th class="py-2.5 px-4">Not</th>
+                            <th class="py-2.5 px-4">Durum</th>
+                            <th class="py-2.5 px-4 text-right">Bağlantı</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for inv in invites %}
+                        {% set inv_url = base_url ~ '/register?token=' ~ inv.token %}
+                        {% set is_expired = (inv.expires_at < now) %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 px-4">
+                                <div class="font-medium text-slate-800">{{ inv.project.title }}</div>
+                                <div class="text-[11px] text-[#377eb8]">{{ inv.site.name }}</div>
+                            </td>
+                            <td class="py-2.5 px-4 text-slate-500">{{ inv.email or '—' }}</td>
+                            <td class="py-2.5 px-4">
+                                {% if inv.used_at %}
+                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Kullanıldı</span>
+                                {% elif is_expired %}
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-[#e43631] text-[11px]">Süresi Doldu</span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px]">Aktif</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-2.5 px-4 text-right">
+                                {% if not inv.used_at and not is_expired %}
+                                <button type="button" onclick="copyInviteLink('{{ inv_url }}', this)"
+                                    class="px-2.5 py-1 border border-[#377eb8] text-[#377eb8] rounded hover:bg-blue-50 text-[11px] font-medium">
+                                    Linki Kopyala
+                                </button>
+                                {% else %}
+                                <span class="text-slate-300 text-[11px]">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="py-8 text-center text-slate-400">Henüz davet bağlantısı oluşturulmamış.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
         {% endif %}
     </main>
@@ -268,7 +443,7 @@
         </div>
     </div>
 
-    <!-- MODAL 2: PROJE ÜYE YETKİLENDİRME (SEÇENEK B) -->
+    <!-- MODAL 2: PROJE ÜYE YETKİLENDİRME -->
     <div id="modal-members" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
         <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
@@ -285,7 +460,7 @@
                         <label class="flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 cursor-pointer">
                             <div>
                                 <div class="font-medium text-slate-800">{{ u.full_name }}</div>
-                                <div class="text-[11px] text-slate-400">{{ u.username }} &middot; {{ u.email }}</div>
+                                <div class="text-[11px] text-slate-400">{{ u.username }} &middot; {{ u.site.name if u.site else 'Merkez Atanmadı' }}</div>
                             </div>
                             <input type="checkbox" name="user_ids" value="{{ u.id }}" class="member-checkbox rounded text-[#377eb8]" data-user-id="{{ u.id }}">
                         </label>
@@ -305,7 +480,6 @@
     </div>
     {% endif %}
 
-    <!-- Proje üyelik haritası (Modal açıldığında mevcut üyeleri otomatik işaretlemek için) -->
     <script>
         const projectMembersMap = {
             {% for p in projects %}
@@ -313,27 +487,40 @@
             {% endfor %}
         };
 
-        function switchView(view) {
-            const viewProjects = document.getElementById('view-projects');
-            const viewUsers = document.getElementById('view-users');
-            const navProjects = document.getElementById('nav-projects');
-            const navUsers = document.getElementById('nav-users');
+        function filterProjects() {
+            const q = (document.getElementById('project-search').value || '').trim().toLowerCase();
+            document.querySelectorAll('.project-row').forEach(row => {
+                const title = row.dataset.title || '';
+                row.style.display = title.includes(q) ? '' : 'none';
+            });
+        }
 
-            if (view === 'projects') {
-                viewProjects.classList.remove('hidden');
-                if (viewUsers) viewUsers.classList.add('hidden');
-                navProjects.className = "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold";
-                if (navUsers) navUsers.className = "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
-            } else {
-                viewProjects.classList.add('hidden');
-                if (viewUsers) viewUsers.classList.remove('hidden');
-                navUsers.className = "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold";
-                navProjects.className = "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
-            }
+        function switchView(view) {
+            const views = ['projects', 'users', 'invites'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                const nav = document.getElementById(`nav-${v}`);
+                if (el) el.classList.toggle('hidden', v !== view);
+                if (nav) {
+                    nav.className = (v === view)
+                        ? "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold"
+                        : "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
+                }
+            });
         }
 
         if (window.location.hash === '#users' && document.getElementById('view-users')) {
             switchView('users');
+        } else if (window.location.hash === '#invites' && document.getElementById('view-invites')) {
+            switchView('invites');
+        }
+
+        function copyInviteLink(url, btn) {
+            navigator.clipboard.writeText(url).then(() => {
+                const old = btn.textContent;
+                btn.textContent = 'Kopyalandı!';
+                setTimeout(() => { btn.textContent = old; }, 2000);
+            });
         }
 
         function openModal(id) {
@@ -360,9 +547,8 @@
 
             openModal('modal-members');
         }
+
+        lucide.createIcons();
     </script>
-    <script>
-    lucide.createIcons();
-</script>
 </body>
 </html>

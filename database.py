@@ -17,11 +17,15 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+
 def run_migrations():
     """Mevcut veritabanına yeni sütunları ekler. Tekrar tekrar çalıştırılabilir, veri silmez."""
     new_columns = [
         ("users", "center", "VARCHAR"),
+        ("users", "phone", "VARCHAR"),
+        ("users", "site_id", "INTEGER"),
         ("cases", "center", "VARCHAR"),
+        ("cases", "site_id", "INTEGER"),
         ("sections", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
         ("variables", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
     ]
@@ -31,8 +35,34 @@ def run_migrations():
             if column not in existing:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
-        # Eski sürümde silinmiş değişkenlerden kalan sahipsiz değerleri ayrı tabloya al,
-        # yoksa aynı ID'yi alan yeni bir değişkene yapışabilirler.
+        # Eski center metinlerini sites tablosuna taşı ve site_id ile eşleştir
+        conn.exec_driver_sql(
+            "CREATE TABLE IF NOT EXISTS sites "
+            "(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR UNIQUE NOT NULL, created_at DATETIME)"
+        )
+        old_centers = set()
+        for tbl in ("users", "cases"):
+            rows = conn.exec_driver_sql(
+                f"SELECT DISTINCT center FROM {tbl} WHERE center IS NOT NULL AND TRIM(center) != ''"
+            ).fetchall()
+            for r in rows:
+                old_centers.add(" ".join(r[0].split()))
+
+        for cname in old_centers:
+            conn.exec_driver_sql(
+                "INSERT OR IGNORE INTO sites (name, created_at) VALUES (?, CURRENT_TIMESTAMP)", (cname,)
+            )
+            site_row = conn.exec_driver_sql("SELECT id FROM sites WHERE name = ?", (cname,)).fetchone()
+            if site_row:
+                sid = site_row[0]
+                conn.exec_driver_sql(
+                    "UPDATE users SET site_id = ? WHERE TRIM(center) = ? AND site_id IS NULL", (sid, cname)
+                )
+                conn.exec_driver_sql(
+                    "UPDATE cases SET site_id = ? WHERE TRIM(center) = ? AND site_id IS NULL", (sid, cname)
+                )
+
+        # Eski sürümde silinmiş değişkenlerden kalan sahipsiz değerleri ayrı tabloya al
         orphan = "variable_id NOT IN (SELECT id FROM variables)"
         conn.exec_driver_sql(
             "CREATE TABLE IF NOT EXISTS orphan_case_values "

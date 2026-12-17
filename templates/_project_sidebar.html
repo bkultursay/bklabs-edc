@@ -1,0 +1,75 @@
+<aside class="w-60 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
+    <div>
+        <div class="px-5 py-4 border-b border-slate-100">
+            <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
+            <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
+        </div>
+
+        <nav class="p-3 space-y-1 text-xs font-medium">
+            <a href="/dashboard" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                <i data-lucide="folder-kanban" class="w-4 h-4 mr-2 shrink-0"></i>
+                <span>Çalışmalar</span>
+            </a>
+
+            <!-- Aktif Proje Alt Kırılımı -->
+            <div class="mt-1 ml-3 pl-2.5 border-l-2 border-[#377eb8] space-y-1">
+                <div class="px-2 pt-1 pb-1.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Aktif Proje</div>
+                    <div class="text-xs font-bold text-slate-800 truncate" title="{{ project.title }}">{{ project.title }}</div>
+                </div>
+
+                <a href="/project/{{ project.id }}/cases"
+                    class="w-full flex items-center px-2.5 py-1.5 rounded transition {% if active_nav == 'cases' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                    <i data-lucide="table-2" class="w-3.5 h-3.5 mr-2 shrink-0"></i>
+                    <span>Vaka Matrisi</span>
+                </a>
+
+                <a href="/project/{{ project.id }}/protocol"
+                    class="w-full flex items-center px-2.5 py-1.5 rounded transition {% if active_nav == 'protocol' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5 mr-2 shrink-0"></i>
+                    <span>Protokol &amp; Kriterler</span>
+                </a>
+
+                {% if user.role == 'admin' %}
+                <a href="/project/{{ project.id }}/builder"
+                    class="w-full flex items-center px-2.5 py-1.5 rounded transition {% if active_nav == 'builder' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 mr-2 shrink-0"></i>
+                    <span>Form Tasarımı</span>
+                </a>
+                {% endif %}
+
+                <a href="/project/{{ project.id }}/analysis"
+                    class="w-full flex items-center px-2.5 py-1.5 rounded transition {% if active_nav == 'analysis' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 mr-2 shrink-0"></i>
+                    <span>Analiz &amp; İstatistik</span>
+                </a>
+            </div>
+
+            {% if user.role == 'admin' %}
+            <div class="pt-3 border-t border-slate-100 mt-3 space-y-1">
+                <a href="/dashboard#users" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <i data-lucide="users" class="w-4 h-4 mr-2 shrink-0"></i>
+                    <span>Araştırmacılar &amp; Merkezler</span>
+                </a>
+                <a href="/dashboard#invites" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <i data-lucide="link-2" class="w-4 h-4 mr-2 shrink-0"></i>
+                    <span>Davet Bağlantıları</span>
+                </a>
+            </div>
+            {% endif %}
+        </nav>
+    </div>
+
+    <div class="p-4 border-t border-slate-100 text-xs">
+        <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
+        <div class="text-[11px] text-slate-400 mb-3">
+            {% if user.role == 'admin' %}Koordinatör (Admin){% else %}{{ user.site.name if user.site else 'Araştırmacı' }}{% endif %}
+        </div>
+        <a href="/profile" class="block w-full text-center py-1.5 px-3 mb-1.5 border border-slate-200 rounded text-slate-600 hover:border-[#377eb8] hover:text-[#377eb8] transition">
+            Profilim
+        </a>
+        <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
+            Çıkış Yap
+        </a>
+    </div>
+</aside>
