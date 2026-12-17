@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi import File, UploadFile
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
+from fastapi.staticfiles import StaticFiles
 
 import auth
 import database
@@ -30,6 +31,8 @@ with database.SessionLocal() as db:
     auth.ensure_admin_exists(db)
 
 app = FastAPI(title="BKLabs Clinical EDC")
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 if getattr(sys, 'frozen', False):
     RESOURCE_DIR = sys._MEIPASS

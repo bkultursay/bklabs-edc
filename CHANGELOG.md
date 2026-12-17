@@ -1,4 +1,13 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-17
+
+### Changed
+- **Login page (`login.html`)**: Replaced the prism illustration with a clean ink/technical drawing style (`static/images/login-prism.png`) without grid lines, labels, or yellow paper tint.
+- **Background & blending**: Updated the left editorial panel background from `#f7f5f0` to `#f4f3ee` to match the illustration seamlessly and removed `mix-blend-mode: multiply` to prevent darkening artifacts.
+- **Layout & sizing**: Kept the manifesto grouped closely below the BKLabs logo, scaled the prism illustration up by 25% (`max-w-[42.5rem]`, `max-h-[22rem]` / `sm:max-h-[24rem]`), and balanced the right login form panel typography (approx. +8% from original baseline).
+
+### Fixed
+- **Static assets (`main.py`)**: Verified FastAPI `StaticFiles` mounting so `/static/images/login-prism.png` serves correctly without 404 errors.
 
 ## [Güncel] - 2026-12-17 (REDCap Esintili UI/UX ve Navigasyon Güncellemeleri)
 
