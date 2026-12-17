@@ -3,7 +3,7 @@ annotated-types
 anyio
 click
 exceptiongroup
-fastapi
+fastapi<0.130.0
 greenlet
 h11
 idna
@@ -24,7 +24,7 @@ scipy
 six
 sniffio
 SQLAlchemy
-starlette
+starlette<1.0.0
 typing_extensions
 tzdata
 uvicorn
