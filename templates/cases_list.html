@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="tr">
+    
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | Vaka Durum Matrisi - {{ project.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html {
+            font-size: 19px;
+        }
+        body {
+            background-color: #f8fafc;
+            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .font-mono {
+            font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important;
+        }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    <!-- SOL SABİT MENÜ (SIDEBAR) -->
+    <aside class="w-56 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
+        <div>
+            <div class="px-5 py-4 border-b border-slate-100">
+                <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
+                <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
+            </div>
+
+            <!-- SOL MENÜDEKİ <nav> -->
+                <nav class="p-3 space-y-1 text-xs font-medium"
+                 hx-boost="true"
+                 hx-target="#main-content"
+                  hx-select="#main-content"
+                 hx-swap="outerHTML">
+                <a href="/dashboard" hx-boost="false" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+    <i data-lucide="arrow-left" class="w-4 h-4 mr-1.5 inline-block shrink-0"></i>
+    <span>Çalışmalara Dön</span>
+</a>
+                <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Aktif Proje
+                </div>
+                <div class="px-3 py-1.5 text-xs font-semibold text-slate-800 truncate" title="{{ project.title }}">
+                    {{ project.title }}
+                </div>
+                {% if user.role == 'admin' %}
+                <a href="/project/{{ project.id }}/builder"
+                    class="w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <span class="flex items-center">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Form Tasarımcısı
+                    </span>
+                </a>
+                {% endif %}
+                <a href="/project/{{ project.id }}/cases"
+                    class="w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold">
+                    <span class="flex items-center">
+                        <i data-lucide="layout-grid" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Vaka Matrisi
+                    </span>
+                    <span class="bg-white text-slate-600 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">{{ stats.total_cases }}</span>
+                </a>
+                <a href="/project/{{ project.id }}/analysis" hx-boost="false" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+    <i data-lucide="bar-chart-2" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+    <span>Analiz</span>
+</a>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 text-xs">
+            <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
+            <div class="text-[11px] text-slate-400 mb-3">
+                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+            </div>
+            <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
+                Çıkış Yap
+            </a>
+        </div>
+    </aside>
+
+    <!-- SAĞ ANA ÇALIŞMA ALANI -->
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+
+            <!-- Üst Başlık ve Aksiyon Butonları -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Vaka Durum Matrisi: {{ project.title }}</h2>
+                    <p class="text-xs text-slate-500">
+                        {% if user.role == 'admin' %}
+                            Yalnızca <strong>Kilitli</strong> durumdaki vakalar dışa aktarma (.zip) için seçilebilir.
+                        {% elif project.allow_peer_view %}
+                            Bölüm hücrelerine tıklayarak doğrudan ilgili sekmenin veri girişine geçebilirsiniz.
+                        {% else %}
+                            Kendi oluşturduğunuz vakaların bölüm bazlı tamamlanma durumu görüntülenmektedir.
+                        {% endif %}
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    {% if user.role == 'admin' %}
+                    <button type="button" id="btn-export-selected" onclick="submitExport('selected')" disabled
+                        class="inline-flex items-center px-3 py-1.5 border border-slate-300 bg-white text-slate-400 text-xs font-medium rounded transition disabled:cursor-not-allowed">
+                        <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5 inline-block"></i>
+                        <span id="btn-export-selected-text">Seçilenleri İndir (.zip)</span>
+                    </button>
+                    <button type="button" onclick="submitExport('all_locked')"
+                        {% if stats.locked_cases == 0 %}disabled{% endif %}
+                        title="Projedeki tüm kilitli kayıtları R/CSV paketi olarak indirir"
+                        class="inline-flex items-center px-3.5 py-1.5 border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5 inline-block"></i>
+                        <span>Tüm Kilitlileri İndir ({{ stats.locked_cases }}) (.zip)</span>
+                    </button>
+                    {% endif %}
+                    <button type="button" onclick="openNewCaseModal()"
+                        class="inline-flex items-center px-4 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
+                        <span>Yeni Vaka Ekle</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hata / Uyarı Mesajı -->
+            {% if error %}
+            <div class="mb-4 px-3.5 py-2.5 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <!-- 4 KOMPAKT ÖZET KART -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs">
+                    <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Toplam Vaka</div>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span class="text-xl font-bold text-slate-900 tabular-nums">{{ stats.total_cases }}</span>
+                        <span class="text-[11px] text-slate-500">kayıtlı vaka</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs">
+                    <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Kilitli (İndirmeye Hazır)</div>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span class="text-xl font-bold text-emerald-600 tabular-nums">{{ stats.locked_cases }}</span>
+                        <span class="text-[11px] text-slate-500 tabular-nums">/ {{ stats.total_cases }} vaka</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs">
+                    <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Genel Veri Doluluğu</div>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span class="text-xl font-bold text-[#377eb8] tabular-nums">%{{ stats.overall_percent }}</span>
+                        <span class="text-[11px] text-slate-500">hücre tamlığı</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ARAMA VE DURUM FİLTRE ÇUBUĞU -->
+            <div class="bg-white border border-slate-200 rounded-lg p-3 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                    <input type="text" id="matrix-search" oninput="filterMatrix()"
+                        placeholder="Vaka kodu veya araştırmacı ara (örn: case-001, barkın)..."
+                        class="w-full sm:w-72 px-3 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+
+                    <select id="matrix-status-filter" onchange="filterMatrix()"
+                        class="px-3 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-700 focus:outline-none focus:border-[#377eb8]">
+                        <option value="all">Tüm Kayıtlar</option>
+                        <option value="open">Sadece Açık (Düzenlenebilir)</option>
+                        <option value="locked">Sadece Kilitli (Tamamlanan)</option>
+                    </select>
+                </div>
+
+                <!-- Renk Açıklaması (Lejant) -->
+                <div class="flex items-center space-x-3 text-[11px] text-slate-500">
+                    <span class="inline-flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-slate-300"></span> Boş
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span> Kısmi
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-[#377eb8]"></span> Tam
+                    </span>
+                </div>
+            </div>
+
+            <!-- VAKA DURUM MATRİSİ TABLOSU -->
+            <form id="export-form" action="/project/{{ project.id }}/export" method="POST">
+                <input type="hidden" id="export-mode-input" name="export_mode" value="selected">
+
+                <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto shadow-sm">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                                {% if user.role == 'admin' %}
+                                <th class="py-2.5 px-3 w-10 text-center" title="Tüm kilitli kayıtları seç">
+                                    <input type="checkbox" id="select-all-cases" onclick="toggleAllLockedCases(this)"
+                                        {% if stats.locked_cases == 0 %}disabled{% endif %}
+                                        class="rounded border-slate-300 text-[#377eb8] disabled:opacity-40">
+                                </th>
+                                {% endif %}
+                                <th class="py-2.5 px-3.5 whitespace-nowrap sticky left-0 z-10 bg-slate-50 border-r border-slate-200/70">Vaka Kodu</th>
+                                <th class="py-2.5 px-3.5 whitespace-nowrap">Araştırmacı</th>
+
+                                <!-- Dinamik Bölüm Sütunları -->
+                                {% for sec in project.sections %}
+                                <th class="py-2.5 px-2.5 text-center whitespace-nowrap border-l border-slate-100">
+                                    <div class="text-slate-800">{{ sec.title }}</div>
+                                    <div class="text-[10px] font-normal text-slate-400">{{ sec.variables|length }} alan</div>
+                                </th>
+                                {% endfor %}
+
+                                <th class="py-2.5 px-3.5 text-center whitespace-nowrap border-l border-slate-100">Durum</th>
+                                <th class="py-2.5 px-3.5 text-right whitespace-nowrap">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matrix-tbody" class="divide-y divide-slate-100">
+                            {% if cases_data|length == 0 %}
+                            <tr>
+                                <td colspan="{{ project.sections|length + (5 if user.role == 'admin' else 4) }}" class="py-10 text-center text-slate-400">
+                                    Henüz vaka kaydı bulunmuyor. Sağ üstteki <strong>+ Yeni Vaka Ekle</strong> butonuyla ilk kaydı açabilirsiniz.
+                                </td>
+                            </tr>
+                            {% else %}
+                                {% for item in cases_data %}
+                                <tr class="matrix-row hover:bg-slate-50/80 transition"
+                                    data-search="{{ item.case.case_code }} {{ item.creator_name|lower }}"
+                                    data-status="{% if item.case.is_locked %}locked{% else %}open{% endif %}">
+
+                                    {% if user.role == 'admin' %}
+<td class="py-2.5 px-3 text-center">
+    {% if item.case.is_locked %}
+    <input type="checkbox" name="case_ids" value="{{ item.case.id }}" onchange="updateExportButton()"
+        class="case-checkbox rounded border-slate-300 text-[#377eb8]">
+    {% else %}
+    <input type="checkbox" disabled class="rounded border-slate-200 opacity-30 cursor-not-allowed">
+    {% endif %}
+</td>
+{% endif %}
+
+                                    <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-800 whitespace-nowrap sticky left-0 z-10 bg-white border-r border-slate-200/70">
+                                        <a href="/project/{{ project.id }}/cases/{{ item.case.id }}" class="hover:text-[#377eb8]">
+                                            {{ item.case.case_code }}
+                                        </a>
+                                    </td>
+
+                                    <td class="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">
+                                        {{ item.creator_name }}
+                                    </td>
+
+                                    <!-- Her Bölüm İçin Tıklanabilir Matris Hücresi -->
+                                    {% for cell in item.section_cells %}
+                                    <td class="py-2 px-2.5 text-center border-l border-slate-100 whitespace-nowrap">
+                                        <a href="/project/{{ project.id }}/cases/{{ item.case.id }}?section_id={{ cell.section_id }}"
+                                            title="{{ cell.section_title }}: {{ cell.filled }}/{{ cell.total }} alan dolu"
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition
+                                            {% if cell.status == 'complete' %}
+                                                bg-blue-50/80 text-[#377eb8] border-blue-200 hover:bg-blue-100
+                                            {% elif cell.status == 'partial' %}
+                                                bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100
+                                            {% else %}
+                                                bg-slate-50 text-slate-400 border-slate-200/80 hover:bg-slate-100 hover:text-slate-600
+                                            {% endif %}">
+                                            <span class="w-1.5 h-1.5 rounded-full
+                                                {% if cell.status == 'complete' %}bg-[#377eb8]
+                                                {% elif cell.status == 'partial' %}bg-amber-400
+                                                {% else %}bg-slate-300{% endif %}">
+                                            </span>
+                                            <span class="tabular-nums">{{ cell.filled }}/{{ cell.total }}</span>
+                                        </a>
+                                    </td>
+                                    {% endfor %}
+
+                                    <td class="py-2.5 px-3.5 text-center border-l border-slate-100 whitespace-nowrap">
+                                        {% if item.case.is_locked %}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            Kilitli
+                                        </span>
+                                        {% else %}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                            Açık
+                                        </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
+                                        <a href="/project/{{ project.id }}/cases/{{ item.case.id }}"
+                                            class="px-2.5 py-1 rounded border text-[11px] font-medium transition {% if item.can_edit and not item.case.is_locked %}border-[#377eb8] text-[#377eb8] hover:bg-blue-50{% else %}border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+                                            {% if item.can_edit and not item.case.is_locked %}Aç{% else %}İncele{% endif %}
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <!-- YENİ VAKA EKLEME MODALI -->
+    <div id="modal-new-case" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-sm shadow-lg overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="text-sm font-semibold text-slate-900">Yeni Vaka Oluştur</h3>
+                <button type="button" onclick="closeNewCaseModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+            </div>
+            <form action="/project/{{ project.id }}/cases/create" method="POST" class="p-5 space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Vaka / Protokol Kodu</label>
+                    <input type="text" id="input-case-code" name="case_code" placeholder="case-001-{{ user_initials }}" required
+                        oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '-')"
+                        class="w-full px-3 py-1.5 font-mono border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+                    <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                        Çakışmaları önlemek için vaka numarasının sonuna baş harflerinizi eklemeniz önerilir (Örnek: <code class="px-1 py-0.5 bg-slate-100 rounded text-[#377eb8] font-semibold">case-001-{{ user_initials }}</code>).
+                    </p>
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex justify-end space-x-2">
+                    <button type="button" onclick="closeNewCaseModal()" class="px-3 py-1.5 border border-slate-200 rounded text-slate-600">İptal</button>
+                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded">Vakayı Aç</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openNewCaseModal() {
+            const modal = document.getElementById('modal-new-case');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('input-case-code').focus(), 50);
+        }
+
+        function closeNewCaseModal() {
+            const modal = document.getElementById('modal-new-case');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function filterMatrix() {
+            const query = document.getElementById('matrix-search').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('matrix-status-filter').value;
+
+            document.querySelectorAll('.matrix-row').forEach(row => {
+                const text = row.dataset.search || '';
+                const status = row.dataset.status || '';
+                const matchesText = text.includes(query);
+                const matchesStatus = (statusFilter === 'all') || (status === statusFilter);
+                row.style.display = (matchesText && matchesStatus) ? '' : 'none';
+            });
+        }
+
+        function toggleAllLockedCases(masterCheckbox) {
+            document.querySelectorAll('.matrix-row').forEach(row => {
+                if (row.style.display !== 'none') {
+                    const cb = row.querySelector('.case-checkbox');
+                    if (cb) cb.checked = masterCheckbox.checked;
+                }
+            });
+            updateExportButton();
+        }
+
+        function updateExportButton() {
+            const btn = document.getElementById('btn-export-selected');
+            const label = document.getElementById('btn-export-selected-text');
+            if (!btn || !label) return;
+            const checkedCount = document.querySelectorAll('.case-checkbox:checked').length;
+            if (checkedCount > 0) {
+                btn.disabled = false;
+                btn.className = "inline-flex items-center px-3 py-1.5 border border-[#377eb8] bg-white text-[#377eb8] hover:bg-blue-50 text-xs font-medium rounded transition";
+                label.textContent = `Seçilenleri İndir (${checkedCount}) (.zip)`;
+            } else {
+                btn.disabled = true;
+                btn.className = "inline-flex items-center px-3 py-1.5 border border-slate-300 bg-white text-slate-400 text-xs font-medium rounded transition disabled:cursor-not-allowed";
+                label.textContent = "Seçilenleri İndir (.zip)";
+            }
+        }
+
+        function submitExport(mode) {
+            document.getElementById('export-mode-input').value = mode;
+            document.getElementById('export-form').submit();
+        }
+    </script>
+    <script>
+    lucide.createIcons();
+
+    function syncActiveNav() {
+        const path = window.location.pathname;
+        document.querySelectorAll('nav a[href]').forEach(link => {
+            if (link.getAttribute('href') === '/dashboard') return;
+            const isActive = link.getAttribute('href') === path;
+            link.classList.toggle('bg-slate-100', isActive);
+            link.classList.toggle('text-[#377eb8]', isActive);
+            link.classList.toggle('font-semibold', isActive);
+            link.classList.toggle('text-slate-600', !isActive);
+        });
+    }
+
+    document.body.addEventListener('htmx:afterSwap', () => {
+        if (window.lucide) lucide.createIcons();
+        syncActiveNav();
+        if (typeof runAnalysis === 'function' && document.getElementById('results-area')) {
+            setTimeout(runAnalysis, 80);
+        }
+    });
+</script>
+</body>
+</html>

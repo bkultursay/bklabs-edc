@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="tr">
+   
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | {{ case.case_code }} - {{ project.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html {
+            font-size: 19px;
+        }
+        body {
+            background-color: #f8fafc;
+            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .font-mono {
+            font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important;
+        }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    <!-- SOL SABİT MENÜ (SIDEBAR + BÖLÜM ALT SEKMELERİ) -->
+    <aside class="w-60 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
+        <div class="overflow-y-auto">
+            <div class="px-5 py-4 border-b border-slate-100">
+                <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
+                <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
+            </div>
+
+            <!-- SOL MENÜDEKİ <nav> -->
+            <nav class="p-3 space-y-1 text-xs font-medium"
+                hx-boost="true"
+                 hx-target="#main-content"
+                 hx-select="#main-content"
+                 hx-swap="outerHTML">
+                <a href="/dashboard" hx-boost="false" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+    <i data-lucide="arrow-left" class="w-4 h-4 mr-1.5 inline-block shrink-0"></i>
+    <span>Çalışmalara Dön</span>
+</a>
+
+                <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Aktif Vaka
+                </div>
+                <div class="px-3 py-1 font-mono text-xs font-bold text-[#377eb8]">
+                    {{ case.case_code }}
+                </div>
+
+                <!-- Veri Girişi Başlığı ve Alt Sekmeler -->
+                <div class="pt-2">
+                    <div class="px-3 py-1.5 text-xs font-semibold text-slate-700 flex items-center justify-between">
+                        <span>Veri Girişi</span>
+                        <span class="text-[10px] text-slate-400">{{ total_filled }}/{{ total_vars }}</span>
+                    </div>
+
+                    <div class="mt-1 ml-3 pl-2.5 border-l border-slate-200 space-y-1">
+                        {% for sec_info in sections_nav %}
+                        <a href="/project/{{ project.id }}/cases/{{ case.id }}?section_id={{ sec_info.section.id }}"
+                            onclick="return confirmLeaveIfDirty(this.href)"
+                            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition {% if active_section and active_section.id == sec_info.section.id %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                            <span class="truncate">{{ sec_info.section.title }}</span>
+                            <span class="ml-1.5 text-[10px] shrink-0 {% if sec_info.filled == sec_info.total and sec_info.total > 0 %}text-emerald-600 font-semibold{% else %}text-slate-400{% endif %}">
+                                {{ sec_info.filled }}/{{ sec_info.total }}
+                            </span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 text-xs shrink-0">
+            <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
+            <div class="text-[11px] text-slate-400 mb-3">
+                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+            </div>
+            <a href="/logout" onclick="return confirmLeaveIfDirty(this.href)"
+                class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
+                Çıkış Yap
+            </a>
+        </div>
+    </aside>
+
+    <!-- SAĞ ANA VERİ GİRİŞ ALANI -->
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+        <div class="max-w-4xl mx-auto">
+
+            <!-- Üst Bilgi Barı ve Kilit Kontrolü -->
+            <div class="bg-white border border-slate-200 rounded-lg p-4 mb-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center space-x-2.5">
+                        <h2 class="text-base font-bold font-mono text-slate-900">{{ case.case_code }}</h2>
+                        {% if case.is_locked %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i data-lucide="lock" class="w-3 h-3 mr-1 inline-block"></i>
+                            Kilitli (Salt-Okunur)
+                        </span>
+                        {% elif not can_edit %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                            <i data-lucide="eye" class="w-3 h-3 mr-1 inline-block"></i>
+                            Ekip Üyesi Kaydı (Salt-Okunur)
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                            <i data-lucide="unlock" class="w-3 h-3 mr-1 inline-block"></i>
+                            Açık (Düzenlenebilir)
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                        Proje: <strong>{{ project.title }}</strong> &bull; Kaydı Açan: <strong>{{ creator_name }}</strong>
+                    </p>
+                </div>
+
+                {% if can_edit %}
+                <form action="/project/{{ project.id }}/cases/{{ case.id }}/toggle-lock" method="POST"
+                    onsubmit="return confirmLeaveIfDirty(null)">
+                    <input type="hidden" name="current_section_id" value="{{ active_section.id if active_section else '' }}">
+                    {% if case.is_locked %}
+                    <button type="submit"
+                        class="inline-flex items-center px-3.5 py-1.5 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-medium rounded transition">
+                        <i data-lucide="unlock" class="w-3.5 h-3.5 mr-1.5 inline-block"></i>
+                        <span>Kilidi Aç (Düzenle)</span>
+                    </button>
+                    {% else %}
+                    <button type="submit"
+                        class="inline-flex items-center px-3.5 py-1.5 border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-medium rounded shadow-sm transition">
+                        <i data-lucide="lock" class="w-3.5 h-3.5 mr-1.5 inline-block"></i>
+                        <span>Kaydı Kilitle (Tamamla)</span>
+                    </button>
+                    {% endif %}
+                </form>
+                {% endif %}
+            </div>
+
+            <!-- Kayıt Başarı Bildirimi (Yüzen Toast) -->
+            {% if saved %}
+            <div id="save-toast"
+                class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-medium bg-slate-900 text-white shadow-lg border border-slate-700 flex items-center space-x-2 transition-all duration-300">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span>Değişiklikler başarıyla kaydedildi.</span>
+            </div>
+            {% endif %}
+
+            {% if not active_section %}
+            <div class="bg-white border border-slate-200 rounded-lg p-10 text-center text-xs text-slate-400">
+                Bu projede henüz tanımlı bir form bölümü bulunmuyor.
+            </div>
+            {% else %}
+
+            <!-- SEÇİLİ BÖLÜM VERİ GİRİŞ FORMU -->
+            <form id="case-data-form" action="/project/{{ project.id }}/cases/{{ case.id }}/save" method="POST"
+                onsubmit="return validateBeforeSubmit()">
+                <input type="hidden" name="section_id" value="{{ active_section.id }}">
+                <input type="hidden" id="next_action_input" name="next_action" value="stay">
+
+                <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-slate-800">{{ active_section.title }}</h3>
+                        <span class="text-[11px] text-slate-400">{{ active_section.variables|length }} değişken</span>
+                    </div>
+
+                    {% if active_section.variables|length == 0 %}
+                    <div class="p-8 text-center text-xs text-slate-400">
+                        Bu bölümde henüz tanımlı değişken yok.
+                    </div>
+                    {% else %}
+                    <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                        {% set is_readonly = (case.is_locked or not can_edit) %}
+
+                        {% for v in active_section.variables %}
+                        {% set cur_val = values_map.get(v.id, '') %}
+
+                        <div class="p-3 rounded-lg border border-slate-100 bg-slate-50/40">
+                            <div class="flex items-baseline justify-between mb-1.5">
+                                <label class="font-medium text-slate-800">
+                                    {{ v.label }}
+                                    {% if v.unit %}<span class="text-slate-400 font-normal">({{ v.unit }})</span>{% endif %}
+                                </label>
+                                <span class="font-mono text-[10px] text-slate-400">{{ v.var_name }}</span>
+                            </div>
+
+                            {% if v.var_type == 'numeric' %}
+                                <input type="number" step="any"
+                                    id="var_input_{{ v.id }}"
+                                    name="var_{{ v.id }}"
+                                    value="{{ cur_val }}"
+                                    data-min="{{ v.min_val if v.min_val is not none else '' }}"
+                                    data-max="{{ v.max_val if v.max_val is not none else '' }}"
+                                    oninput="markDirty(); checkNumericRange({{ v.id }})"
+                                    placeholder="{% if v.min_val is not none or v.max_val is not none %}Aralık: {{ v.min_val if v.min_val is not none else '-∞' }} .. {{ v.max_val if v.max_val is not none else '+∞' }}{% else %}Sayısal değer{% endif %}"
+                                    {% if is_readonly %}disabled{% endif %}
+                                    class="numeric-range-input w-full px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] disabled:bg-slate-100 disabled:text-slate-500">
+
+                                <!-- Soft-Validation Uyarı ve Onay Kutusu -->
+                                <div id="range_warn_{{ v.id }}" class="hidden mt-2 p-2 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[11px]">
+                                    <div class="font-medium">
+                                        Uyarı: Girilen değer beklenen aralığın ({{ v.min_val if v.min_val is not none else '-∞' }} – {{ v.max_val if v.max_val is not none else '+∞' }}) dışındadır.
+                                    </div>
+                                    {% if not is_readonly %}
+                                    <label class="inline-flex items-center space-x-1.5 mt-1.5 cursor-pointer font-semibold text-[#e43631]">
+                                        <input type="checkbox" id="range_ack_{{ v.id }}" class="rounded border-amber-400 text-[#e43631]">
+                                        <span>Değeri kontrol ettim, doğru</span>
+                                    </label>
+                                    {% endif %}
+                                </div>
+
+                            {% elif v.var_type == 'single_choice' %}
+                                {% if v.parsed_choices.style == 'dropdown' %}
+                                    <select name="var_{{ v.id }}" onchange="markDirty()" {% if is_readonly %}disabled{% endif %}
+                                        class="w-full px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] disabled:bg-slate-100 disabled:text-slate-500">
+                                        <option value="">Seçiniz...</option>
+                                        {% for opt in v.parsed_choices.options %}
+                                        <option value="{{ opt.code }}" {% if cur_val == (opt.code|string) %}selected{% endif %}>
+                                            {{ opt.label }} ({{ opt.code }})
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                {% else %}
+                                    <div class="flex flex-wrap gap-3 pt-1">
+                                        {% for opt in v.parsed_choices.options %}
+                                        <label class="inline-flex items-center space-x-1.5 {% if not is_readonly %}cursor-pointer{% endif %}">
+                                            <input type="radio" name="var_{{ v.id }}" value="{{ opt.code }}"
+                                                onchange="markDirty()"
+                                                {% if cur_val == (opt.code|string) %}checked{% endif %}
+                                                {% if is_readonly %}disabled{% endif %}
+                                                class="text-[#377eb8]">
+                                            <span class="{% if is_readonly %}text-slate-500{% else %}text-slate-700{% endif %}">{{ opt.label }}</span>
+                                        </label>
+                                        {% endfor %}
+                                        {% if not is_readonly and cur_val != '' %}
+                                        <button type="button" onclick="clearRadioGroup('var_{{ v.id }}')"
+                                            class="text-[10px] text-slate-400 hover:text-[#e43631] underline ml-1">
+                                            Temizle
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+
+                            {% elif v.var_type == 'date' %}
+                                <input type="date" name="var_{{ v.id }}" value="{{ cur_val }}"
+                                    onchange="markDirty()"
+                                    {% if is_readonly %}disabled{% endif %}
+                                    class="w-full px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] disabled:bg-slate-100 disabled:text-slate-500">
+
+                            {% else %}
+                                <input type="text" name="var_{{ v.id }}" value="{{ cur_val }}"
+                                    oninput="markDirty()"
+                                    placeholder="Kısa metin"
+                                    {% if is_readonly %}disabled{% endif %}
+                                    class="w-full px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] disabled:bg-slate-100 disabled:text-slate-500">
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Alt Kaydetme Butonları -->
+                    {% if can_edit and not case.is_locked and active_section.variables|length > 0 %}
+                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+                        <button type="submit" onclick="document.getElementById('next_action_input').value='stay'"
+                            class="inline-flex items-center px-4 py-1.5 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium rounded transition">
+                            <i data-lucide="save" class="w-3.5 h-3.5 mr-1.5 inline-block"></i>
+                            <span>Yalnızca Kaydet</span>
+                        </button>
+                        {% if next_section_id %}
+                        <button type="submit" onclick="document.getElementById('next_action_input').value='next'"
+                            class="inline-flex items-center px-4 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
+                            <span>Kaydet ve Sonraki Bölüme Geç</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5 inline-block"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </main>
+
+    <script>
+        let isFormDirty = false;
+
+        function markDirty() {
+            isFormDirty = true;
+        }
+
+        function confirmLeaveIfDirty(targetUrl) {
+            if (!isFormDirty) return true;
+            const ok = confirm("Bu bölümde kaydedilmemiş değişiklikler var. Kaydetmeden çıkmak istediğinize emin misiniz?");
+            if (ok) {
+                isFormDirty = false;
+                return true;
+            }
+            return false;
+        }
+
+        window.addEventListener("beforeunload", function (e) {
+            if (isFormDirty) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+
+        function clearRadioGroup(groupName) {
+            document.querySelectorAll(`input[name="${groupName}"]`).forEach(r => r.checked = false);
+            markDirty();
+        }
+
+        function checkNumericRange(varId, isInitialLoad = false) {
+            const input = document.getElementById(`var_input_${varId}`);
+            const warnBox = document.getElementById(`range_warn_${varId}`);
+            const ackCheckbox = document.getElementById(`range_ack_${varId}`);
+            if (!input || !warnBox) return true;
+
+            const raw = input.value.trim();
+            if (raw === "") {
+                warnBox.classList.add("hidden");
+                input.classList.remove("border-amber-500", "bg-amber-50/30");
+                return true;
+            }
+
+            const val = parseFloat(raw);
+            const minStr = input.dataset.min;
+            const maxStr = input.dataset.max;
+            const minVal = minStr !== "" ? parseFloat(minStr) : null;
+            const maxVal = maxStr !== "" ? parseFloat(maxStr) : null;
+
+            const outOfRange = (minVal !== null && val < minVal) || (maxVal !== null && val > maxVal);
+
+            if (outOfRange) {
+                warnBox.classList.remove("hidden");
+                input.classList.add("border-amber-500", "bg-amber-50/30");
+                // Sayfa ilk açıldığında kayıtlı bir sınır dışı değer varsa onay kutusunu işaretli başlat
+                if (isInitialLoad && ackCheckbox) {
+                    ackCheckbox.checked = true;
+                }
+                return false;
+            } else {
+                warnBox.classList.add("hidden");
+                input.classList.remove("border-amber-500", "bg-amber-50/30");
+                if (ackCheckbox) ackCheckbox.checked = false;
+                return true;
+            }
+        }
+
+        function validateBeforeSubmit() {
+            let allValid = true;
+            document.querySelectorAll(".numeric-range-input").forEach(input => {
+                const varId = input.id.replace("var_input_", "");
+                const inRange = checkNumericRange(varId, false);
+                if (!inRange) {
+                    const ackCheckbox = document.getElementById(`range_ack_${varId}`);
+                    if (ackCheckbox && !ackCheckbox.checked) {
+                        allValid = false;
+                        input.focus();
+                    }
+                }
+            });
+
+            if (!allValid) {
+                alert("Sınır aralığı dışındaki değerleri kaydetmek için 'Değeri kontrol ettim, doğru' kutucuğunu işaretlemelisiniz.");
+                return false;
+            }
+
+            isFormDirty = false;
+            return true;
+        }
+
+        // Sayfa yüklendiğinde mevcut kayıtlı değerler sınır dışındaysa uyarıyı görünür yap
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll(".numeric-range-input").forEach(input => {
+                const varId = input.id.replace("var_input_", "");
+                checkNumericRange(varId, true);
+            });
+
+            // Yüzen Toast bildirimi varsa 3.5 saniye sonra yumuşakça gizle
+            const toast = document.getElementById("save-toast");
+            if (toast) {
+                setTimeout(() => {
+                    toast.classList.add("opacity-0", "translate-y-2");
+                    setTimeout(() => toast.remove(), 300);
+                }, 3500);
+            }
+        });
+
+        // Cmd+S / Ctrl+S ile aktif bölümü hızlı kaydet
+        document.addEventListener("keydown", function (e) {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                const form = document.getElementById("case-data-form");
+                if (!form) return;
+                // Eğer form kilitli değilse (kaydetme butonu varsa) tetikle
+                const saveBtn = form.querySelector('button[type="submit"]');
+                if (!saveBtn) return;
+
+                e.preventDefault();
+                document.getElementById("next_action_input").value = "stay";
+                if (validateBeforeSubmit()) {
+                    form.submit();
+                }
+            }
+        });
+    </script>
+    <script>
+    lucide.createIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+   
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | Giriş</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html {
+            font-size: 19px;
+        }
+        body {
+            background-color: #f8fafc;
+            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .font-mono {
+            font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important;
+        }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+        <!-- Marka Başlığı -->
+        <div class="px-6 pt-6 pb-4 border-b border-slate-100 text-center">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">BKLabs</h1>
+            <p class="text-xs text-slate-400 tracking-wide mt-0.5">next generation research</p>
+        </div>
+
+        <!-- Bildirim Mesajları (Hata veya Başarılı Kayıt) -->
+        {% if error %}
+        <div class="mx-6 mt-4 px-3 py-2 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        {% if success %}
+        <div class="mx-6 mt-4 px-3 py-2 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {{ success }}
+        </div>
+        {% endif %}
+
+        <!-- Sekme Butonları -->
+        <div class="flex border-b border-slate-200 mt-4 text-xs font-medium">
+            <button type="button" id="tab-login" onclick="switchTab('login')"
+                class="w-1/2 py-2.5 text-center border-b-2 border-[#377eb8] text-[#377eb8]">
+                Giriş Yap
+            </button>
+            <button type="button" id="tab-register" onclick="switchTab('register')"
+                class="w-1/2 py-2.5 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+                Kayıt Ol
+            </button>
+        </div>
+
+        <!-- GİRİŞ FORMU -->
+        <form id="form-login" action="/login" method="POST" class="p-6 space-y-4">
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Kullanıcı Adı</label>
+                <input type="text" name="username" required
+                    class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Şifre</label>
+                <input type="password" name="password" required
+                    class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <button type="submit" class="w-full py-2 px-4 btn-primary text-white text-sm font-medium rounded transition">
+                Oturum Aç
+            </button>
+        </form>
+
+        <!-- KAYIT FORMU -->
+        <form id="form-register" action="/register" method="POST" class="p-6 space-y-3.5 hidden">
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">İsim Soyisim</label>
+                <input type="text" name="full_name" placeholder="Dr. Ad Soyad" required
+                    class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">E-posta</label>
+                <input type="email" name="email" placeholder="ornek@kurum.edu.tr" required
+                    class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Kullanıcı Adı</label>
+                <input type="text" name="username" required
+                    class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Şifre</label>
+                <input type="password" name="password" required
+                    class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+            </div>
+            <button type="submit" class="w-full py-2 px-4 btn-primary text-white text-sm font-medium rounded transition mt-2">
+                Hesap Oluştur
+            </button>
+        </form>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            const loginForm = document.getElementById('form-login');
+            const regForm = document.getElementById('form-register');
+            const tabLogin = document.getElementById('tab-login');
+            const tabReg = document.getElementById('tab-register');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                tabLogin.className = "w-1/2 py-2.5 text-center border-b-2 border-[#377eb8] text-[#377eb8]";
+                tabReg.className = "w-1/2 py-2.5 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+            } else {
+                regForm.classList.remove('hidden');
+                loginForm.classList.add('hidden');
+                tabReg.className = "w-1/2 py-2.5 text-center border-b-2 border-[#377eb8] text-[#377eb8]";
+                tabLogin.className = "w-1/2 py-2.5 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-700";
+            }
+        }
+    </script>
+    <script>
+    lucide.createIcons();
+</script>
+</body>
+</html>

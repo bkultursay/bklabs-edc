@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="tr">
+    
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | Kontrol Paneli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html {
+            font-size: 19px;
+        }
+        body {
+            background-color: #f8fafc;
+            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .font-mono {
+            font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important;
+        }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    <!-- SOL SABİT MENÜ (SIDEBAR) -->
+    <aside class="w-56 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
+        <div>
+            <!-- Marka Başlığı -->
+            <div class="px-5 py-4 border-b border-slate-100">
+                <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
+                <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
+            </div>
+
+            <!-- Navigasyon Sekmeleri -->
+            <!-- SOL MENÜDEKİ <nav> -->
+                <nav class="p-3 space-y-1 text-xs font-medium"
+                  hx-boost="true"
+                  hx-target="#main-content"
+                 hx-select="#main-content"
+                  hx-swap="outerHTML">
+                <button type="button" id="nav-projects" onclick="switchView('projects')"
+                    class="w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold">
+                    <span class="flex items-center">
+                        <i data-lucide="folder-kanban" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Çalışmalar
+                    </span>
+                    <span class="bg-white text-slate-600 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">{{ projects|length }}</span>
+                </button>
+
+                {% if user.role == 'admin' %}
+                <button type="button" id="nav-users" onclick="switchView('users')"
+                    class="w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <span class="flex items-center">
+                        <i data-lucide="users" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Araştırmacılar
+                    </span>
+                    <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[11px]">{{ all_users|length }}</span>
+                </button>
+                {% endif %}
+            </nav>
+        </div>
+
+        <!-- Alt Kullanıcı Bilgisi ve Çıkış -->
+        <div class="p-4 border-t border-slate-100 text-xs">
+            <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
+            <div class="text-[11px] text-slate-400 mb-3">
+                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+            </div>
+            <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
+                Çıkış Yap
+            </a>
+        </div>
+    </aside>
+
+    <!-- SAĞ ANA ÇALIŞMA ALANI -->
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+        
+        <!-- GÖRÜNÜM 1: ÇALIŞMALAR (PROJELER) -->
+        <div id="view-projects" class="max-w-5xl mx-auto">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Aktif Çalışmalar</h2>
+                    <p class="text-xs text-slate-500">Veri girişi veya form düzenlemesi için bir çalışma seçin.</p>
+                </div>
+                {% if user.role == 'admin' %}
+                <button type="button" onclick="openModal('modal-new-project')"
+                    class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
+                    <span>Yeni Proje</span>
+                </button>
+                {% endif %}
+            </div>
+
+            {% if projects|length == 0 %}
+            <!-- Boş Durum Kartı (Henüz proje atanmamış araştırmacı veya ilk açılış) -->
+            <div class="bg-white border border-slate-200 rounded-lg p-8 text-center">
+                <p class="text-sm font-medium text-slate-700">Henüz tanımlı bir çalışma bulunmuyor.</p>
+                <p class="text-xs text-slate-400 mt-1">
+                    {% if user.role == 'admin' %}
+                    Sağ üstteki "+ Yeni Proje" butonuna tıklayarak ilk çalışmanızı oluşturabilirsiniz.
+                    {% else %}
+                    Hesabınız aktif. Proje koordinatörünüz size çalışma yetkisi tanımladığında projeleriniz burada görünecektir.
+                    {% endif %}
+                </p>
+            </div>
+            {% else %}
+            <!-- Kompakt Projeler Tablosu -->
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                            <th class="py-2.5 px-4">Çalışma Adı</th>
+                            <th class="py-2.5 px-4 text-center">Yapı</th>
+                            <th class="py-2.5 px-4 text-center">Akran Görünümü</th>
+                            <th class="py-2.5 px-4 text-center">Vaka Sayısı</th>
+                            <th class="py-2.5 px-4 text-right">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for p in projects %}
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3 px-4 font-semibold text-slate-800">{{ p.title }}</td>
+                            <td class="py-3 px-4 text-center">
+                                {% if p.is_longitudinal %}
+                                <span class="px-2 py-0.5 rounded bg-blue-50 text-[#377eb8] text-[11px]">Longitudinal</span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Kesitsel</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3 px-4 text-center text-slate-500">
+                                {{ "Açık" if p.allow_peer_view else "Kapalı" }}
+                            </td>
+                            <td class="py-3 px-4 text-center font-medium text-slate-700">{{ p.cases|length }}</td>
+                            <td class="py-3 px-4 text-right space-x-1.5">
+                                {% if user.role == 'admin' %}
+                                <button type="button" onclick="openMembersModal('{{ p.id }}', '{{ p.title }}')"
+                                    class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">
+                                    Üyeler ({{ p.members|length }})
+                                </button>
+                                <a href="/project/{{ p.id }}/builder"
+                                    class="inline-block px-2.5 py-1 border border-[#377eb8] text-[#377eb8] rounded hover:bg-blue-50 transition">
+                                    Form Tasarla
+                                </a>
+                                {% endif %}
+                                <a href="/project/{{ p.id }}/cases"
+                                    class="inline-block px-2.5 py-1 btn-primary text-white rounded transition">
+                                    Veri Girişi
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- GÖRÜNÜM 2: KAYITLI ARAŞTIRMACILAR (SADECE ADMIN) -->
+        {% if user.role == 'admin' %}
+        <div id="view-users" class="max-w-5xl mx-auto hidden">
+            <div class="mb-5">
+                <h2 class="text-base font-semibold text-slate-900">Kayıtlı Araştırmacılar</h2>
+                <p class="text-xs text-slate-500">Sisteme kayıt olan ekip üyelerini buradan görüntüleyebilir, Çalışmalar sekmesindeki "Üyeler" butonundan projelere atayabilirsiniz.</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                            <th class="py-2.5 px-4">İsim Soyisim</th>
+                            <th class="py-2.5 px-4">Kullanıcı Adı</th>
+                            <th class="py-2.5 px-4">E-posta</th>
+                            <th class="py-2.5 px-4 text-center">Rol</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for u in all_users %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 px-4 font-medium text-slate-800">{{ u.full_name }}</td>
+                            <td class="py-2.5 px-4 text-slate-600">{{ u.username }}</td>
+                            <td class="py-2.5 px-4 text-slate-500">{{ u.email }}</td>
+                            <td class="py-2.5 px-4 text-center">
+                                {% if u.role == 'admin' %}
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-[#e43631] text-[11px] font-medium">Admin</span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Araştırmacı</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </main>
+
+    <!-- MODAL 1: YENİ PROJE OLUŞTURMA (SADECE ADMIN) -->
+    {% if user.role == 'admin' %}
+    <div id="modal-new-project" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="text-sm font-semibold text-slate-900">Yeni Çalışma Oluştur</h3>
+                <button type="button" onclick="closeModal('modal-new-project')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+            </div>
+            <form action="/projects/create" method="POST" class="p-5 space-y-4 text-xs">
+                <div>
+                    <label class="block font-medium text-slate-700 mb-1">Proje Adı</label>
+                    <input type="text" name="title" placeholder="Örn: PAH Biyobelirteç Kohortu" required
+                        class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+                </div>
+
+                <div class="space-y-2.5 pt-1">
+                    <label class="flex items-start space-x-2.5 cursor-pointer">
+                        <input type="checkbox" name="allow_peer_view" value="true" class="mt-0.5 rounded text-[#377eb8]">
+                        <div>
+                            <span class="font-medium text-slate-800 block">Akran Görünümü (Peer View)</span>
+                            <span class="text-slate-400 text-[11px]">Araştırmacılar birbirlerinin girdiği vakaları salt-okunur görebilir.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start space-x-2.5 cursor-pointer">
+                        <input type="checkbox" name="is_longitudinal" value="true" class="mt-0.5 rounded text-[#377eb8]">
+                        <div>
+                            <span class="font-medium text-slate-800 block">Longitudinal (Tekrarlı Ölçüm) Modu</span>
+                            <span class="text-slate-400 text-[11px]">Varsayılan kapalıdır. Açılırsa aynı hasta için çoklu zaman noktası tanımlanabilir.</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal('modal-new-project')" class="px-3 py-1.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50">İptal</button>
+                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded">Oluştur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: PROJE ÜYE YETKİLENDİRME (SEÇENEK B) -->
+    <div id="modal-members" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900">Proje Üyelerini Yönet</h3>
+                    <p id="members-modal-subtitle" class="text-[11px] text-slate-400"></p>
+                </div>
+                <button type="button" onclick="closeModal('modal-members')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+            </div>
+            <form id="form-members" method="POST" class="p-5 text-xs">
+                <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded mb-4">
+                    {% for u in all_users %}
+                        {% if u.role != 'admin' %}
+                        <label class="flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 cursor-pointer">
+                            <div>
+                                <div class="font-medium text-slate-800">{{ u.full_name }}</div>
+                                <div class="text-[11px] text-slate-400">{{ u.username }} &middot; {{ u.email }}</div>
+                            </div>
+                            <input type="checkbox" name="user_ids" value="{{ u.id }}" class="member-checkbox rounded text-[#377eb8]" data-user-id="{{ u.id }}">
+                        </label>
+                        {% endif %}
+                    {% endfor %}
+                    {% if all_users|length <= 1 %}
+                    <div class="p-4 text-center text-slate-400">Henüz kayıt olmuş bir araştırmacı bulunmuyor.</div>
+                    {% endif %}
+                </div>
+
+                <div class="flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal('modal-members')" class="px-3 py-1.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50">İptal</button>
+                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded">Yetkileri Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Proje üyelik haritası (Modal açıldığında mevcut üyeleri otomatik işaretlemek için) -->
+    <script>
+        const projectMembersMap = {
+            {% for p in projects %}
+            "{{ p.id }}": [{% for m in p.members %}{{ m.user_id }},{% endfor %}],
+            {% endfor %}
+        };
+
+        function switchView(view) {
+            const viewProjects = document.getElementById('view-projects');
+            const viewUsers = document.getElementById('view-users');
+            const navProjects = document.getElementById('nav-projects');
+            const navUsers = document.getElementById('nav-users');
+
+            if (view === 'projects') {
+                viewProjects.classList.remove('hidden');
+                if (viewUsers) viewUsers.classList.add('hidden');
+                navProjects.className = "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold";
+                if (navUsers) navUsers.className = "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
+            } else {
+                viewProjects.classList.add('hidden');
+                if (viewUsers) viewUsers.classList.remove('hidden');
+                navUsers.className = "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold";
+                navProjects.className = "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
+            }
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openMembersModal(projectId, projectTitle) {
+            document.getElementById('members-modal-subtitle').innerText = projectTitle;
+            const form = document.getElementById('form-members');
+            form.action = `/projects/${projectId}/members`;
+
+            const activeIds = projectMembersMap[projectId] || [];
+            document.querySelectorAll('.member-checkbox').forEach(cb => {
+                cb.checked = activeIds.includes(parseInt(cb.dataset.userId));
+            });
+
+            openModal('modal-members');
+        }
+    </script>
+    <script>
+    lucide.createIcons();
+</script>
+</body>
+</html>

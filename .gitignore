@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+build/
+dist/
+*.spec
+.DS_Store
+mac_export_17.12/
+windows export/
+BASLAT_WINDOWS.bat

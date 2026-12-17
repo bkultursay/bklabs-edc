@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BKLabs | Analiz - {{ project.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html { font-size: 19px; }
+        body { background-color: #f8fafc; font-family: 'Source Sans 3', -apple-system, sans-serif; }
+        code, pre, .font-mono { font-family: 'Fira Code', monospace !important; }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    <!-- SOL SABİT MENÜ -->
+    <aside class="w-56 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
+        <div>
+            <div class="px-5 py-4 border-b border-slate-100">
+                <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
+                <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
+            </div>
+
+            <!-- SOL MENÜDEKİ <nav> -->
+            <nav class="p-3 space-y-1 text-xs font-medium"
+                hx-boost="true"
+                hx-target="#main-content"
+                hx-select="#main-content"
+                hx-swap="outerHTML">
+                <a href="/dashboard" hx-boost="false" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+    <i data-lucide="arrow-left" class="w-4 h-4 mr-1.5 inline-block shrink-0"></i>
+    <span>Çalışmalara Dön</span>
+</a>
+                <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Aktif Proje
+                </div>
+                <div class="px-3 py-1.5 text-xs font-semibold text-slate-800 truncate" title="{{ project.title }}">
+                    {{ project.title }}
+                </div>
+                {% if user.role == 'admin' %}
+                <a href="/project/{{ project.id }}/builder" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                    <span>Form Tasarımcısı</span>
+                </a>
+                {% endif %}
+                <a href="/project/{{ project.id }}/cases" class="w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <span class="flex items-center">
+                        <i data-lucide="layout-grid" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                        Vaka Matrisi
+                    </span>
+                    <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[11px] tabular-nums">{{ total_cases }}</span>
+                </a>
+                <a href="/project/{{ project.id }}/analysis" hx-boost="false" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+    <i data-lucide="bar-chart-2" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+    <span>Analiz</span>
+</a>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 text-xs">
+            <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
+            <div class="text-[11px] text-slate-400 mb-3">
+                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+            </div>
+            <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
+                Çıkış Yap
+            </a>
+        </div>
+    </aside>
+
+    <!-- SAĞ ANA ALAN -->
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+
+            <!-- Üst Başlık ve Kilitli Vaka Anahtarı -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">İstatistik & Keşifçi Veri Analizi</h2>
+                    <p class="text-xs text-slate-500">{{ project.title }} — Parametrik & non-parametrik paralel analiz motoru.</p>
+                </div>
+
+                <label class="inline-flex items-center space-x-2 text-xs text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg cursor-pointer shadow-2xs">
+                    <input type="checkbox" id="locked-only-toggle" onchange="runAnalysis()" class="rounded border-slate-300 text-[#377eb8]">
+                    <span>Sadece Kilitli Vakaları Dahil Et</span>
+                </label>
+            </div>
+
+            <!-- Mod Sekmeleri -->
+            <div class="flex items-center gap-2 border-b border-slate-200 mb-5 text-xs font-medium">
+                <button type="button" onclick="switchMode('univariate')" id="tab-univariate"
+                    class="mode-tab px-4 py-2 border-b-2 border-[#377eb8] text-[#377eb8] -mb-px flex items-center gap-1.5">
+                    <i data-lucide="file-bar-chart" class="w-3.5 h-3.5"></i> Tek Değişken (Descriptives)
+                </button>
+                <button type="button" onclick="switchMode('group')" id="tab-group"
+                    class="mode-tab px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-1.5">
+                    <i data-lucide="git-compare" class="w-3.5 h-3.5"></i> Grup Karşılaştırması
+                </button>
+                <button type="button" onclick="switchMode('correlation')" id="tab-correlation"
+                    class="mode-tab px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-1.5">
+                    <i data-lucide="grid" class="w-3.5 h-3.5"></i> Korelasyon Matrisi
+                </button>
+            </div>
+
+            <!-- KONTROL 1: Tek Değişken -->
+            <div id="controls-univariate" class="bg-white border border-slate-200 rounded-lg p-4 mb-5 shadow-2xs text-xs flex flex-wrap items-end gap-4">
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Değişken Seçin</label>
+                    <select id="uni-var" onchange="runAnalysis()" class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[260px]">
+                        <optgroup label="Sayısal Değişkenler">
+                            {% for v in numeric_vars %}
+                            <option value="{{ v.id }}">{{ v.label }} {% if v.unit %}({{ v.unit }}){% endif %} — {{ v.section }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="Kategorik Değişkenler">
+                            {% for v in choice_vars %}
+                            <option value="{{ v.id }}">{{ v.label }} — {{ v.section }}</option>
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                </div>
+
+                <label id="exclude-missing-wrap" class="inline-flex items-center space-x-2 text-xs text-slate-700 pb-1.5 cursor-pointer">
+                    <input type="checkbox" id="exclude-missing-toggle" onchange="runAnalysis()" class="rounded border-slate-300 text-[#377eb8]">
+                    <span>Eksik (Missing) değerleri grafikten hariç tut</span>
+                </label>
+
+                <button type="button" onclick="runAnalysis()" class="px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm">
+                    Analiz Et
+                </button>
+            </div>
+
+            <!-- KONTROL 2: Grup Karşılaştırması -->
+            <div id="controls-group" class="hidden bg-white border border-slate-200 rounded-lg p-4 mb-5 shadow-2xs text-xs flex flex-wrap items-end gap-3">
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Grup Değişkeni (Kategorik)</label>
+                    <select id="group-var" class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[220px]">
+                        {% for v in choice_vars %}
+                        <option value="{{ v.id }}">{{ v.label }} ({{ v.section }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Hedef Değişken</label>
+                    <select id="target-var" class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[220px]">
+                        <optgroup label="Sayısal (t-test / Mann-Whitney / ANOVA / Kruskal)">
+                            {% for v in numeric_vars %}
+                            <option value="{{ v.id }}">{{ v.label }} {% if v.unit %}({{ v.unit }}){% endif %}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="Kategorik (Ki-kare / Fisher Exact)">
+                            {% for v in choice_vars %}
+                            <option value="{{ v.id }}">{{ v.label }}</option>
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                </div>
+                <button type="button" onclick="runAnalysis()" class="px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm">
+                    Karşılaştır
+                </button>
+            </div>
+
+            <!-- KONTROL 3: Korelasyon Matrisi -->
+            <div id="controls-correlation" class="hidden bg-white border border-slate-200 rounded-lg p-4 mb-5 shadow-2xs text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span class="font-medium text-slate-600">Korelasyon Matrisi için en az 2 sayısal değişken seçin (Pairwise):</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleAllCorr(true)" class="text-[#377eb8] hover:underline">Tümünü Seç</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" onclick="toggleAllCorr(false)" class="text-slate-500 hover:underline">Temizle</button>
+                        <button type="button" onclick="runAnalysis()" class="ml-2 px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm">
+                            Matrisi Hesapla
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-40 overflow-y-auto p-2 bg-slate-50 rounded border border-slate-200">
+                    {% for v in numeric_vars %}
+                    <label class="inline-flex items-center space-x-2 text-slate-700 cursor-pointer">
+                        <input type="checkbox" class="corr-checkbox rounded border-slate-300 text-[#377eb8]" value="{{ v.id }}" {% if loop.index <= 4 %}checked{% endif %}>
+                        <span class="truncate" title="{{ v.label }}">{{ v.label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- SONUÇ ALANI -->
+            <div id="results-area" class="space-y-5"></div>
+
+        </div>
+    </main>
+
+    <script>
+        let currentMode = 'univariate';
+        let _lastCorrData = null;
+        const palette = ['#377eb8', '#e43631', '#10b981', '#f59e0b', '#6366f1', '#14b8a6'];
+        const DESC_METRICS = [
+            'N', 'Missing', 'Mean', 'Median', 'SD', 'IQR',
+            'Min', 'Max', 'Skewness', 'Skewness SE',
+            'Kurtosis', 'Kurtosis SE', 'Shapiro-Wilk W', 'Shapiro-Wilk p'
+        ];
+
+        function resizeAllPlots() {
+            ['plot-hist', 'plot-box', 'plot-bar', 'plot-group', 'plot-heatmap', 'plot-scatter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) Plotly.Plots.resize(el);
+            });
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                btn.className = 'mode-tab px-4 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-1.5';
+            });
+            document.getElementById(`tab-${mode}`).className = 'mode-tab px-4 py-2 border-b-2 border-[#377eb8] text-[#377eb8] -mb-px flex items-center gap-1.5';
+
+            document.getElementById('controls-univariate').classList.toggle('hidden', mode !== 'univariate');
+            document.getElementById('controls-group').classList.toggle('hidden', mode !== 'group');
+            document.getElementById('controls-correlation').classList.toggle('hidden', mode !== 'correlation');
+
+            runAnalysis();
+        }
+
+        function toggleAllCorr(state) {
+            document.querySelectorAll('.corr-checkbox').forEach(cb => cb.checked = state);
+        }
+
+        async function runAnalysis() {
+            const container = document.getElementById('results-area');
+            const lockedOnly = document.getElementById('locked-only-toggle').checked;
+            const params = new URLSearchParams({ mode: currentMode, locked_only: lockedOnly });
+
+            if (currentMode === 'univariate') {
+                const vid = document.getElementById('uni-var').value;
+                if (!vid) {
+                    container.innerHTML = `<div class="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-500">Bu projede henüz sayısal veya kategorik değişken tanımlanmamış.</div>`;
+                    return;
+                }
+                params.set('var_id', vid);
+                params.set('exclude_missing', document.getElementById('exclude-missing-toggle').checked);
+            } else if (currentMode === 'group') {
+                const gv = document.getElementById('group-var').value;
+                const tv = document.getElementById('target-var').value;
+                if (!gv || !tv) {
+                    container.innerHTML = `<div class="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-500">Grup karşılaştırması için en az bir kategorik ve bir hedef değişken gereklidir.</div>`;
+                    return;
+                }
+                params.set('group_var_id', gv);
+                params.set('target_var_id', tv);
+            } else if (currentMode === 'correlation') {
+                const checked = Array.from(document.querySelectorAll('.corr-checkbox:checked')).map(cb => cb.value);
+                if (checked.length < 2) {
+                    container.innerHTML = `<div class="bg-white border border-slate-200 rounded-lg p-6 text-xs text-[#e43631]">Korelasyon matrisi için en az 2 sayısal değişken seçin.</div>`;
+                    return;
+                }
+                params.set('corr_var_ids', checked.join(','));
+            }
+
+            const res = await fetch(`/project/{{ project.id }}/analysis/data?${params.toString()}`);
+            const data = await res.json();
+            if (data.error) {
+                container.innerHTML = `<div class="bg-white border border-red-200 rounded-lg p-6 text-xs text-[#e43631]">${data.error}</div>`;
+                return;
+            }
+
+            if (data.mode === 'univariate') renderUnivariate(data);
+            if (data.mode === 'group') renderGroup(data);
+            if (data.mode === 'correlation') renderCorrelation(data);
+
+            setTimeout(resizeAllPlots, 60);
+        }
+
+        function renderUnivariate(data) {
+            const container = document.getElementById('results-area');
+            document.getElementById('exclude-missing-wrap').classList.toggle('hidden', data.var_type !== 'categorical');
+
+            if (data.var_type === 'numeric') {
+                const d = data.descriptives;
+                let rowsHtml = DESC_METRICS.map(m => `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2 px-4 font-medium text-slate-700">${m}</td>
+                        <td class="py-2 px-4 text-right font-mono tabular-nums text-slate-900">${d[m]}</td>
+                    </tr>`).join('');
+
+                container.innerHTML = `
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                            <div id="plot-hist" class="w-full h-[340px]"></div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                            <div id="plot-box" class="w-full h-[340px]"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden max-w-md">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                            Descriptives — ${data.label} ${data.unit ? `(${data.unit})` : ''}
+                        </div>
+                        <table class="w-full text-xs border-collapse">
+                            <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
+                        </table>
+                    </div>`;
+
+                Plotly.newPlot('plot-hist', [{
+                    x: data.values,
+                    type: 'histogram',
+                    marker: { color: '#377eb8', line: { color: '#ffffff', width: 1 } }
+                }], {
+                    title: `Histogram: ${data.label}`,
+                    xaxis: { title: data.unit || data.label },
+                    yaxis: { title: 'Frekans (n)' },
+                    font: { family: 'Source Sans 3, sans-serif' },
+                    margin: { t: 45, l: 50, r: 20, b: 50 }
+                }, { responsive: true });
+
+                Plotly.newPlot('plot-box', [{
+                    y: data.values,
+                    type: 'box',
+                    name: data.label,
+                    boxpoints: 'outliers',
+                    marker: { color: '#e43631' },
+                    line: { color: '#377eb8' }
+                }], {
+                    title: `Box Plot: ${data.label}`,
+                    yaxis: { title: data.unit || data.label },
+                    font: { family: 'Source Sans 3, sans-serif' },
+                    margin: { t: 45, l: 50, r: 20, b: 40 }
+                }, { responsive: true });
+
+            } else {
+                const cats = data.rows.map(r => r.category);
+                const ns = data.rows.map(r => r.n);
+                const texts = data.rows.map(r => r.label_text);
+
+                let tableRows = data.rows.map(r => `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2 px-4 font-medium text-slate-800">${r.category}</td>
+                        <td class="py-2 px-4 text-center tabular-nums">${r.n}</td>
+                        <td class="py-2 px-4 text-right tabular-nums">%${r.pct.toFixed(1)}</td>
+                    </tr>`).join('');
+
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                        <div id="plot-bar" class="w-full h-[380px]"></div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden max-w-lg">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs">
+                            <span class="font-semibold text-slate-700">Frekans Tablosu — ${data.label}</span>
+                            <span class="text-slate-500 tabular-nums">Missing: ${data.missing}</span>
+                        </div>
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                                    <th class="py-2 px-4 text-left">Kategori</th>
+                                    <th class="py-2 px-4 text-center">n</th>
+                                    <th class="py-2 px-4 text-right">%</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+                        </table>
+                    </div>`;
+
+                Plotly.newPlot('plot-bar', [{
+                    type: 'bar',
+                    x: cats,
+                    y: ns,
+                    text: texts,
+                    textposition: 'outside',
+                    marker: { color: cats.map((c, i) => c.includes('Missing') ? '#94a3b8' : palette[i % palette.length]) }
+                }], {
+                    title: `Bar Plot: ${data.label}`,
+                    yaxis: { title: 'Vaka Sayısı (n)' },
+                    font: { family: 'Source Sans 3, sans-serif' },
+                    margin: { t: 45, l: 55, r: 20, b: 60 }
+                }, { responsive: true });
+            }
+        }
+
+        function renderGroup(data) {
+            const container = document.getElementById('results-area');
+
+            const testRows = data.tests.map(t => {
+                const isSig = t.p === '< 0.001' || (parseFloat(t.p) < 0.05);
+                return `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 px-4 font-medium text-slate-800">${t.name}</td>
+                        <td class="py-2.5 px-4 text-slate-500">${t.type}</td>
+                        <td class="py-2.5 px-4 text-right font-mono tabular-nums">${t.stat}</td>
+                        <td class="py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${isSig ? 'text-[#e43631]' : 'text-slate-700'}">${t.p}</td>
+                    </tr>`;
+            }).join('');
+
+            const testsCard = `
+                <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                        Hipotez Testleri (Paralel Parametrik & Non-parametrik)
+                    </div>
+                    <table class="w-full text-xs border-collapse">
+                        <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                            <th class="py-2 px-4 text-left">Test</th>
+                            <th class="py-2 px-4 text-left">Tür</th>
+                            <th class="py-2 px-4 text-right">İstatistik</th>
+                            <th class="py-2 px-4 text-right">p-değeri</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-slate-100">${testRows || '<tr><td colspan="4" class="p-4 text-slate-400">Test hesaplanamadı (yetersiz veri).</td></tr>'}</tbody>
+                    </table>
+                </div>`;
+
+            if (data.target_type === 'numeric') {
+                const headerCols = data.groups.map(g => `<th class="py-2 px-3 text-right">${g}</th>`).join('');
+                const descRows = DESC_METRICS.map(m => `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2 px-4 font-medium text-slate-700">${m}</td>
+                        ${data.groups.map(g => `<td class="py-2 px-3 text-right font-mono tabular-nums">${data.descriptives[g][m]}</td>`).join('')}
+                    </tr>`).join('');
+
+                let posthocHtml = '';
+                if (data.posthoc_tukey && data.posthoc_tukey.length > 0) {
+                    posthocHtml += `
+                        <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">Post-hoc: Tukey HSD (Parametrik)</div>
+                            <table class="w-full text-xs border-collapse">
+                                <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                                    <th class="py-2 px-4 text-left">Karşılaştırma</th><th class="py-2 px-4 text-right">Ort. Fark</th><th class="py-2 px-4 text-right">p-değeri</th>
+                                </tr></thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${data.posthoc_tukey.map(r => `<tr>
+                                        <td class="py-2 px-4">${r.pair}</td>
+                                        <td class="py-2 px-4 text-right font-mono tabular-nums">${r.diff}</td>
+                                        <td class="py-2 px-4 text-right font-mono tabular-nums font-semibold ${r.sig ? 'text-[#e43631]' : ''}">${r.p}</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>`;
+                }
+                if (data.posthoc_bonf && data.posthoc_bonf.length > 0) {
+                    posthocHtml += `
+                        <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">Post-hoc: Bonferroni Düzeltmeli Mann-Whitney U (Non-parametrik)</div>
+                            <table class="w-full text-xs border-collapse">
+                                <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                                    <th class="py-2 px-4 text-left">Karşılaştırma</th><th class="py-2 px-4 text-right">U</th><th class="py-2 px-4 text-right">p (Ham)</th><th class="py-2 px-4 text-right">p (Bonferroni)</th>
+                                </tr></thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${data.posthoc_bonf.map(r => `<tr>
+                                        <td class="py-2 px-4">${r.pair}</td>
+                                        <td class="py-2 px-4 text-right font-mono tabular-nums">${r.u}</td>
+                                        <td class="py-2 px-4 text-right font-mono tabular-nums text-slate-500">${r.p_raw}</td>
+                                        <td class="py-2 px-4 text-right font-mono tabular-nums font-semibold ${r.sig ? 'text-[#e43631]' : ''}">${r.p_adj}</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>`;
+                }
+
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                        <div id="plot-group" class="w-full h-[380px]"></div>
+                    </div>
+                    ${testsCard}
+                    ${posthocHtml ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">${posthocHtml}</div>` : ''}
+                    <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-x-auto">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                            Grup Alt Kırılımlı Descriptives — ${data.target_label} (${data.group_label})
+                        </div>
+                        <table class="w-full text-xs border-collapse">
+                            <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                                <th class="py-2 px-4 text-left">Metrik</th>${headerCols}
+                            </tr></thead>
+                            <tbody class="divide-y divide-slate-100">${descRows}</tbody>
+                        </table>
+                    </div>`;
+
+                const traces = data.groups.map((g, i) => ({
+                    type: 'box',
+                    name: g,
+                    y: data.raw_by_group[g],
+                    boxpoints: 'outliers',
+                    marker: { color: palette[i % palette.length] }
+                }));
+
+                Plotly.newPlot('plot-group', traces, {
+                    title: `${data.target_label} — ${data.group_label} Grubuna Göre Dağılım`,
+                    yaxis: { title: data.target_unit || data.target_label },
+                    font: { family: 'Source Sans 3, sans-serif' },
+                    margin: { t: 45, l: 55, r: 20, b: 50 }
+                }, { responsive: true });
+
+            } else {
+                container.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                        <div id="plot-group" class="w-full h-[380px]"></div>
+                    </div>
+                    ${testsCard}`;
+
+                const traces = data.categories.map((cat, idx) => ({
+                    name: cat,
+                    type: 'bar',
+                    x: data.groups,
+                    y: data.groups.map(g => (data.matrix[g] && data.matrix[g][cat]) || 0),
+                    marker: { color: palette[idx % palette.length] }
+                }));
+
+                Plotly.newPlot('plot-group', traces, {
+                    barmode: 'stack',
+                    title: `${data.target_label} × ${data.group_label} (Yığılmış Bar)`,
+                    font: { family: 'Source Sans 3, sans-serif' },
+                    margin: { t: 45, l: 45, r: 20, b: 50 }
+                }, { responsive: true });
+            }
+        }
+
+        function drawScatter() {
+            if (!_lastCorrData || !_lastCorrData.raw_data) return;
+            const xLab = document.getElementById('scatter-x').value;
+            const yLab = document.getElementById('scatter-y').value;
+            const xAll = _lastCorrData.raw_data[xLab] || [];
+            const yAll = _lastCorrData.raw_data[yLab] || [];
+
+            const x = [], y = [];
+            for (let i = 0; i < Math.min(xAll.length, yAll.length); i++) {
+                if (xAll[i] !== null && !isNaN(xAll[i]) && yAll[i] !== null && !isNaN(yAll[i])) {
+                    x.push(xAll[i]);
+                    y.push(yAll[i]);
+                }
+            }
+
+            Plotly.newPlot('plot-scatter', [{
+                x: x,
+                y: y,
+                mode: 'markers',
+                type: 'scatter',
+                marker: { color: '#377eb8', size: 8, opacity: 0.8, line: { color: '#ffffff', width: 0.8 } }
+            }], {
+                title: `${xLab} vs ${yLab}`,
+                xaxis: { title: xLab },
+                yaxis: { title: yLab },
+                font: { family: 'Source Sans 3, sans-serif' },
+                margin: { t: 40, l: 55, r: 20, b: 50 }
+            }, { responsive: true });
+        }
+
+        function renderCorrelation(data) {
+            const container = document.getElementById('results-area');
+            const pairRows = data.pairs.map(p => `
+                <tr class="hover:bg-slate-50/70">
+                    <td class="py-2 px-3.5 font-medium text-slate-800">${p.var1} × ${p.var2}</td>
+                    <td class="py-2 px-3 text-center tabular-nums">${p.n}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.pearson_r}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.pearson_p}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.spearman_r}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.spearman_p}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.kendall_tau}</td>
+                    <td class="py-2 px-3 text-right font-mono tabular-nums">${p.kendall_p}</td>
+                </tr>`).join('');
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                        <div id="plot-heatmap" class="w-full h-[400px]"></div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                        <div class="flex items-center gap-2 mb-2 text-xs">
+                            <select id="scatter-x" onchange="drawScatter()" class="px-2 py-1 border border-slate-300 rounded bg-white">
+                                ${data.labels.map((l, i) => `<option value="${l}" ${i === 0 ? 'selected' : ''}>X: ${l}</option>`).join('')}
+                            </select>
+                            <select id="scatter-y" onchange="drawScatter()" class="px-2 py-1 border border-slate-300 rounded bg-white">
+                                ${data.labels.map((l, i) => `<option value="${l}" ${i === 1 ? 'selected' : ''}>Y: ${l}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div id="plot-scatter" class="w-full h-[360px]"></div>
+                    </div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-x-auto">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                        Korelasyon Matrisi Sonuçları (Pairwise: Pearson / Spearman / Kendall)
+                    </div>
+                    <table class="w-full text-xs border-collapse">
+                        <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
+                            <th class="py-2 px-3.5 text-left">Değişken Çifti</th>
+                            <th class="py-2 px-3 text-center">n</th>
+                            <th class="py-2 px-3 text-right">Pearson r</th>
+                            <th class="py-2 px-3 text-right">p</th>
+                            <th class="py-2 px-3 text-right">Spearman ρ</th>
+                            <th class="py-2 px-3 text-right">p</th>
+                            <th class="py-2 px-3 text-right">Kendall τ</th>
+                            <th class="py-2 px-3 text-right">p</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-slate-100">${pairRows}</tbody>
+                    </table>
+                </div>`;
+
+            Plotly.newPlot('plot-heatmap', [{
+                z: data.pearson_r,
+                x: data.labels,
+                y: data.labels,
+                type: 'heatmap',
+                zmin: -1,
+                zmax: 1,
+                colorscale: [
+                    [0.0, '#e43631'],
+                    [0.5, '#f8fafc'],
+                    [1.0, '#377eb8']
+                ],
+                text: data.pearson_r.map(row => row.map(v => v.toFixed(2))),
+                texttemplate: '%{text}',
+                hoverongaps: false
+            }], {
+                title: 'Korelasyon Isı Haritası (Pearson r)',
+                font: { family: 'Source Sans 3, sans-serif' },
+                margin: { t: 50, l: 130, r: 30, b: 90 }
+            }, { responsive: true });
+
+            _lastCorrData = data;
+            drawScatter();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setTimeout(() => {
+                runAnalysis();
+            }, 80);
+        });
+        
+        document.body.addEventListener('htmx:afterSwap', () => {
+    if (window.lucide) lucide.createIcons();
+    if (typeof runAnalysis === 'function' && document.getElementById('results-area')) {
+        setTimeout(runAnalysis, 80);
+    }
+});
+
+        window.addEventListener('resize', resizeAllPlots);
+    </script>
+</body>
+</html>
