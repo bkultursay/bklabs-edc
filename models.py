@@ -13,6 +13,7 @@ class User(Base):
     password_hash = Column(String, nullable=False)
     full_name = Column(String, nullable=False)
     role = Column(String, default="researcher")  # 'admin' veya 'researcher'
+    center = Column(String, nullable=True)  # Kullanıcının bağlı olduğu merkez (admin atar)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     memberships = relationship("ProjectMember", back_populates="user")
@@ -26,12 +27,17 @@ class Project(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     is_longitudinal = Column(Boolean, default=False)
+    # True ise admin onayıyla farklı merkezler de birbirinin vakalarını görebilir
     allow_peer_view = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
     visits = relationship("Visit", back_populates="project", cascade="all, delete-orphan")
-    sections = relationship("Section", back_populates="project", cascade="all, delete-orphan", order_by="Section.order_index")
+    # Yalnızca arşivlenmemiş bölümler
+    sections = relationship(
+        "Section", back_populates="project", cascade="all, delete-orphan", order_by="Section.order_index",
+        primaryjoin="and_(Project.id == Section.project_id, Section.is_archived == False)",
+    )
     cases = relationship("Case", back_populates="project", cascade="all, delete-orphan")
 
 
@@ -69,9 +75,14 @@ class Section(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     title = Column(String, nullable=False)
     order_index = Column(Integer, default=1)
+    is_archived = Column(Boolean, default=False, nullable=False, server_default="0")
 
     project = relationship("Project", back_populates="sections")
-    variables = relationship("Variable", back_populates="section", cascade="all, delete-orphan", order_by="Variable.order_index")
+    # Yalnızca arşivlenmemiş değişkenler
+    variables = relationship(
+        "Variable", back_populates="section", cascade="all, delete-orphan", order_by="Variable.order_index",
+        primaryjoin="and_(Section.id == Variable.section_id, Variable.is_archived == False)",
+    )
 
 
 # 6. DEĞİŞKENLER (FORM ALANLARI) TABLOSU
@@ -90,6 +101,7 @@ class Variable(Base):
     formula = Column(Text, nullable=True)
     branching_logic = Column(Text, nullable=True)
     order_index = Column(Integer, default=1)
+    is_archived = Column(Boolean, default=False, nullable=False, server_default="0")
 
     section = relationship("Section", back_populates="variables")
 
@@ -102,6 +114,7 @@ class Case(Base):
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     case_code = Column(String, nullable=False)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    center = Column(String, nullable=True)  # Vakanın ait olduğu merkez
     is_locked = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 

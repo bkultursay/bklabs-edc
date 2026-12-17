@@ -198,6 +198,12 @@
 
     <script>
         let currentMode = 'univariate';
+        // Sunucudan gelen her metin innerHTML'e basılmadan önce bundan geçer
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
         let _lastCorrData = null;
         const palette = ['#377eb8', '#e43631', '#10b981', '#f59e0b', '#6366f1', '#14b8a6'];
         const DESC_METRICS = [
@@ -265,7 +271,7 @@
             const res = await fetch(`/project/{{ project.id }}/analysis/data?${params.toString()}`);
             const data = await res.json();
             if (data.error) {
-                container.innerHTML = `<div class="bg-white border border-red-200 rounded-lg p-6 text-xs text-[#e43631]">${data.error}</div>`;
+                container.innerHTML = `<div class="bg-white border border-red-200 rounded-lg p-6 text-xs text-[#e43631]">${esc(data.error)}</div>`;
                 return;
             }
 
@@ -285,7 +291,7 @@
                 let rowsHtml = DESC_METRICS.map(m => `
                     <tr class="hover:bg-slate-50/70">
                         <td class="py-2 px-4 font-medium text-slate-700">${m}</td>
-                        <td class="py-2 px-4 text-right font-mono tabular-nums text-slate-900">${d[m]}</td>
+                        <td class="py-2 px-4 text-right font-mono tabular-nums text-slate-900">${esc(d[m])}</td>
                     </tr>`).join('');
 
                 container.innerHTML = `
@@ -299,7 +305,7 @@
                     </div>
                     <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden max-w-md">
                         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
-                            Descriptives — ${data.label} ${data.unit ? `(${data.unit})` : ''}
+                            Descriptives — ${esc(data.label)} ${data.unit ? `(${esc(data.unit)})` : ''}
                         </div>
                         <table class="w-full text-xs border-collapse">
                             <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
@@ -339,7 +345,7 @@
 
                 let tableRows = data.rows.map(r => `
                     <tr class="hover:bg-slate-50/70">
-                        <td class="py-2 px-4 font-medium text-slate-800">${r.category}</td>
+                        <td class="py-2 px-4 font-medium text-slate-800">${esc(r.category)}</td>
                         <td class="py-2 px-4 text-center tabular-nums">${r.n}</td>
                         <td class="py-2 px-4 text-right tabular-nums">%${r.pct.toFixed(1)}</td>
                     </tr>`).join('');
@@ -350,7 +356,7 @@
                     </div>
                     <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden max-w-lg">
                         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs">
-                            <span class="font-semibold text-slate-700">Frekans Tablosu — ${data.label}</span>
+                            <span class="font-semibold text-slate-700">Frekans Tablosu — ${esc(data.label)}</span>
                             <span class="text-slate-500 tabular-nums">Missing: ${data.missing}</span>
                         </div>
                         <table class="w-full text-xs border-collapse">
@@ -388,12 +394,16 @@
                 const isSig = t.p === '< 0.001' || (parseFloat(t.p) < 0.05);
                 return `
                     <tr class="hover:bg-slate-50/70">
-                        <td class="py-2.5 px-4 font-medium text-slate-800">${t.name}</td>
-                        <td class="py-2.5 px-4 text-slate-500">${t.type}</td>
-                        <td class="py-2.5 px-4 text-right font-mono tabular-nums">${t.stat}</td>
-                        <td class="py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${isSig ? 'text-[#e43631]' : 'text-slate-700'}">${t.p}</td>
+                        <td class="py-2.5 px-4 font-medium text-slate-800">${esc(t.name)}</td>
+                        <td class="py-2.5 px-4 text-slate-500">${esc(t.type)}</td>
+                        <td class="py-2.5 px-4 text-right font-mono tabular-nums">${esc(t.stat)}</td>
+                        <td class="py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${isSig ? 'text-[#e43631]' : 'text-slate-700'}">${esc(t.p)}</td>
                     </tr>`;
             }).join('');
+
+            const warningHtml = data.warning
+                ? `<div class="px-4 py-2.5 bg-amber-50 border-t border-amber-200 text-[11px] text-amber-900">Uyarı: ${esc(data.warning)}</div>`
+                : '';
 
             const testsCard = `
                 <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
@@ -409,14 +419,15 @@
                         </tr></thead>
                         <tbody class="divide-y divide-slate-100">${testRows || '<tr><td colspan="4" class="p-4 text-slate-400">Test hesaplanamadı (yetersiz veri).</td></tr>'}</tbody>
                     </table>
+                    ${warningHtml}
                 </div>`;
 
             if (data.target_type === 'numeric') {
-                const headerCols = data.groups.map(g => `<th class="py-2 px-3 text-right">${g}</th>`).join('');
+                const headerCols = data.groups.map(g => `<th class="py-2 px-3 text-right">${esc(g)}</th>`).join('');
                 const descRows = DESC_METRICS.map(m => `
                     <tr class="hover:bg-slate-50/70">
                         <td class="py-2 px-4 font-medium text-slate-700">${m}</td>
-                        ${data.groups.map(g => `<td class="py-2 px-3 text-right font-mono tabular-nums">${data.descriptives[g][m]}</td>`).join('')}
+                        ${data.groups.map(g => `<td class="py-2 px-3 text-right font-mono tabular-nums">${esc(data.descriptives[g][m])}</td>`).join('')}
                     </tr>`).join('');
 
                 let posthocHtml = '';
@@ -430,7 +441,7 @@
                                 </tr></thead>
                                 <tbody class="divide-y divide-slate-100">
                                     ${data.posthoc_tukey.map(r => `<tr>
-                                        <td class="py-2 px-4">${r.pair}</td>
+                                        <td class="py-2 px-4">${esc(r.pair)}</td>
                                         <td class="py-2 px-4 text-right font-mono tabular-nums">${r.diff}</td>
                                         <td class="py-2 px-4 text-right font-mono tabular-nums font-semibold ${r.sig ? 'text-[#e43631]' : ''}">${r.p}</td>
                                     </tr>`).join('')}
@@ -448,7 +459,7 @@
                                 </tr></thead>
                                 <tbody class="divide-y divide-slate-100">
                                     ${data.posthoc_bonf.map(r => `<tr>
-                                        <td class="py-2 px-4">${r.pair}</td>
+                                        <td class="py-2 px-4">${esc(r.pair)}</td>
                                         <td class="py-2 px-4 text-right font-mono tabular-nums">${r.u}</td>
                                         <td class="py-2 px-4 text-right font-mono tabular-nums text-slate-500">${r.p_raw}</td>
                                         <td class="py-2 px-4 text-right font-mono tabular-nums font-semibold ${r.sig ? 'text-[#e43631]' : ''}">${r.p_adj}</td>
@@ -466,7 +477,7 @@
                     ${posthocHtml ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">${posthocHtml}</div>` : ''}
                     <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-x-auto">
                         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
-                            Grup Alt Kırılımlı Descriptives — ${data.target_label} (${data.group_label})
+                            Grup Alt Kırılımlı Descriptives — ${esc(data.target_label)} (${esc(data.group_label)})
                         </div>
                         <table class="w-full text-xs border-collapse">
                             <thead><tr class="border-b border-slate-200 text-slate-500 text-[11px]">
@@ -549,7 +560,7 @@
             const container = document.getElementById('results-area');
             const pairRows = data.pairs.map(p => `
                 <tr class="hover:bg-slate-50/70">
-                    <td class="py-2 px-3.5 font-medium text-slate-800">${p.var1} × ${p.var2}</td>
+                    <td class="py-2 px-3.5 font-medium text-slate-800">${esc(p.var1)} × ${esc(p.var2)}</td>
                     <td class="py-2 px-3 text-center tabular-nums">${p.n}</td>
                     <td class="py-2 px-3 text-right font-mono tabular-nums">${p.pearson_r}</td>
                     <td class="py-2 px-3 text-right font-mono tabular-nums">${p.pearson_p}</td>
@@ -567,10 +578,10 @@
                     <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
                         <div class="flex items-center gap-2 mb-2 text-xs">
                             <select id="scatter-x" onchange="drawScatter()" class="px-2 py-1 border border-slate-300 rounded bg-white">
-                                ${data.labels.map((l, i) => `<option value="${l}" ${i === 0 ? 'selected' : ''}>X: ${l}</option>`).join('')}
+                                ${data.labels.map((l, i) => `<option value="${esc(l)}" ${i === 0 ? 'selected' : ''}>X: ${esc(l)}</option>`).join('')}
                             </select>
                             <select id="scatter-y" onchange="drawScatter()" class="px-2 py-1 border border-slate-300 rounded bg-white">
-                                ${data.labels.map((l, i) => `<option value="${l}" ${i === 1 ? 'selected' : ''}>Y: ${l}</option>`).join('')}
+                                ${data.labels.map((l, i) => `<option value="${esc(l)}" ${i === 1 ? 'selected' : ''}>Y: ${esc(l)}</option>`).join('')}
                             </select>
                         </div>
                         <div id="plot-scatter" class="w-full h-[360px]"></div>
@@ -607,7 +618,7 @@
                     [0.5, '#f8fafc'],
                     [1.0, '#377eb8']
                 ],
-                text: data.pearson_r.map(row => row.map(v => v.toFixed(2))),
+                text: data.pearson_r.map(row => row.map(v => v === null ? '—' : v.toFixed(2))),
                 texttemplate: '%{text}',
                 hoverongaps: false
             }], {

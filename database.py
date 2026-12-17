@@ -17,6 +17,34 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+def run_migrations():
+    """Mevcut veritabanına yeni sütunları ekler. Tekrar tekrar çalıştırılabilir, veri silmez."""
+    new_columns = [
+        ("users", "center", "VARCHAR"),
+        ("cases", "center", "VARCHAR"),
+        ("sections", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("variables", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
+    ]
+    with engine.begin() as conn:
+        for table, column, ddl in new_columns:
+            existing = [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")]
+            if column not in existing:
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+        # Eski sürümde silinmiş değişkenlerden kalan sahipsiz değerleri ayrı tabloya al,
+        # yoksa aynı ID'yi alan yeni bir değişkene yapışabilirler.
+        orphan = "variable_id NOT IN (SELECT id FROM variables)"
+        conn.exec_driver_sql(
+            "CREATE TABLE IF NOT EXISTS orphan_case_values "
+            "(case_id INTEGER, visit_id INTEGER, variable_id INTEGER, value TEXT)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO orphan_case_values SELECT case_id, visit_id, variable_id, value "
+            f"FROM case_values WHERE {orphan}"
+        )
+        conn.exec_driver_sql(f"DELETE FROM case_values WHERE {orphan}")
+
+
 def get_db():
     db = SessionLocal()
     try:

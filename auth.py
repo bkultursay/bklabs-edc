@@ -1,3 +1,6 @@
+import os
+import secrets
+import sys
 from fastapi import Request, Depends
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
@@ -8,8 +11,28 @@ import models
 # Şifre hashleme motoru (ekstra C derlemesi gerektirmeyen güvenli standart)
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
-# Tarayıcı çerezini (cookie) imzalamak için gizli anahtar
-SECRET_KEY = "klinik-edc-gizli-oturum-anahtari-2026"
+
+def _load_env_file():
+    """Lokal kullanım için: proje klasöründeki .env dosyasını okur (git'e eklenmez).
+    Render'da .env yerine Environment sekmesindeki değişkenler kullanılır."""
+    base = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    path = os.path.join(base, ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file()
+
+# Tarayıcı çerezini (cookie) imzalamak için gizli anahtar.
+# SECRET_KEY tanımlı değilse rastgele üretilir (her yeniden başlatmada oturumlar kapanır).
+SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 serializer = URLSafeSerializer(SECRET_KEY, salt="session-cookie")
 
 
@@ -42,10 +65,16 @@ def ensure_admin_exists(db: Session):
     """Sistem ilk açıldığında admin kullanıcısı yoksa otomatik oluşturur."""
     admin_user = db.query(models.User).filter(models.User.username == "admin").first()
     if not admin_user:
+        admin_password = os.environ.get("ADMIN_PASSWORD")
+        if not admin_password:
+            raise RuntimeError(
+                "ADMIN_PASSWORD tanımlı değil. Lokalde proje klasörüne .env dosyası "
+                "(ADMIN_PASSWORD=...), Render'da Environment sekmesine değişken ekleyin."
+            )
         new_admin = models.User(
             username="admin",
             email="admin@klinikedc.local",
-            password_hash=hash_password("3687765a"),
+            password_hash=hash_password(admin_password),
             full_name="Proje Koordinatörü",
             role="admin"
         )

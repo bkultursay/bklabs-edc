@@ -100,9 +100,11 @@
                         {% if user.role == 'admin' %}
                             Yalnızca <strong>Kilitli</strong> durumdaki vakalar dışa aktarma (.zip) için seçilebilir.
                         {% elif project.allow_peer_view %}
-                            Bölüm hücrelerine tıklayarak doğrudan ilgili sekmenin veri girişine geçebilirsiniz.
+                            Bu projede tüm merkezlerin vakaları görünür. Yalnızca kendi vakalarınızı düzenleyebilirsiniz.
+                        {% elif user.center %}
+                            {{ user.center }} merkezinin vakaları görüntülenmektedir. Yalnızca kendi vakalarınızı düzenleyebilirsiniz.
                         {% else %}
-                            Kendi oluşturduğunuz vakaların bölüm bazlı tamamlanma durumu görüntülenmektedir.
+                            Henüz bir merkeze atanmadınız; yalnızca kendi oluşturduğunuz vakalar görüntülenmektedir.
                         {% endif %}
                     </p>
                 </div>
@@ -255,6 +257,7 @@
 
                                     <td class="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">
                                         {{ item.creator_name }}
+                                        {% if item.case.center %}<div class="text-[10px] text-slate-400">{{ item.case.center }}</div>{% endif %}
                                     </td>
 
                                     <!-- Her Bölüm İçin Tıklanabilir Matris Hücresi -->

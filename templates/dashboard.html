@@ -118,7 +118,7 @@
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                             <th class="py-2.5 px-4">Çalışma Adı</th>
                             <th class="py-2.5 px-4 text-center">Yapı</th>
-                            <th class="py-2.5 px-4 text-center">Akran Görünümü</th>
+                            <th class="py-2.5 px-4 text-center">Merkezler Arası Görünüm</th>
                             <th class="py-2.5 px-4 text-center">Vaka Sayısı</th>
                             <th class="py-2.5 px-4 text-right">İşlemler</th>
                         </tr>
@@ -135,12 +135,21 @@
                                 {% endif %}
                             </td>
                             <td class="py-3 px-4 text-center text-slate-500">
+                                {% if user.role == 'admin' %}
+                                <form action="/projects/{{ p.id }}/cross-center" method="POST">
+                                    <button type="submit" title="Değiştirmek için tıklayın"
+                                        class="px-2.5 py-1 rounded border text-[11px] transition {% if p.allow_peer_view %}border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100{% else %}border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
+                                        {{ "Açık · Kapat" if p.allow_peer_view else "Kapalı · İzin ver" }}
+                                    </button>
+                                </form>
+                                {% else %}
                                 {{ "Açık" if p.allow_peer_view else "Kapalı" }}
+                                {% endif %}
                             </td>
                             <td class="py-3 px-4 text-center font-medium text-slate-700">{{ p.cases|length }}</td>
                             <td class="py-3 px-4 text-right space-x-1.5">
                                 {% if user.role == 'admin' %}
-                                <button type="button" onclick="openMembersModal('{{ p.id }}', '{{ p.title }}')"
+                                <button type="button" data-id="{{ p.id }}" data-title="{{ p.title }}" onclick="openMembersModal(this.dataset.id, this.dataset.title)"
                                     class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">
                                     Üyeler ({{ p.members|length }})
                                 </button>
@@ -177,6 +186,7 @@
                             <th class="py-2.5 px-4">İsim Soyisim</th>
                             <th class="py-2.5 px-4">Kullanıcı Adı</th>
                             <th class="py-2.5 px-4">E-posta</th>
+                            <th class="py-2.5 px-4">Merkez</th>
                             <th class="py-2.5 px-4 text-center">Rol</th>
                         </tr>
                     </thead>
@@ -186,6 +196,15 @@
                             <td class="py-2.5 px-4 font-medium text-slate-800">{{ u.full_name }}</td>
                             <td class="py-2.5 px-4 text-slate-600">{{ u.username }}</td>
                             <td class="py-2.5 px-4 text-slate-500">{{ u.email }}</td>
+                            <td class="py-2.5 px-4">
+                                {% if u.role != 'admin' %}
+                                <form action="/users/{{ u.id }}/center" method="POST" class="flex items-center space-x-1.5">
+                                    <input type="text" name="center" value="{{ u.center or '' }}" list="center-options" placeholder="Atanmadı"
+                                        class="w-40 px-2 py-1 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                                    <button type="submit" class="px-2 py-1 border border-[#377eb8] text-[#377eb8] rounded hover:bg-blue-50">Kaydet</button>
+                                </form>
+                                {% endif %}
+                            </td>
                             <td class="py-2.5 px-4 text-center">
                                 {% if u.role == 'admin' %}
                                 <span class="px-2 py-0.5 rounded bg-red-50 text-[#e43631] text-[11px] font-medium">Admin</span>
@@ -198,6 +217,12 @@
                     </tbody>
                 </table>
             </div>
+            <datalist id="center-options">
+                {% for c in all_users|map(attribute='center')|select|unique %}
+                <option value="{{ c }}"></option>
+                {% endfor %}
+            </datalist>
+            <p class="text-[11px] text-slate-400 mt-2">Aynı merkez adına sahip araştırmacılar birbirlerinin vakalarını görebilir. Var olan bir merkez için listeden seçin ki yazım farkı olmasın.</p>
         </div>
         {% endif %}
     </main>
@@ -221,8 +246,8 @@
                     <label class="flex items-start space-x-2.5 cursor-pointer">
                         <input type="checkbox" name="allow_peer_view" value="true" class="mt-0.5 rounded text-[#377eb8]">
                         <div>
-                            <span class="font-medium text-slate-800 block">Akran Görünümü (Peer View)</span>
-                            <span class="text-slate-400 text-[11px]">Araştırmacılar birbirlerinin girdiği vakaları salt-okunur görebilir.</span>
+                            <span class="font-medium text-slate-800 block">Merkezler Arası Görünüm</span>
+                            <span class="text-slate-400 text-[11px]">Kapalıyken araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açılırsa tüm merkezlerin vakalarını salt-okunur görebilirler.</span>
                         </div>
                     </label>
 
@@ -305,6 +330,10 @@
                 navUsers.className = "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold";
                 navProjects.className = "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
             }
+        }
+
+        if (window.location.hash === '#users' && document.getElementById('view-users')) {
+            switchView('users');
         }
 
         function openModal(id) {

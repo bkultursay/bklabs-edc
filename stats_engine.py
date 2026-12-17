@@ -229,8 +229,15 @@ def analyze_group_comparison(df: pd.DataFrame, group_col: str, target_col: str,
         ct = pd.crosstab(work[group_col].astype(str), work[target_col].astype(str))
 
         tests = []
+        warning = None
         if ct.shape[0] >= 2 and ct.shape[1] >= 2:
-            chi2, p_chi, dof, _ = stats.chi2_contingency(ct)
+            # correction=False: scipy 2x2'de varsayılan olarak Yates düzeltmesi uygular
+            chi2, p_chi, dof, expected = stats.chi2_contingency(ct, correction=False)
+            low = int((expected < 5).sum())
+            if low:
+                warning = f"{expected.size} hücrenin {low} tanesinde beklenen frekans 5'in altında; Pearson ki-kare güvenilir olmayabilir."
+                if ct.shape == (2, 2):
+                    warning += " Fisher's Exact testini tercih edin."
             tests.append({"name": f"Pearson Ki-kare (df={dof})", "stat": fmt_num(chi2, 3), "p": fmt_p(p_chi), "type": "Asimptotik"})
             if ct.shape == (2, 2):
                 odds, p_fisher = stats.fisher_exact(ct.to_numpy())
@@ -249,6 +256,7 @@ def analyze_group_comparison(df: pd.DataFrame, group_col: str, target_col: str,
             "categories": categories,
             "matrix": matrix,
             "tests": tests,
+            "warning": warning,
         }
 
 
@@ -262,17 +270,19 @@ def analyze_correlation_matrix(df: pd.DataFrame, col_meta: list):
     k = len(cols)
     num_df = df[cols].apply(pd.to_numeric, errors="coerce")
 
-    pearson_r = np.eye(k)
+    pearson_r = np.full((k, k), np.nan)
     pearson_p = np.zeros((k, k))
-    spearman_r = np.eye(k)
+    spearman_r = np.full((k, k), np.nan)
     spearman_p = np.zeros((k, k))
-    kendall_r = np.eye(k)
+    kendall_r = np.full((k, k), np.nan)
     kendall_p = np.zeros((k, k))
     n_matrix = np.zeros((k, k), dtype=int)
     pairs = []
 
     for i in range(k):
         n_matrix[i, i] = int(num_df[cols[i]].dropna().shape[0])
+        if n_matrix[i, i] >= 3 and num_df[cols[i]].nunique() > 1:
+            pearson_r[i, i] = spearman_r[i, i] = kendall_r[i, i] = 1.0
         for j in range(i + 1, k):
             sub = num_df[[cols[i], cols[j]]].dropna()
             n_ij = len(sub)
@@ -285,11 +295,11 @@ def analyze_correlation_matrix(df: pd.DataFrame, col_meta: list):
             else:
                 pr = pp = sr = sp = kr = kp = np.nan
 
-            pearson_r[i, j] = pearson_r[j, i] = float(pr) if not np.isnan(pr) else 0.0
+            pearson_r[i, j] = pearson_r[j, i] = float(pr)
             pearson_p[i, j] = pearson_p[j, i] = float(pp) if not np.isnan(pp) else 1.0
-            spearman_r[i, j] = spearman_r[j, i] = float(sr) if not np.isnan(sr) else 0.0
+            spearman_r[i, j] = spearman_r[j, i] = float(sr)
             spearman_p[i, j] = spearman_p[j, i] = float(sp) if not np.isnan(sp) else 1.0
-            kendall_r[i, j] = kendall_r[j, i] = float(kr) if not np.isnan(kr) else 0.0
+            kendall_r[i, j] = kendall_r[j, i] = float(kr)
             kendall_p[i, j] = kendall_p[j, i] = float(kp) if not np.isnan(kp) else 1.0
 
             pairs.append({
@@ -304,12 +314,16 @@ def analyze_correlation_matrix(df: pd.DataFrame, col_meta: list):
                 "kendall_p": fmt_p(kp),
             })
 
+    def to_json_matrix(m):
+        # Hesaplanamayan hücreler 0 değil null olarak döner
+        return [[None if np.isnan(x) else round(float(x), 3) for x in row] for row in m]
+
     return {
         "mode": "correlation",
         "labels": labels,
-        "pearson_r": pearson_r.round(3).tolist(),
-        "spearman_r": spearman_r.round(3).tolist(),
-        "kendall_r": kendall_r.round(3).tolist(),
+        "pearson_r": to_json_matrix(pearson_r),
+        "spearman_r": to_json_matrix(spearman_r),
+        "kendall_r": to_json_matrix(kendall_r),
         "pairs": pairs,
         "raw_data": {
     labels[i]: [None if pd.isna(x) else float(x) for x in pd.to_numeric(df[cols[i]], errors="coerce")]

@@ -121,7 +121,7 @@
                     </p>
                 </div>
 
-                {% if can_edit %}
+                {% if user.role == 'admin' %}
                 <form action="/project/{{ project.id }}/cases/{{ case.id }}/toggle-lock" method="POST"
                     onsubmit="return confirmLeaveIfDirty(null)">
                     <input type="hidden" name="current_section_id" value="{{ active_section.id if active_section else '' }}">
@@ -148,6 +148,15 @@
                 class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-medium bg-slate-900 text-white shadow-lg border border-slate-700 flex items-center space-x-2 transition-all duration-300">
                 <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                 <span>Değişiklikler başarıyla kaydedildi.</span>
+            </div>
+            {% endif %}
+
+            {% if errors %}
+            <div class="mb-4 px-3.5 py-2.5 rounded text-xs bg-red-50 text-[#e43631] border border-red-200">
+                <div class="font-semibold mb-1">Kaydedilemedi. Lütfen şunları düzeltin:</div>
+                <ul class="list-disc pl-5 space-y-0.5">
+                    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+                </ul>
             </div>
             {% endif %}
 
@@ -208,7 +217,7 @@
                                     </div>
                                     {% if not is_readonly %}
                                     <label class="inline-flex items-center space-x-1.5 mt-1.5 cursor-pointer font-semibold text-[#e43631]">
-                                        <input type="checkbox" id="range_ack_{{ v.id }}" class="rounded border-amber-400 text-[#e43631]">
+                                        <input type="checkbox" id="range_ack_{{ v.id }}" name="ack_{{ v.id }}" value="1" class="rounded border-amber-400 text-[#e43631]">
                                         <span>Değeri kontrol ettim, doğru</span>
                                     </label>
                                     {% endif %}
@@ -288,7 +297,7 @@
     </main>
 
     <script>
-        let isFormDirty = false;
+        let isFormDirty = {{ 'true' if errors else 'false' }};
 
         function markDirty() {
             isFormDirty = true;

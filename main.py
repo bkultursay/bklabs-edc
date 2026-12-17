@@ -1,6 +1,10 @@
 import io
 import csv
 import json
+import math
+from datetime import date
+from urllib.parse import quote
+from sqlalchemy import and_, or_
 import zipfile
 import pandas as pd
 import stats_engine
@@ -17,6 +21,7 @@ import auth
 
 # Veritabanı tablolarını oluştur ve varsayılan admin hesabını hazırla
 models.Base.metadata.create_all(bind=database.engine)
+database.run_migrations()
 with database.SessionLocal() as db:
     auth.ensure_admin_exists(db)
 
@@ -51,6 +56,21 @@ def _has_project_access(user: models.User, project: models.Project, db: Session)
         .first()
     )
     return member is not None
+
+
+def _visible_cases(user: models.User, project: models.Project, db: Session):
+    """Kullanıcının bu projede görebileceği vakalar. Vaka okuyan her yer bunu kullanmalı.
+    - Admin: hepsi
+    - Araştırmacı: kendi merkezinin vakaları (+ henüz merkeze bağlanmamış kendi vakaları)
+    - Admin merkezler arası görünümü açtıysa: projedeki tüm vakalar
+    """
+    query = db.query(models.Case).filter(models.Case.project_id == project.id)
+    if user.role == "admin" or project.allow_peer_view:
+        return query
+    own_unassigned = and_(models.Case.created_by == user.id, models.Case.center.is_(None))
+    if user.center:
+        return query.filter(or_(models.Case.center == user.center, own_unassigned))
+    return query.filter(own_unassigned)
 
 
 # 1. ANA SAYFA VE GİRİŞ / KAYIT EKRANI
@@ -207,6 +227,42 @@ def update_project_members(
     return RedirectResponse(url="/dashboard", status_code=303)
 
 
+@app.post("/projects/{project_id}/cross-center")
+def toggle_cross_center(project_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if project:
+        project.allow_peer_view = not project.allow_peer_view
+        db.commit()
+    return RedirectResponse(url="/dashboard", status_code=303)
+
+
+@app.post("/users/{user_id}/center")
+def update_user_center(
+    user_id: int,
+    request: Request,
+    center: str = Form(""),
+    db: Session = Depends(database.get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    if target:
+        target.center = " ".join(center.split()) or None
+        if target.center:
+            # Kullanıcının daha önce girdiği, henüz merkezi olmayan vakalar bu merkeze bağlanır
+            db.query(models.Case).filter(
+                models.Case.created_by == target.id, models.Case.center.is_(None)
+            ).update({"center": target.center}, synchronize_session=False)
+        db.commit()
+    return RedirectResponse(url="/dashboard#users", status_code=303)
+
+
 # ==============================================================================
 # 5. DİNAMİK FORM OLUŞTURUCU (FORM BUILDER) - SADECE ADMIN
 # ==============================================================================
@@ -254,6 +310,17 @@ def form_builder(
         else:
             active_section = project.sections[0]
 
+    archived_vars = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(
+            models.Section.project_id == project_id,
+            or_(models.Variable.is_archived == True, models.Section.is_archived == True),
+        )
+        .order_by(models.Variable.id)
+        .all()
+    )
+
     vars_dict = {}
     if active_section:
         for v in active_section.variables:
@@ -276,6 +343,7 @@ def form_builder(
             "project": project,
             "active_section": active_section,
             "variables_json": json.dumps(vars_dict, ensure_ascii=False),
+            "archived_vars": archived_vars,
             "error": error
         }
     )
@@ -326,6 +394,28 @@ def move_section(
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
 
 
+def _variable_has_data(var_id: int, db: Session) -> bool:
+    return (
+        db.query(models.CaseValue)
+        .filter(
+            models.CaseValue.variable_id == var_id,
+            models.CaseValue.value.isnot(None),
+            models.CaseValue.value != "",
+        )
+        .first()
+        is not None
+    )
+
+
+def _remove_variable(var: models.Variable, db: Session):
+    """Verisi olan değişken arşivlenir, hiç verisi olmayan gerçekten silinir."""
+    if _variable_has_data(var.id, db):
+        var.is_archived = True
+    else:
+        db.query(models.CaseValue).filter(models.CaseValue.variable_id == var.id).delete()
+        db.delete(var)
+
+
 @app.post("/project/{project_id}/sections/{section_id}/delete")
 def delete_section(
     project_id: int,
@@ -339,7 +429,15 @@ def delete_section(
 
     sec = db.query(models.Section).filter(models.Section.id == section_id, models.Section.project_id == project_id).first()
     if sec:
-        db.delete(sec)
+        for var in db.query(models.Variable).filter(models.Variable.section_id == sec.id).all():
+            _remove_variable(var, db)
+        db.flush()
+        remaining = db.query(models.Variable).filter(models.Variable.section_id == sec.id).count()
+        if remaining:
+            sec.is_archived = True
+        else:
+            db.expire(sec, ["variables"])
+            db.delete(sec)
         db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
@@ -370,7 +468,12 @@ def create_variable(
     existing = (
         db.query(models.Variable)
         .join(models.Section)
-        .filter(models.Section.project_id == project_id, models.Variable.var_name == clean_var_name)
+        .filter(
+            models.Section.project_id == project_id,
+            models.Section.is_archived == False,
+            models.Variable.is_archived == False,
+            models.Variable.var_name == clean_var_name,
+        )
         .first()
     )
     if existing:
@@ -430,6 +533,8 @@ def edit_variable(
         .join(models.Section)
         .filter(
             models.Section.project_id == project_id,
+            models.Section.is_archived == False,
+            models.Variable.is_archived == False,
             models.Variable.var_name == clean_var_name,
             models.Variable.id != var_id
         )
@@ -493,13 +598,62 @@ def delete_variable(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    var = db.query(models.Variable).filter(models.Variable.id == var_id).first()
-    sec_id = var.section_id if var else None
-    if var:
-        db.delete(var)
-        db.commit()
+    var = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
+        .first()
+    )
+    if not var:
+        return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
+
+    sec_id = var.section_id
+    _remove_variable(var, db)
+    db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={sec_id}", status_code=303)
+
+
+@app.post("/project/{project_id}/variables/{var_id}/restore")
+def restore_variable(
+    project_id: int,
+    var_id: int,
+    request: Request,
+    db: Session = Depends(database.get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    var = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
+        .first()
+    )
+    if not var:
+        return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
+
+    clash = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(
+            models.Section.project_id == project_id,
+            models.Section.is_archived == False,
+            models.Variable.is_archived == False,
+            models.Variable.var_name == var.var_name,
+            models.Variable.id != var.id,
+        )
+        .first()
+    )
+    if clash:
+        msg = f"Aynı kodla ({var.var_name}) aktif bir değişken var. Geri yüklemeden önce onun kodunu değiştirin."
+        return RedirectResponse(url=f"/project/{project_id}/builder?error={quote(msg)}", status_code=303)
+
+    var.is_archived = False
+    var.section.is_archived = False
+    db.commit()
+    return RedirectResponse(url=f"/project/{project_id}/builder?section_id={var.section_id}", status_code=303)
 
 
 # ==============================================================================
@@ -521,10 +675,7 @@ def list_cases(
     if not project or not _has_project_access(user, project, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    query = db.query(models.Case).filter(models.Case.project_id == project_id)
-    if user.role != "admin" and not project.allow_peer_view:
-        query = query.filter(models.Case.created_by == user.id)
-    cases = query.order_by(models.Case.id.asc()).all()
+    cases = _visible_cases(user, project, db).order_by(models.Case.id.asc()).all()
 
     total_vars = sum(len(sec.variables) for sec in project.sections)
     users_map = {u.id: u.full_name for u in db.query(models.User).all()}
@@ -640,10 +791,10 @@ def create_case(
         .first()
     )
     if existing:
-        creator = db.query(models.User).filter(models.User.id == existing.created_by).first()
-        creator_name = creator.full_name if creator else "bir araştırmacı"
+        # Başka merkezin vakasıysa kimin açtığını söyleme
+        msg = f"Bu vaka kodu ({clean_code}) zaten kullanılıyor. Lütfen sonuna baş harflerinizi ekleyin."
         return RedirectResponse(
-            url=f"/project/{project_id}/cases?error=Bu+vaka+kodu+({clean_code})+zaten+kayitli+(Acan:+{creator_name}).+Lutfen+sonuna+bas+harflerinizi+ekleyin.",
+            url=f"/project/{project_id}/cases?error={quote(msg)}",
             status_code=303
         )
 
@@ -651,6 +802,7 @@ def create_case(
         project_id=project_id,
         case_code=clean_code,
         created_by=user.id,
+        center=user.center,
         is_locked=False
     )
     db.add(new_case)
@@ -660,35 +812,22 @@ def create_case(
     return RedirectResponse(url=f"/project/{project_id}/cases/{new_case.id}", status_code=303)
 
 
-@app.get("/project/{project_id}/cases/{case_id}", response_class=HTMLResponse)
-def view_case_form(
-    project_id: int,
-    case_id: int,
+def _render_case_form(
     request: Request,
-    section_id: Optional[int] = None,
-    saved: Optional[int] = None,
-    db: Session = Depends(database.get_db)
+    db: Session,
+    user: models.User,
+    project: models.Project,
+    case: models.Case,
+    section_id: Optional[int],
+    saved: bool = False,
+    submitted: Optional[dict] = None,
+    errors: Optional[List[str]] = None,
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not _has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
-    if not case:
-        return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
-
     can_edit = (user.role == "admin" or case.created_by == user.id)
-    if not can_edit and not project.allow_peer_view:
-        return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
 
-    # Mevcut değerleri sözlüğe al
+    # Mevcut değerleri sözlüğe al (hata sonrası tekrar gösterimde kullanıcının yazdıkları korunur)
     values_map = {cv.variable_id: (cv.value or "") for cv in case.values}
 
-    # Bölümler ve ilerleme sayaçları
     sections_nav = []
     total_vars = 0
     total_filled = 0
@@ -705,6 +844,9 @@ def view_case_form(
         })
         for v in sec.variables:
             v.parsed_choices = json.loads(v.choices_json) if v.choices_json else None
+
+    if submitted:
+        values_map.update(submitted)
 
     active_section = None
     next_section_id = None
@@ -736,9 +878,72 @@ def view_case_form(
             "values_map": values_map,
             "total_vars": total_vars,
             "total_filled": total_filled,
-            "saved": (saved == 1)
-        }
+            "saved": saved,
+            "errors": errors or [],
+        },
+        status_code=422 if errors else 200,
     )
+
+
+def _validate_value(var: models.Variable, value: str, range_confirmed: bool):
+    """(kaydedilecek değer, hata mesajı) döner."""
+    if value == "":
+        return "", None
+
+    if var.var_type == "numeric":
+        normalized = value.replace(",", ".")
+        try:
+            number = float(normalized)
+        except ValueError:
+            return value, f"{var.label}: sayısal bir değer girin."
+        if not math.isfinite(number):
+            return value, f"{var.label}: sayısal bir değer girin."
+        out_of_range = (var.min_val is not None and number < var.min_val) or \
+                       (var.max_val is not None and number > var.max_val)
+        if out_of_range and not range_confirmed:
+            return value, f"{var.label}: değer beklenen aralığın dışında. Kontrol edip onay kutusunu işaretleyin."
+        return normalized, None
+
+    if var.var_type == "single_choice":
+        options = json.loads(var.choices_json).get("options", []) if var.choices_json else []
+        if value not in {str(o["code"]) for o in options}:
+            return value, f"{var.label}: geçersiz seçenek."
+        return value, None
+
+    if var.var_type == "date":
+        try:
+            if len(value) != 10:
+                raise ValueError
+            date.fromisoformat(value)
+        except ValueError:
+            return value, f"{var.label}: geçerli bir tarih girin."
+        return value, None
+
+    return value, None
+
+
+@app.get("/project/{project_id}/cases/{case_id}", response_class=HTMLResponse)
+def view_case_form(
+    project_id: int,
+    case_id: int,
+    request: Request,
+    section_id: Optional[int] = None,
+    saved: Optional[int] = None,
+    db: Session = Depends(database.get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project or not _has_project_access(user, project, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    case = _visible_cases(user, project, db).filter(models.Case.id == case_id).first()
+    if not case:
+        return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
+
+    return _render_case_form(request, db, user, project, case, section_id, saved=(saved == 1))
 
 
 @app.post("/project/{project_id}/cases/{case_id}/save")
@@ -752,7 +957,11 @@ async def save_case_section(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project or not _has_project_access(user, project, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    case = _visible_cases(user, project, db).filter(models.Case.id == case_id).first()
     if not case:
         return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
 
@@ -761,39 +970,54 @@ async def save_case_section(
         return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
     form_data = await request.form()
-    section_id = int(form_data.get("section_id"))
     next_action = form_data.get("next_action", "stay")
+    try:
+        section_id = int(form_data.get("section_id"))
+    except (TypeError, ValueError):
+        return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
+
+    section = next((s for s in project.sections if s.id == section_id), None)
+    if not section:
+        return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
     # Varsayılan visit kaydını bul
     visit = db.query(models.Visit).filter(models.Visit.project_id == project_id).order_by(models.Visit.order_index).first()
     visit_id = visit.id if visit else None
 
-    section = db.query(models.Section).filter(models.Section.id == section_id, models.Section.project_id == project_id).first()
-    if section:
-        for v in section.variables:
-            raw_val = form_data.get(f"var_{v.id}")
-            clean_val = str(raw_val).strip() if raw_val is not None else ""
+    existing = {cv.variable_id: cv for cv in case.values}
+    submitted = {}
+    to_save = {}
+    errors = []
 
-            existing_cv = (
-                db.query(models.CaseValue)
-                .filter(models.CaseValue.case_id == case.id, models.CaseValue.variable_id == v.id)
-                .first()
-            )
-            if existing_cv:
-                existing_cv.value = clean_val if clean_val != "" else None
-            elif clean_val != "":
-                db.add(models.CaseValue(
-                    case_id=case.id,
-                    visit_id=visit_id,
-                    variable_id=v.id,
-                    value=clean_val
-                ))
-        db.commit()
+    # Önce tüm alanları doğrula; tek bir hata bile varsa hiçbir şey kaydedilmez
+    for v in section.variables:
+        raw_val = form_data.get(f"var_{v.id}")
+        clean_val = str(raw_val).strip() if raw_val is not None else ""
+        submitted[v.id] = clean_val
+
+        stored = (existing[v.id].value or "") if v.id in existing else ""
+        if clean_val == stored:
+            continue
+
+        value, error = _validate_value(v, clean_val, range_confirmed=form_data.get(f"ack_{v.id}") == "1")
+        if error:
+            errors.append(error)
+        else:
+            to_save[v.id] = value
+
+    if errors:
+        return _render_case_form(request, db, user, project, case, section_id, submitted=submitted, errors=errors)
+
+    for var_id, value in to_save.items():
+        if var_id in existing:
+            existing[var_id].value = value or None
+        elif value != "":
+            db.add(models.CaseValue(case_id=case.id, visit_id=visit_id, variable_id=var_id, value=value))
+    db.commit()
 
     # Sonraki bölüme mi geçilecek yoksa aynı bölümde mi kalınacak?
     target_section_id = section_id
     if next_action == "next":
-        project = db.query(models.Project).filter(models.Project.id == project_id).first()
         idx = next((i for i, s in enumerate(project.sections) if s.id == section_id), None)
         if idx is not None and idx + 1 < len(project.sections):
             target_section_id = project.sections[idx + 1].id
@@ -816,12 +1040,16 @@ def toggle_case_lock(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
+    # Kilitleme ve kilit açma yalnızca admin yetkisindedir
+    if user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
     case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
-    if case and (user.role == "admin" or case.created_by == user.id):
+    if case:
         case.is_locked = not case.is_locked
         db.commit()
 
-    sec_param = f"?section_id={current_section_id}" if current_section_id else ""
+    sec_param = f"?section_id={int(current_section_id)}" if current_section_id and current_section_id.isdigit() else ""
     return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}{sec_param}", status_code=303)
 
 # ==============================================================================
@@ -1059,7 +1287,7 @@ def project_analysis_page(project_id: int, request: Request, db: Session = Depen
             "numeric_vars": numeric_vars,
             "choice_vars": choice_vars,
             "all_vars": all_vars_list,
-            "total_cases": len(project.cases),
+            "total_cases": _visible_cases(user, project, db).count(),
         },
     )
 
@@ -1085,7 +1313,7 @@ def project_analysis_data(
     if not project or not _has_project_access(user, project, db):
         return JSONResponse({"error": "Proje bulunamadı veya erişim izniniz yok"}, status_code=404)
 
-    cases = [c for c in project.cases if (not locked_only or c.is_locked)]
+    cases = [c for c in _visible_cases(user, project, db).all() if (not locked_only or c.is_locked)]
     all_vars = {v.id: v for sec in project.sections for v in sec.variables}
 
     # Projeyi pandas DataFrame'e dönüştür (kolon adları: v_{id})

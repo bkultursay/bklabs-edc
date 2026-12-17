@@ -133,7 +133,7 @@
                                 </form>
                                 {% endif %}
                                 <form action="/project/{{ project.id }}/sections/{{ sec.id }}/delete" method="POST" class="inline"
-                                    onsubmit="return confirm('Bu bölümü ve içindeki tüm değişkenleri silmek istediğinize emin misiniz?');">
+                                    onsubmit="return confirm('Bu bölüm kaldırılacak. Verisi olan değişkenler arşivlenir (geri yüklenebilir), verisi olmayanlar silinir. Emin misiniz?');">
                                     <button type="submit" title="Bölümü sil" class="hover:text-[#e43631] px-1">&times;</button>
                                 </form>
                             </div>
@@ -325,7 +325,7 @@
                                         Düzenle
                                     </button>
                                     <form action="/project/{{ project.id }}/variables/{{ v.id }}/delete" method="POST" class="inline"
-                                        onsubmit="return confirm('Bu değişkeni silmek istediğinize emin misiniz?');">
+                                        onsubmit="return confirm('Değişkende veri varsa arşivlenir (geri yüklenebilir), yoksa silinir. Emin misiniz?');">
                                         <button type="submit" class="text-slate-400 hover:text-[#e43631]">Sil</button>
                                     </form>
                                 </td>
@@ -335,6 +335,33 @@
                     </table>
                     {% endif %}
                 </div>
+            </div>
+            {% endif %}
+
+            {% if archived_vars %}
+            <div class="mt-5 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                    Arşivlenen Değişkenler
+                    <span class="font-normal text-slate-400">— verileri duruyor; formda, analizde ve export'ta görünmezler</span>
+                </div>
+                <table class="w-full text-left border-collapse text-xs">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for v in archived_vars %}
+                        <tr>
+                            <td class="py-2.5 px-4">
+                                <span class="font-medium text-slate-800">{{ v.label }}</span>
+                                <span class="font-mono text-[11px] text-slate-400 ml-2">{{ v.var_name }}</span>
+                            </td>
+                            <td class="py-2.5 px-4 text-slate-500">{{ v.section.title }}</td>
+                            <td class="py-2.5 px-4 text-right">
+                                <form action="/project/{{ project.id }}/variables/{{ v.id }}/restore" method="POST" class="inline">
+                                    <button type="submit" class="text-[#377eb8] hover:underline font-medium">Geri Yükle</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
             {% endif %}
         </div>
@@ -501,7 +528,7 @@
     </div>
 
     <!-- Mevcut değişkenlerin JSON verisi (Düzenle modalını doldurmak için) -->
-    <div id="vars-data" class="hidden" data-vars='{{ variables_json | safe }}'></div>
+    <div id="vars-data" class="hidden" data-vars="{{ variables_json }}"></div>
 
     <script>
         const sectionVarsMap = JSON.parse(document.getElementById('vars-data').dataset.vars || '{}');
@@ -532,9 +559,10 @@
             row.className = 'flex items-center space-x-1.5';
             row.innerHTML = `
                 <input type="number" name="choice_codes" value="${nextCode}" class="w-16 px-2 py-1 border border-slate-300 rounded bg-white text-center font-mono">
-                <input type="text" name="choice_labels" value="${labelVal}" placeholder="Etiket" class="flex-1 px-2 py-1 border border-slate-300 rounded bg-white">
+                <input type="text" name="choice_labels" placeholder="Etiket" class="flex-1 px-2 py-1 border border-slate-300 rounded bg-white">
                 <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-[#e43631] px-1">&times;</button>
             `;
+            row.querySelector('input[name="choice_labels"]').value = labelVal;
             container.appendChild(row);
         }
 
@@ -617,4 +645,3 @@
 </script>
 </body>
 </html>
-

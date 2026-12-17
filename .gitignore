@@ -7,3 +7,4 @@ dist/
 mac_export_17.12/
 windows export/
 BASLAT_WINDOWS.bat
+.env
