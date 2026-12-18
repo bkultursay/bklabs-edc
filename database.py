@@ -28,6 +28,12 @@ def run_migrations():
         ("cases", "site_id", "INTEGER"),
         ("sections", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
         ("variables", "is_archived", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("projects", "protocol_summary", "TEXT"),
+        ("projects", "protocol_inclusion", "TEXT"),
+        ("projects", "protocol_exclusion", "TEXT"),
+        ("projects", "protocol_image", "BLOB"),
+        ("projects", "protocol_image_type", "VARCHAR"),
+        ("projects", "protocol_image_version", "INTEGER DEFAULT 0"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in new_columns:
@@ -81,4 +87,5 @@ def get_db():
         yield db
     finally:
         db.close()
+
         

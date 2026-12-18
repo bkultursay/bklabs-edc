@@ -3,26 +3,36 @@ import csv
 import json
 import math
 import os
+import re
 import secrets
+import shutil
 import sys
 import zipfile
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 from urllib.parse import quote
 
 import pandas as pd
 from fastapi import FastAPI, Request, Form, Depends, Query, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from fastapi import File, UploadFile
-from sqlalchemy import and_, or_
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi.staticfiles import StaticFiles
 
 import auth
 import database
+import i18n
 import models
 import stats_engine
+
+if getattr(sys, 'frozen', False):
+    RESOURCE_DIR = sys._MEIPASS
+else:
+    RESOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Veritabanı tablolarını oluştur ve varsayılan admin hesabını hazırla
 models.Base.metadata.create_all(bind=database.engine)
@@ -32,42 +42,145 @@ with database.SessionLocal() as db:
 
 app = FastAPI(title="BKLabs Clinical EDC")
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Statik dosyalar, çalışma klasöründen bağımsız olarak uygulama klasöründen sunulur.
+STATIC_DIR = os.path.join(RESOURCE_DIR, "static")
+os.makedirs(STATIC_DIR, exist_ok=True)
 
-if getattr(sys, 'frozen', False):
-    RESOURCE_DIR = sys._MEIPASS
-else:
-    RESOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+class SafeStaticFiles(StaticFiles):
+    """Eski sürümlerde protokol dosyaları static/protocols altındaydı; artık hiçbir koşulda sunulmaz."""
+
+    async def get_response(self, path, scope):
+        if path.replace("\\", "/").lstrip("/").split("/")[0] == "protocols":
+            raise HTTPException(status_code=404)
+        return await super().get_response(path, scope)
+
+
+app.mount("/static", SafeStaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=os.path.join(RESOURCE_DIR, "templates"))
 
-PROTOCOL_DIR = os.path.join("static", "protocols")
-os.makedirs(PROTOCOL_DIR, exist_ok=True)
-
-def _protocol_json_path(project_id: int) -> str:
-    return os.path.join(PROTOCOL_DIR, f"project_{project_id}.json")
+DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 
 
-def _load_protocol(project_id: int) -> dict:
-    path = _protocol_json_path(project_id)
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
+def _is_https(request: Request) -> bool:
+    forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    return (
+        request.url.scheme == "https"
+        or forwarded == "https"
+        or os.environ.get("COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
+def _set_session_cookie(response: Response, request: Request, token: str):
+    response.set_cookie(
+        key="session_token", value=token, httponly=True, samesite="lax", secure=_is_https(request)
+    )
+
+
+def _public_base_url(request: Request) -> str:
+    """Davet / sıfırlama bağlantıları için dışarıdan görünen adres (proxy arkasında da doğru)."""
+    configured = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip() or request.url.scheme
+    return f"{proto}://{request.url.netloc}"
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+# ------------------------------------------------------------------------------
+# PROTOKOL & KRİTERLER (veritabanında saklanır; görsel yetkili bir route'tan sunulur)
+# ------------------------------------------------------------------------------
+PROTOCOL_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+PROTOCOL_TEXT_MAX = 10000
+
+
+def _sniff_image_type(data: bytes) -> Optional[str]:
+    """Dosya adına değil içeriğe bakar. SVG bilerek desteklenmez (içinde script çalışabilir)."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _load_protocol(project: models.Project) -> dict:
     return {
-        "summary": "",
-        "inclusion": "",
-        "exclusion": "",
-        "image_url": ""
+        "summary": project.protocol_summary or "",
+        "inclusion": project.protocol_inclusion or "",
+        "exclusion": project.protocol_exclusion or "",
+        "image_url": (
+            f"/project/{project.id}/protocol/image?v={project.protocol_image_version or 0}"
+            if project.protocol_image_type else ""
+        ),
     }
+
+
+def _import_legacy_protocols():
+    """Eski static/protocols dosyalarını bir kez veritabanına aktarır, dosyaları yedek klasöre taşır."""
+    folders = {os.path.abspath(os.path.join("static", "protocols")), os.path.join(STATIC_DIR, "protocols")}
+    backup_dir = os.path.join(database.BASE_DIR, "legacy_protocols_backup")
+    for folder in folders:
+        if not os.path.isdir(folder):
+            continue
+        try:
+            names = sorted(os.listdir(folder))
+            handled = []
+            with database.SessionLocal() as db:
+                for name in names:
+                    match = re.fullmatch(r"project_(\d+)\.json", name)
+                    if not match:
+                        continue
+                    project = db.query(models.Project).filter(models.Project.id == int(match.group(1))).first()
+                    if not project:
+                        continue  # projesi olmayan dosyaya dokunma
+                    handled.append(name)
+                    handled += [n for n in names if re.fullmatch(rf"project_{project.id}_flow\.\w+", n)]
+                    with open(os.path.join(folder, name), "r", encoding="utf-8") as f:
+                        legacy = json.load(f)
+                    if not (project.protocol_summary or project.protocol_inclusion or project.protocol_exclusion):
+                        project.protocol_summary = (legacy.get("summary") or "")[:PROTOCOL_TEXT_MAX]
+                        project.protocol_inclusion = (legacy.get("inclusion") or "")[:PROTOCOL_TEXT_MAX]
+                        project.protocol_exclusion = (legacy.get("exclusion") or "")[:PROTOCOL_TEXT_MAX]
+                    if not project.protocol_image_type:
+                        for other in names:
+                            if re.fullmatch(rf"project_{project.id}_flow\.(png|jpg|jpeg|webp)", other):
+                                with open(os.path.join(folder, other), "rb") as f:
+                                    data = f.read(PROTOCOL_IMAGE_MAX_BYTES + 1)
+                                ctype = _sniff_image_type(data)
+                                if ctype and len(data) <= PROTOCOL_IMAGE_MAX_BYTES:
+                                    project.protocol_image = data
+                                    project.protocol_image_type = ctype
+                                    project.protocol_image_version = 1
+                                break
+                db.commit()
+            if not handled:
+                continue
+            os.makedirs(backup_dir, exist_ok=True)
+            for name in handled:
+                target = os.path.join(backup_dir, name)
+                if os.path.exists(target):
+                    target = os.path.join(backup_dir, f"{datetime.now():%Y%m%d%H%M%S}_{name}")
+                shutil.move(os.path.join(folder, name), target)
+            print(f"[BKLabs] Eski protokol dosyaları veritabanına aktarıldı; yedek: {backup_dir}")
+        except Exception as exc:  # başlatmayı asla engelleme
+            print(f"[BKLabs] Eski protokol aktarımı atlandı: {exc}")
+
+
+_import_legacy_protocols()
+
 
 @app.get("/project/{project_id}/protocol", response_class=HTMLResponse)
 def view_protocol(
     project_id: int,
     request: Request,
     saved: Optional[str] = None,
+    error: Optional[str] = None,
     db: Session = Depends(database.get_db)
 ):
     user = auth.get_current_user(request, db)
@@ -78,9 +191,9 @@ def view_protocol(
     if not project or not _has_project_access(user, project, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    protocol = _load_protocol(project.id)
-    inclusion_items = [line.strip() for line in (protocol.get("inclusion") or "").splitlines() if line.strip()]
-    exclusion_items = [line.strip() for line in (protocol.get("exclusion") or "").splitlines() if line.strip()]
+    protocol = _load_protocol(project)
+    inclusion_items = [line.strip() for line in protocol["inclusion"].splitlines() if line.strip()]
+    exclusion_items = [line.strip() for line in protocol["exclusion"].splitlines() if line.strip()]
 
     return templates.TemplateResponse(
         "protocol.html",
@@ -91,8 +204,30 @@ def view_protocol(
             "protocol": protocol,
             "inclusion_items": inclusion_items,
             "exclusion_items": exclusion_items,
-            "saved": saved == "1"
+            "saved": saved == "1",
+            "error": error,
         }
+    )
+
+
+@app.get("/project/{project_id}/protocol/image")
+def protocol_image(project_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return Response(status_code=401)
+
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project or not _has_project_access(user, project, db) or not project.protocol_image_type:
+        return Response(status_code=404)
+
+    return Response(
+        content=project.protocol_image,
+        media_type=project.protocol_image_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, max-age=3600",
+        },
     )
 
 
@@ -115,40 +250,64 @@ async def save_protocol(
     if not project:
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    protocol = _load_protocol(project.id)
-    protocol["summary"] = summary.strip()
-    protocol["inclusion"] = inclusion.strip()
-    protocol["exclusion"] = exclusion.strip()
+    def back(error: Optional[str] = None):
+        suffix = f"?error={quote(error)}" if error else "?saved=1"
+        return RedirectResponse(url=f"/project/{project.id}/protocol{suffix}", status_code=303)
 
-    if remove_image == "1":
-        protocol["image_url"] = ""
+    if max(len(summary), len(inclusion), len(exclusion)) > PROTOCOL_TEXT_MAX:
+        return back(f"Metin alanları en çok {PROTOCOL_TEXT_MAX} karakter olabilir.")
 
+    new_image = None
     if flowchart and flowchart.filename:
-        ext = os.path.splitext(flowchart.filename)[1].lower()
-        if ext in [".png", ".jpg", ".jpeg", ".webp", ".svg"]:
-            filename = f"project_{project.id}_flow{ext}"
-            save_path = os.path.join(PROTOCOL_DIR, filename)
-            content = await flowchart.read()
-            with open(save_path, "wb") as f:
-                f.write(content)
-            protocol["image_url"] = f"/static/protocols/{filename}"
+        data = await flowchart.read(PROTOCOL_IMAGE_MAX_BYTES + 1)
+        if len(data) > PROTOCOL_IMAGE_MAX_BYTES:
+            return back(f"Görsel en çok {PROTOCOL_IMAGE_MAX_BYTES // (1024 * 1024)} MB olabilir.")
+        ctype = _sniff_image_type(data)
+        if not ctype:
+            return back("Yalnızca PNG, JPG veya WEBP görsel yükleyebilirsiniz (SVG desteklenmez).")
+        new_image = (data, ctype)
 
-    with open(_protocol_json_path(project.id), "w", encoding="utf-8") as f:
-        json.dump(protocol, f, ensure_ascii=False, indent=2)
+    project.protocol_summary = summary.strip()
+    project.protocol_inclusion = inclusion.strip()
+    project.protocol_exclusion = exclusion.strip()
 
-    return RedirectResponse(url=f"/project/{project.id}/protocol?saved=1", status_code=303)
+    if new_image:
+        project.protocol_image, project.protocol_image_type = new_image
+        project.protocol_image_version = (project.protocol_image_version or 0) + 1
+    elif remove_image == "1":
+        project.protocol_image = None
+        project.protocol_image_type = None
+        project.protocol_image_version = (project.protocol_image_version or 0) + 1
+
+    db.commit()
+    return back()
 
 
 @app.middleware("http")
 async def refresh_session_middleware(request: Request, call_next):
-    """Her geçerli istekte last_active süresini yeniler (30 dk hareketsizlik / 12 saat mutlak)."""
+    """Geçerli isteklerde last_active süresini yeniler (30 dk hareketsizlik / 12 saat mutlak).
+
+    Yanıt zaten session_token set ediyorsa (giriş / çıkış) yenileme yapılmaz; aksi halde eski
+    oturumun cookie'si yeni girişin cookie'sinin üstüne yazılırdı.
+    """
     response = await call_next(request)
+
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if _is_https(request):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+
+    sets_session_cookie = any(
+        name.lower() == b"set-cookie" and value.startswith(b"session_token=")
+        for name, value in response.raw_headers
+    )
     token = request.cookies.get("session_token")
-    if token and request.url.path != "/logout":
+    if token and not sets_session_cookie and not request.url.path.startswith("/static"):
         data = auth.decode_session_token(token)
         if data:
             new_token = auth.create_session_token(data["user_id"], login_at=data["login_at"])
-            response.set_cookie(key="session_token", value=new_token, httponly=True, samesite="lax")
+            _set_session_cookie(response, request, new_token)
     return response
 
 
@@ -192,13 +351,69 @@ def _can_edit_case(user: models.User, case: models.Case) -> bool:
     return case.created_by == user.id
 
 
-# 1. ANA SAYFA VE GİRİŞ / DAVETLE KAYIT EKRANI
+# 1. ANA SAYFA VE GİRİŞ / DAVETLE KAYIT / ŞİFRE SIFIRLAMA
+def _lang(request: Request) -> str:
+    return (
+        i18n.normalize(request.query_params.get("lang"))
+        or i18n.normalize(request.cookies.get("lang"))
+        or i18n.DEFAULT_LANG
+    )
+
+
+def _auth_page(request: Request, template: str, status_code: int = 200, **context):
+    lang = _lang(request)
+    token = context.get("token")
+    if template == "register_invite.html" and token:
+        link_base = f"/register?token={quote(token)}&"
+    elif template == "reset_password.html" and token:
+        link_base = f"/reset?token={quote(token)}&"
+    else:
+        link_base = "/?"
+    context.update(
+        request=request, lang=lang, t=i18n.texts(lang), demo_mode=DEMO_MODE,
+        min_password=auth.MIN_PASSWORD_LENGTH,
+        lang_links={code: f"{link_base}lang={code}" for code in i18n.SUPPORTED},
+    )
+    response = templates.TemplateResponse(template, context, status_code=status_code)
+    if i18n.normalize(request.query_params.get("lang")):
+        response.set_cookie("lang", lang, max_age=365 * 24 * 3600, samesite="lax", secure=_is_https(request))
+    return response
+
+
+def _valid_invite(db: Session, token: Optional[str]):
+    if not token:
+        return None
+    invite = (
+        db.query(models.InviteToken)
+        .options(joinedload(models.InviteToken.project), joinedload(models.InviteToken.site))
+        .filter(models.InviteToken.token == token.strip())
+        .first()
+    )
+    if not invite or invite.used_at is not None or invite.expires_at < datetime.utcnow():
+        return None
+    return invite
+
+
+def _valid_reset(db: Session, token: Optional[str]):
+    if not token:
+        return None
+    reset = (
+        db.query(models.PasswordResetToken)
+        .options(joinedload(models.PasswordResetToken.user))
+        .filter(models.PasswordResetToken.token == token.strip())
+        .first()
+    )
+    if not reset or reset.used_at is not None or reset.expires_at < datetime.utcnow():
+        return None
+    return reset
+
+
 @app.get("/", response_class=HTMLResponse)
 def root(request: Request, db: Session = Depends(database.get_db)):
     user = auth.get_current_user(request, db)
     if user:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse("login.html", {"request": request})
+    return _auth_page(request, "login.html")
 
 
 @app.post("/login", response_class=HTMLResponse)
@@ -208,16 +423,28 @@ def login(
     password: str = Form(...),
     db: Session = Depends(database.get_db)
 ):
-    user = db.query(models.User).filter(models.User.username == username.strip()).first()
-    if not user or not auth.verify_password(password, user.password_hash):
-        return templates.TemplateResponse(
-            "login.html",
-            {"request": request, "error": "Kullanıcı adı veya şifre hatalı."}
+    lang = _lang(request)
+    clean_username = username.strip()
+    ip = _client_ip(request)
+
+    wait = auth.login_limiter.blocked_seconds(ip, clean_username)
+    if wait:
+        return _auth_page(
+            request, "login.html", status_code=429,
+            error=i18n.msg(lang, "err_rate_limited", minutes=max(1, math.ceil(wait / 60))),
         )
 
+    user = db.query(models.User).filter(models.User.username == clean_username).first()
+    # Kullanıcı yoksa da hash doğrulaması yapılır (süre farkından kullanıcı adı sızmasın)
+    password_ok = auth.verify_password(password, user.password_hash if user else auth.DUMMY_HASH)
+    if not user or not password_ok:
+        auth.login_limiter.record_failure(ip, clean_username)
+        return _auth_page(request, "login.html", status_code=401, error=i18n.msg(lang, "err_bad_login"))
+
+    auth.login_limiter.reset(ip, clean_username)
     token = auth.create_session_token(user.id)
     response = RedirectResponse(url="/dashboard", status_code=303)
-    response.set_cookie(key="session_token", value=token, httponly=True, samesite="lax")
+    _set_session_cookie(response, request, token)
     return response
 
 
@@ -227,66 +454,68 @@ def register_page(
     token: Optional[str] = Query(None),
     db: Session = Depends(database.get_db),
 ):
+    lang = _lang(request)
     if not token:
-        return templates.TemplateResponse(
-            "login.html",
-            {"request": request, "error": "Bu platform sadece davet ile erişilebilir. Geçerli bir davet bağlantısı gereklidir."},
-        )
+        return _auth_page(request, "login.html", error=i18n.msg(lang, "err_invite_required"))
 
-    invite = (
-        db.query(models.InviteToken)
-        .filter(models.InviteToken.token == token.strip())
-        .first()
-    )
-    if not invite or invite.used_at is not None or invite.expires_at < datetime.utcnow():
-        return templates.TemplateResponse(
-            "login.html",
-            {"request": request, "error": "Davet bağlantısı geçersiz, daha önce kullanılmış veya süresi dolmuş."},
-        )
+    invite = _valid_invite(db, token)
+    if not invite:
+        return _auth_page(request, "login.html", error=i18n.msg(lang, "err_invite_invalid"))
 
-    return templates.TemplateResponse(
-        "register_invite.html",
-        {"request": request, "invite": invite},
-    )
+    return _auth_page(request, "register_invite.html", invite=invite, token=invite.token, form={})
 
 
 @app.post("/register", response_class=HTMLResponse)
 def register_with_invite(
     request: Request,
     token: str = Form(...),
-    full_name: str = Form(...),
-    email: str = Form(...),
+    full_name: str = Form(""),
+    email: str = Form(""),
     phone: str = Form(""),
-    username: str = Form(...),
-    password: str = Form(...),
+    username: str = Form(""),
+    password: str = Form(""),
+    password2: str = Form(""),
+    ack_no_identifiers: Optional[str] = Form(None),
     db: Session = Depends(database.get_db),
 ):
-    invite = (
-        db.query(models.InviteToken)
-        .filter(models.InviteToken.token == token.strip())
-        .first()
-    )
-    if not invite or invite.used_at is not None or invite.expires_at < datetime.utcnow():
-        return templates.TemplateResponse(
-            "login.html",
-            {"request": request, "error": "Davet bağlantısı geçersiz, kullanılmış veya süresi dolmuş."},
-        )
+    lang = _lang(request)
+    invite = _valid_invite(db, token)
+    if not invite:
+        return _auth_page(request, "login.html", status_code=400, error=i18n.msg(lang, "err_invite_invalid"))
 
+    clean_name = " ".join(full_name.split())
     clean_username = username.strip()
     clean_email = email.strip().lower()
+    form = {"full_name": clean_name, "email": clean_email, "phone": phone.strip(), "username": clean_username}
 
-    existing_user = db.query(models.User).filter(
-        (models.User.username == clean_username) | (models.User.email == clean_email)
-    ).first()
-    if existing_user:
-        return templates.TemplateResponse(
-            "register_invite.html",
-            {"request": request, "invite": invite, "error": "Bu kullanıcı adı veya e-posta zaten kayıtlı."},
+    def fail(key: str, **kwargs):
+        return _auth_page(
+            request, "register_invite.html", status_code=400, invite=invite, token=invite.token,
+            form=form, error=i18n.msg(lang, key, **kwargs),
         )
 
-    site = db.query(models.Site).filter(models.Site.id == invite.site_id).first()
+    if not clean_name:
+        return fail("err_name_required")
+    if not auth.EMAIL_RE.match(clean_email):
+        return fail("err_email_invalid")
+    if not auth.USERNAME_RE.match(clean_username):
+        return fail("err_username_invalid")
+    if auth.password_problem(password):
+        return fail("err_pw_short", n=auth.MIN_PASSWORD_LENGTH)
+    if password != password2:
+        return fail("err_pw_mismatch")
+    if ack_no_identifiers != "1":
+        return fail("err_ack_required")
+
+    existing_user = db.query(models.User).filter(
+        (func.lower(models.User.username) == clean_username.lower()) | (models.User.email == clean_email)
+    ).first()
+    if existing_user:
+        return fail("err_user_exists")
+
+    site = invite.site
     new_user = models.User(
-        full_name=full_name.strip(),
+        full_name=clean_name,
         email=clean_email,
         phone=phone.strip() or None,
         username=clean_username,
@@ -295,26 +524,88 @@ def register_with_invite(
         site_id=invite.site_id,
         center=site.name if site else None,
     )
-    db.add(new_user)
-    db.flush()
+    try:
+        db.add(new_user)
+        db.flush()
+        # Davet tek kullanımlıktır: aynı anda iki kayıt denemesinde yalnızca biri kazanır
+        claimed = (
+            db.query(models.InviteToken)
+            .filter(models.InviteToken.id == invite.id, models.InviteToken.used_at.is_(None))
+            .update({"used_at": datetime.utcnow(), "used_by": new_user.id}, synchronize_session=False)
+        )
+        if not claimed:
+            db.rollback()
+            return _auth_page(request, "login.html", status_code=400, error=i18n.msg(lang, "err_invite_invalid"))
+        db.add(models.ProjectMember(project_id=invite.project_id, user_id=new_user.id))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return fail("err_user_exists")
 
-    db.add(models.ProjectMember(project_id=invite.project_id, user_id=new_user.id))
+    return _auth_page(request, "login.html", success=i18n.msg(lang, "success_registered"))
 
-    invite.used_at = datetime.utcnow()
-    invite.used_by = new_user.id
-    db.commit()
 
-    return templates.TemplateResponse(
-        "login.html",
-        {"request": request, "success": "Hesabınız oluşturuldu. Kullanıcı adı ve şifrenizle giriş yapabilirsiniz."},
+@app.get("/reset", response_class=HTMLResponse)
+def reset_page(request: Request, token: Optional[str] = Query(None), db: Session = Depends(database.get_db)):
+    reset = _valid_reset(db, token)
+    if not reset:
+        return _auth_page(request, "login.html", error=i18n.msg(_lang(request), "err_reset_invalid"))
+    return _auth_page(request, "reset_password.html", token=reset.token, account=reset.user.username)
+
+
+@app.post("/reset", response_class=HTMLResponse)
+def reset_submit(
+    request: Request,
+    token: str = Form(...),
+    password: str = Form(""),
+    password2: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    lang = _lang(request)
+    reset = _valid_reset(db, token)
+    if not reset:
+        return _auth_page(request, "login.html", status_code=400, error=i18n.msg(lang, "err_reset_invalid"))
+
+    def fail(key: str, **kwargs):
+        return _auth_page(
+            request, "reset_password.html", status_code=400, token=reset.token,
+            account=reset.user.username, error=i18n.msg(lang, key, **kwargs),
+        )
+
+    if auth.password_problem(password):
+        return fail("err_pw_short", n=auth.MIN_PASSWORD_LENGTH)
+    if password != password2:
+        return fail("err_pw_mismatch")
+
+    claimed = (
+        db.query(models.PasswordResetToken)
+        .filter(models.PasswordResetToken.id == reset.id, models.PasswordResetToken.used_at.is_(None))
+        .update({"used_at": datetime.utcnow()}, synchronize_session=False)
     )
+    if not claimed:
+        db.rollback()
+        return _auth_page(request, "login.html", status_code=400, error=i18n.msg(lang, "err_reset_invalid"))
+
+    reset.user.password_hash = auth.hash_password(password)
+    # Aynı kullanıcı için bekleyen diğer sıfırlama bağlantılarını da geçersiz kıl
+    db.query(models.PasswordResetToken).filter(
+        models.PasswordResetToken.user_id == reset.user_id, models.PasswordResetToken.used_at.is_(None)
+    ).update({"used_at": datetime.utcnow()}, synchronize_session=False)
+    db.commit()
+    return _auth_page(request, "login.html", success=i18n.msg(lang, "success_reset"))
 
 
-@app.get("/logout")
+@app.post("/logout")
 def logout():
     response = RedirectResponse(url="/", status_code=303)
     response.delete_cookie("session_token")
     return response
+
+
+@app.get("/logout")
+def logout_get():
+    # Çıkış artık yalnızca POST ile yapılır (başka bir sitenin GET isteğiyle çıkış yaptırılamasın)
+    return RedirectResponse(url="/dashboard", status_code=303)
 
 
 # 2. KONTROL PANELİ (DASHBOARD)
@@ -329,14 +620,44 @@ def dashboard(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
+    project_loaders = (
+        selectinload(models.Project.sections).selectinload(models.Section.variables),
+        selectinload(models.Project.members),
+    )
+    resets = []
+    site_user_counts = {}
+    site_case_counts = {}
+
     if user.role == "admin":
-        projects = db.query(models.Project).order_by(models.Project.created_at.desc()).all()
-        all_users = db.query(models.User).order_by(models.User.created_at.desc()).all()
+        projects = (
+            db.query(models.Project).options(*project_loaders)
+            .order_by(models.Project.created_at.desc()).all()
+        )
+        all_users = (
+            db.query(models.User).options(joinedload(models.User.site))
+            .order_by(models.User.created_at.desc()).all()
+        )
         sites = db.query(models.Site).order_by(models.Site.name.asc()).all()
-        invites = db.query(models.InviteToken).order_by(models.InviteToken.created_at.desc()).limit(30).all()
+        invites = (
+            db.query(models.InviteToken)
+            .options(joinedload(models.InviteToken.project), joinedload(models.InviteToken.site))
+            .order_by(models.InviteToken.created_at.desc()).limit(30).all()
+        )
+        resets = (
+            db.query(models.PasswordResetToken)
+            .options(joinedload(models.PasswordResetToken.user))
+            .filter(models.PasswordResetToken.used_at.is_(None), models.PasswordResetToken.expires_at > datetime.utcnow())
+            .order_by(models.PasswordResetToken.created_at.desc()).all()
+        )
+        site_user_counts = dict(
+            db.query(models.User.site_id, func.count(models.User.id)).group_by(models.User.site_id).all()
+        )
+        site_case_counts = dict(
+            db.query(models.Case.site_id, func.count(models.Case.id)).group_by(models.Case.site_id).all()
+        )
     else:
         projects = (
-            db.query(models.Project)
+            db.query(models.Project).options(*project_loaders)
             .join(models.ProjectMember)
             .filter(models.ProjectMember.user_id == user.id)
             .order_by(models.Project.created_at.desc())
@@ -345,6 +666,16 @@ def dashboard(
         all_users = []
         sites = []
         invites = []
+
+    # Vaka sayıları SQL ile hesaplanır; araştırmacı yalnızca görebildiği vakaları sayar
+    total_counts = dict(
+        db.query(models.Case.project_id, func.count(models.Case.id)).group_by(models.Case.project_id).all()
+    )
+    if user.role == "admin":
+        case_counts = total_counts
+    else:
+        case_counts = {p.id: _visible_cases(user, p, db).count() for p in projects}
+    project_has_cases = {p.id: total_counts.get(p.id, 0) > 0 for p in projects}
 
     return templates.TemplateResponse(
         "dashboard.html",
@@ -355,9 +686,14 @@ def dashboard(
             "all_users": all_users,
             "sites": sites,
             "invites": invites,
+            "resets": resets,
+            "case_counts": case_counts,
+            "project_has_cases": project_has_cases,
+            "site_user_counts": site_user_counts,
+            "site_case_counts": site_case_counts,
             "site_error": site_error,
             "site_msg": site_msg,
-            "base_url": str(request.base_url).rstrip("/"),
+            "base_url": _public_base_url(request),
             "now": datetime.utcnow(),
         }
     )
@@ -545,6 +881,10 @@ def create_invite(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
+    if not db.query(models.Project).filter(models.Project.id == project_id).first() or \
+            not db.query(models.Site).filter(models.Site.id == site_id).first():
+        return RedirectResponse(url="/dashboard#invites", status_code=303)
+
     invite = models.InviteToken(
         token=secrets.token_urlsafe(24),
         project_id=project_id,
@@ -556,6 +896,28 @@ def create_invite(
     db.add(invite)
     db.commit()
     return RedirectResponse(url="/dashboard#invites", status_code=303)
+
+
+@app.post("/users/{user_id}/reset-link")
+def create_reset_link(user_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = auth.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    if target and target.role != "admin":
+        # Bekleyen eski bağlantıların yerine yenisi geçer
+        db.query(models.PasswordResetToken).filter(
+            models.PasswordResetToken.user_id == target.id, models.PasswordResetToken.used_at.is_(None)
+        ).delete(synchronize_session=False)
+        db.add(models.PasswordResetToken(
+            token=secrets.token_urlsafe(24),
+            user_id=target.id,
+            created_by=user.id,
+            expires_at=datetime.utcnow() + timedelta(hours=24),
+        ))
+        db.commit()
+    return RedirectResponse(url="/dashboard#users", status_code=303)
 
 
 # 4.5. PROFİL VE ŞİFRE YÖNETİMİ
@@ -613,8 +975,11 @@ def change_password(
 
     if not auth.verify_password(current_password, user.password_hash):
         return RedirectResponse(url=f"/profile?error={quote('Mevcut şifreniz hatalı.')}", status_code=303)
-    if len(new_password) < 6:
-        return RedirectResponse(url=f"/profile?error={quote('Yeni şifre en az 6 karakter olmalıdır.')}", status_code=303)
+    if auth.password_problem(new_password):
+        return RedirectResponse(
+            url=f"/profile?error={quote(f'Yeni şifre en az {auth.MIN_PASSWORD_LENGTH} karakter olmalıdır.')}",
+            status_code=303,
+        )
     if new_password != confirm_password:
         return RedirectResponse(url=f"/profile?error={quote('Yeni şifreler birbiriyle uyuşmuyor.')}", status_code=303)
 
@@ -627,14 +992,89 @@ def change_password(
 # 5. DİNAMİK FORM OLUŞTURUCU (FORM BUILDER) - SADECE ADMIN
 # ==============================================================================
 
-def _build_choices_json(var_type: str, display_style: str, codes: List[str], labels: List[str]) -> Optional[str]:
-    if var_type != "single_choice":
+VAR_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+RESERVED_VAR_NAMES = {"record_id", "case_code", "entered_by", "created_at"}  # export meta sütunları
+VAR_TYPES = {"numeric", "single_choice", "date", "text"}
+
+
+class FormError(Exception):
+    """Kullanıcıya gösterilecek form doğrulama hatası."""
+
+
+def _parse_number(raw: Optional[str], label: str) -> Optional[float]:
+    text = (raw or "").strip().replace(",", ".")
+    if not text:
         return None
-    options = []
-    for c, l in zip(codes, labels):
-        if str(c).strip() != "" and l.strip() != "":
-            options.append({"code": int(c), "label": l.strip()})
-    return json.dumps({"style": display_style, "options": options}, ensure_ascii=False)
+    try:
+        number = float(text)
+    except ValueError:
+        raise FormError(f"{label} sayısal olmalıdır.")
+    if not math.isfinite(number):
+        raise FormError(f"{label} sayısal olmalıdır.")
+    return number
+
+
+def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, codes, labels) -> dict:
+    """Değişken formunu doğrular; hata varsa FormError fırlatır."""
+    clean_label = " ".join((label or "").split())
+    if not clean_label:
+        raise FormError("Form etiketi boş olamaz.")
+
+    name = (var_name or "").strip().lower()
+    if not VAR_NAME_RE.match(name):
+        raise FormError(
+            "Değişken kodu küçük harfle başlamalı ve yalnızca İngilizce harf, rakam ve alt çizgi içermelidir (en çok 64 karakter)."
+        )
+    if name in RESERVED_VAR_NAMES:
+        raise FormError(f"'{name}' kodu dışa aktarımda kullanılan ayrılmış bir addır; başka bir kod seçin.")
+    if var_type not in VAR_TYPES:
+        raise FormError("Geçersiz değişken tipi.")
+
+    parsed_min = parsed_max = None
+    clean_unit = None
+    if var_type == "numeric":
+        parsed_min = _parse_number(min_val, "Min uyarı sınırı")
+        parsed_max = _parse_number(max_val, "Max uyarı sınırı")
+        if parsed_min is not None and parsed_max is not None and parsed_min > parsed_max:
+            raise FormError("Min uyarı sınırı, max sınırından büyük olamaz.")
+        clean_unit = (unit or "").strip() or None
+
+    choices_json = None
+    if var_type == "single_choice":
+        style = display_style if display_style in ("radio", "dropdown") else "radio"
+        options, seen = [], set()
+        for code, option_label in zip(codes, labels):
+            code = str(code).strip()
+            option_label = " ".join(option_label.split())
+            if option_label == "":
+                continue  # etiketi boş satırlar yok sayılır
+            if code == "":
+                raise FormError("Her seçenek için bir kod girin.")
+            try:
+                code_int = int(code)
+            except ValueError:
+                raise FormError(f"Seçenek kodu tam sayı olmalıdır: '{code}'.")
+            if code_int in seen:
+                raise FormError(f"Seçenek kodu birden fazla kullanılmış: {code_int}.")
+            seen.add(code_int)
+            options.append({"code": code_int, "label": option_label})
+        if len(options) < 2:
+            raise FormError("Tek seçimli değişken için en az 2 seçenek (kod ve etiket) tanımlayın.")
+        choices_json = json.dumps({"style": style, "options": options}, ensure_ascii=False)
+
+    return {
+        "label": clean_label, "var_name": name, "var_type": var_type, "unit": clean_unit,
+        "min_val": parsed_min, "max_val": parsed_max, "choices_json": choices_json,
+    }
+
+
+def _used_values(var_id: int, db: Session) -> set:
+    rows = (
+        db.query(models.CaseValue.value)
+        .filter(models.CaseValue.variable_id == var_id, models.CaseValue.value.isnot(None), models.CaseValue.value != "")
+        .distinct().all()
+    )
+    return {r[0] for r in rows}
 
 
 @app.get("/project/{project_id}/builder", response_class=HTMLResponse)
@@ -822,7 +1262,23 @@ def create_variable(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    clean_var_name = var_name.strip().lower()
+    section = (
+        db.query(models.Section)
+        .filter(models.Section.id == section_id, models.Section.project_id == project_id, models.Section.is_archived == False)
+        .first()
+    )
+    if not section:
+        return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
+
+    def back(error: str):
+        return RedirectResponse(
+            url=f"/project/{project_id}/builder?section_id={section_id}&error={quote(error)}", status_code=303
+        )
+
+    try:
+        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, choice_codes, choice_labels)
+    except FormError as exc:
+        return back(str(exc))
 
     existing = (
         db.query(models.Variable)
@@ -831,32 +1287,15 @@ def create_variable(
             models.Section.project_id == project_id,
             models.Section.is_archived == False,
             models.Variable.is_archived == False,
-            models.Variable.var_name == clean_var_name,
+            models.Variable.var_name == data["var_name"],
         )
         .first()
     )
     if existing:
-        return RedirectResponse(
-            url=f"/project/{project_id}/builder?section_id={section_id}&error=Bu+degisken+kodu+({clean_var_name})+projede+zaten+mevcut.",
-            status_code=303
-        )
+        return back(f"Bu değişken kodu ({data['var_name']}) projede zaten mevcut.")
 
     max_order = db.query(models.Variable).filter(models.Variable.section_id == section_id).count()
-    parsed_min = float(min_val) if min_val and min_val.strip() != "" else None
-    parsed_max = float(max_val) if max_val and max_val.strip() != "" else None
-
-    new_var = models.Variable(
-        section_id=section_id,
-        label=label.strip(),
-        var_name=clean_var_name,
-        var_type=var_type,
-        unit=unit.strip() if unit and var_type == "numeric" else None,
-        min_val=parsed_min if var_type == "numeric" else None,
-        max_val=parsed_max if var_type == "numeric" else None,
-        choices_json=_build_choices_json(var_type, display_style, choice_codes, choice_labels),
-        order_index=max_order + 1
-    )
-    db.add(new_var)
+    db.add(models.Variable(section_id=section_id, order_index=max_order + 1, **data))
     db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
@@ -882,11 +1321,25 @@ def edit_variable(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    var = db.query(models.Variable).filter(models.Variable.id == var_id).first()
+    var = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
+        .first()
+    )
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
-    clean_var_name = var_name.strip().lower()
+    def back(error: str):
+        return RedirectResponse(
+            url=f"/project/{project_id}/builder?section_id={var.section_id}&error={quote(error)}", status_code=303
+        )
+
+    try:
+        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, choice_codes, choice_labels)
+    except FormError as exc:
+        return back(str(exc))
+
     duplicate = (
         db.query(models.Variable)
         .join(models.Section)
@@ -894,24 +1347,34 @@ def edit_variable(
             models.Section.project_id == project_id,
             models.Section.is_archived == False,
             models.Variable.is_archived == False,
-            models.Variable.var_name == clean_var_name,
+            models.Variable.var_name == data["var_name"],
             models.Variable.id != var_id
         )
         .first()
     )
     if duplicate:
-        return RedirectResponse(
-            url=f"/project/{project_id}/builder?section_id={var.section_id}&error=Bu+degisken+kodu+({clean_var_name})+baska+bir+degiskende+kullaniliyor.",
-            status_code=303
-        )
+        return back(f"Bu değişken kodu ({data['var_name']}) başka bir değişkende kullanılıyor.")
 
-    var.label = label.strip()
-    var.var_name = clean_var_name
-    var.var_type = var_type
-    var.unit = unit.strip() if unit and var_type == "numeric" else None
-    var.min_val = float(min_val) if min_val and min_val.strip() != "" and var_type == "numeric" else None
-    var.max_val = float(max_val) if max_val and max_val.strip() != "" and var_type == "numeric" else None
-    var.choices_json = _build_choices_json(var_type, display_style, choice_codes, choice_labels)
+    # Veri girilmiş değişkende tip değişikliği ve kullanılan seçenek kodlarının silinmesi engellenir
+    used = _used_values(var.id, db)
+    if used:
+        if data["var_type"] != var.var_type:
+            return back("Bu değişkende veri var; tipi değiştirilemez. Yeni bir değişken oluşturup eskisini arşivleyin.")
+        if data["var_type"] == "single_choice":
+            new_codes = {str(o["code"]) for o in json.loads(data["choices_json"])["options"]}
+            missing = sorted(used - new_codes)
+            if missing:
+                return back(
+                    "Bu seçenek kodlarıyla kayıtlı veri var, kaldırılamaz veya değiştirilemez: " + ", ".join(missing)
+                )
+
+    var.label = data["label"]
+    var.var_name = data["var_name"]
+    var.var_type = data["var_type"]
+    var.unit = data["unit"]
+    var.min_val = data["min_val"]
+    var.max_val = data["max_val"]
+    var.choices_json = data["choices_json"]
 
     db.commit()
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={var.section_id}", status_code=303)
@@ -929,11 +1392,16 @@ def move_variable(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    var = db.query(models.Variable).filter(models.Variable.id == var_id).first()
+    var = (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
+        .first()
+    )
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
-    variables = db.query(models.Variable).filter(models.Variable.section_id == var.section_id).order_by(models.Variable.order_index).all()
+    variables = db.query(models.Variable).filter(models.Variable.section_id == var.section_id, models.Variable.is_archived == False).order_by(models.Variable.order_index).all()
     idx = next((i for i, item in enumerate(variables) if item.id == var_id), None)
 
     if idx is not None:
@@ -1019,11 +1487,17 @@ def restore_variable(
 # 6. VAKA LİSTESİ, VERİ GİRİŞİ VE KİLİTLEME (ADMIN + ARAŞTIRMACILAR)
 # ==============================================================================
 
+CASES_PER_PAGE = 50
+
+
 @app.get("/project/{project_id}/cases", response_class=HTMLResponse)
 def list_cases(
     project_id: int,
     request: Request,
     site_id: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    page: int = Query(1),
     error: Optional[str] = None,
     db: Session = Depends(database.get_db)
 ):
@@ -1053,66 +1527,44 @@ def list_cases(
         if selected_site:
             site_contacts = db.query(models.User).filter(models.User.site_id == selected_site.id).all()
 
-    cases = base_query.order_by(models.Case.id.asc()).all()
+    # --- Özet istatistikler: tüm (merkez filtreli) vakalar üzerinde, SQL ile ---
+    ids_stmt = base_query.with_entities(models.Case.id).statement
+    total_cases = base_query.count()
+    locked_count = base_query.filter(models.Case.is_locked == True).count()
 
-    total_vars = sum(len(sec.variables) for sec in project.sections)
-    users_map = {u.id: u.full_name for u in db.query(models.User).all()}
+    sections = list(project.sections)
+    total_vars = sum(len(sec.variables) for sec in sections)
+    sec_filled_totals = {sec.id: 0 for sec in sections}
+    filled = defaultdict(dict)  # case_id -> {section_id: dolu değişken sayısı}
 
-    cases_data = []
-    locked_count = 0
-    total_filled_all_cases = 0
-    sec_filled_totals = {sec.id: 0 for sec in project.sections}
+    filled_rows = (
+        db.query(models.CaseValue.case_id, models.Variable.section_id, func.count(models.CaseValue.id))
+        .join(models.Variable, models.Variable.id == models.CaseValue.variable_id)
+        .join(models.Section, models.Section.id == models.Variable.section_id)
+        .filter(
+            models.CaseValue.case_id.in_(ids_stmt),
+            models.Section.project_id == project.id,
+            models.Section.is_archived == False,
+            models.Variable.is_archived == False,
+            models.CaseValue.value.isnot(None),
+            func.trim(models.CaseValue.value) != "",
+        )
+        .group_by(models.CaseValue.case_id, models.Variable.section_id)
+        .all()
+    )
+    for case_id, sec_id, n in filled_rows:
+        filled[case_id][sec_id] = n
+        if sec_id in sec_filled_totals:
+            sec_filled_totals[sec_id] += n
+    total_filled_all_cases = sum(sec_filled_totals.values())
 
-    for c in cases:
-        if c.is_locked:
-            locked_count += 1
-
-        val_map = {
-            val.variable_id: val.value
-            for val in c.values
-            if val.value is not None and str(val.value).strip() != ""
-        }
-
-        section_cells = []
-        case_filled = 0
-
-        for sec in project.sections:
-            sec_total = len(sec.variables)
-            sec_filled = sum(1 for v in sec.variables if v.id in val_map)
-            case_filled += sec_filled
-            sec_filled_totals[sec.id] += sec_filled
-
-            if sec_total > 0 and sec_filled == sec_total:
-                cell_status = "complete"
-            elif sec_filled > 0:
-                cell_status = "partial"
-            else:
-                cell_status = "empty"
-
-            section_cells.append({
-                "section_id": sec.id,
-                "section_title": sec.title,
-                "filled": sec_filled,
-                "total": sec_total,
-                "status": cell_status
-            })
-
-        total_filled_all_cases += case_filled
-        cases_data.append({
-            "case": c,
-            "creator_name": users_map.get(c.created_by, "Bilinmiyor"),
-            "section_cells": section_cells,
-            "can_edit": _can_edit_case(user, c)
-        })
-
-    total_cases = len(cases)
     max_possible_cells = total_cases * total_vars
     overall_percent = int(round((total_filled_all_cases / max_possible_cells) * 100)) if max_possible_cells > 0 else 0
 
     lowest_section_name = "-"
     lowest_section_pct = None
-    if total_cases > 0 and project.sections:
-        active_secs = [s for s in project.sections if len(s.variables) > 0]
+    if total_cases > 0 and sections:
+        active_secs = [s for s in sections if len(s.variables) > 0]
         if active_secs:
             lowest_sec = min(
                 active_secs,
@@ -1129,6 +1581,60 @@ def list_cases(
         "lowest_section_pct": lowest_section_pct
     }
 
+    # --- Liste: arama + durum filtresi + sayfalama ---
+    list_query = base_query
+    search = (q or "").strip()
+    if search:
+        list_query = list_query.filter(func.lower(models.Case.case_code).contains(search.lower(), autoescape=True))
+    if status == "locked":
+        list_query = list_query.filter(models.Case.is_locked == True)
+    elif status == "open":
+        list_query = list_query.filter(models.Case.is_locked == False)
+    else:
+        status = None
+
+    filtered_total = list_query.count()
+    pages = max(1, math.ceil(filtered_total / CASES_PER_PAGE))
+    page = min(max(page, 1), pages)
+    cases = (
+        list_query.options(joinedload(models.Case.site))
+        .order_by(models.Case.id.asc())
+        .offset((page - 1) * CASES_PER_PAGE).limit(CASES_PER_PAGE)
+        .all()
+    )
+
+    creator_ids = {c.created_by for c in cases}
+    users_map = (
+        {u.id: u.full_name for u in db.query(models.User).filter(models.User.id.in_(creator_ids)).all()}
+        if creator_ids else {}
+    )
+
+    cases_data = []
+    for c in cases:
+        section_cells = []
+        for sec in sections:
+            sec_total = len(sec.variables)
+            sec_filled = filled[c.id].get(sec.id, 0)
+            if sec_total > 0 and sec_filled == sec_total:
+                cell_status = "complete"
+            elif sec_filled > 0:
+                cell_status = "partial"
+            else:
+                cell_status = "empty"
+            section_cells.append({
+                "section_id": sec.id,
+                "section_title": sec.title,
+                "filled": sec_filled,
+                "total": sec_total,
+                "status": cell_status
+            })
+        cases_data.append({
+            "case": c,
+            "creator_name": users_map.get(c.created_by, "Bilinmiyor"),
+            "section_cells": section_cells,
+            "can_edit": _can_edit_case(user, c)
+        })
+
     return templates.TemplateResponse(
         "cases_list.html",
         {
@@ -1142,9 +1648,16 @@ def list_cases(
             "selected_site": selected_site,
             "site_contacts": site_contacts,
             "user_initials": _get_user_initials(user.full_name),
-            "error": error
+            "error": error,
+            "q": search,
+            "status": status,
+            "page": page,
+            "pages": pages,
+            "filtered_total": filtered_total,
+            "per_page": CASES_PER_PAGE,
         }
     )
+
 
 @app.post("/project/{project_id}/cases/create")
 def create_case(
@@ -1429,6 +1942,20 @@ def toggle_case_lock(
 # 7. R / CSV / DATA DICTIONARY (.ZIP) DIŞA AKTARMA (SADECE ADMIN + KİLİTLİ KAYITLAR)
 # ==============================================================================
 
+def _csv_safe(value, numeric: bool = False) -> str:
+    """Excel'de formül olarak çalışabilecek hücreleri (=, +, -, @ ile başlayanlar) etkisiz hale getirir."""
+    text = "" if value is None else str(value)
+    if text and text[0] in "=+-@\t\r":
+        if numeric:
+            try:
+                float(text)
+                return text  # gerçek negatif sayılar bozulmasın
+            except ValueError:
+                pass
+        return "'" + text
+    return text
+
+
 def _escape_r_string(text: str) -> str:
     return str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").replace("\r", " ")
 
@@ -1461,7 +1988,7 @@ def export_project_zip(
             )
         query = query.filter(models.Case.id.in_(case_ids))
 
-    cases = query.order_by(models.Case.id.asc()).all()
+    cases = query.options(selectinload(models.Case.values)).order_by(models.Case.id.asc()).all()
     if not cases:
         return RedirectResponse(
             url=f"/project/{project_id}/cases?error=Disa+aktarilacak+kilitli+vaka+bulunamadi.",
@@ -1495,7 +2022,7 @@ def export_project_zip(
     for c in cases:
         val_map = {cv.variable_id: (cv.value or "") for cv in c.values}
         created_str = c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else ""
-        base_row = [c.id, c.case_code, users_map.get(c.created_by, ""), created_str]
+        base_row = [c.id, _csv_safe(c.case_code), _csv_safe(users_map.get(c.created_by, "")), created_str]
 
         raw_row = list(base_row)
         lbl_row = list(base_row)
@@ -1506,11 +2033,12 @@ def export_project_zip(
                 raw_row.append("NA")
                 lbl_row.append("NA")
             else:
-                raw_row.append(val)
+                safe_val = _csv_safe(val, numeric=(v.var_type == "numeric"))
+                raw_row.append(safe_val)
                 if v.var_type == "single_choice" and v.id in choices_lookup:
-                    lbl_row.append(choices_lookup[v.id].get(val, val))
+                    lbl_row.append(_csv_safe(choices_lookup[v.id].get(val, val)))
                 else:
-                    lbl_row.append(val)
+                    lbl_row.append(safe_val)
 
         raw_writer.writerow(raw_row)
         lbl_writer.writerow(lbl_row)
@@ -1525,13 +2053,13 @@ def export_project_zip(
             choices_str = " | ".join([f"{opt['code']}={opt['label']}" for opt in parsed_choices["options"]])
         dict_writer.writerow([
             v.var_name,
-            sec_title,
-            v.label,
+            _csv_safe(sec_title),
+            _csv_safe(v.label),
             v.var_type,
-            v.unit or "",
+            _csv_safe(v.unit or ""),
             v.min_val if v.min_val is not None else "",
             v.max_val if v.max_val is not None else "",
-            choices_str
+            _csv_safe(choices_str)
         ])
 
     r_lines = [
@@ -1679,7 +2207,10 @@ def project_analysis_data(
     if not project or not _has_project_access(user, project, db):
         return JSONResponse({"error": "Proje bulunamadı veya erişim izniniz yok"}, status_code=404)
 
-    cases = [c for c in _visible_cases(user, project, db).all() if (not locked_only or c.is_locked)]
+    case_query = _visible_cases(user, project, db).options(selectinload(models.Case.values))
+    if locked_only:
+        case_query = case_query.filter(models.Case.is_locked == True)
+    cases = case_query.order_by(models.Case.id.asc()).all()
     all_vars = {v.id: v for sec in project.sections for v in sec.variables}
 
     records = []

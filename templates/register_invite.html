@@ -1,76 +1,32 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BKLabs | Giriş</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        html { font-size: 19px; }
-        body {
-            background-color: #f8fafc;
-            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
-            -webkit-font-smoothing: antialiased;
-        }
-        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
-        .btn-primary { background-color: #377eb8; }
-        .btn-primary:hover { background-color: #2b6594; }
-    </style>
-</head>
-<body class="min-h-screen flex items-center justify-center p-4">
+{% extends "_auth_base.html" %}
+{% import "_auth_macros.html" as ui %}
+{% block title %}{{ t.title_register }}{% endblock %}
+{% block form %}
+<div class="mb-5">
+    <h1 class="text-[1.7rem] font-bold tracking-tight text-slate-900">{{ t.register_title }}</h1>
+    <p class="text-[0.945rem] text-slate-600 mt-1">{{ t.register_invite_line.format(project=invite.project.title, site=invite.site.name) }}</p>
+</div>
 
-    <div class="w-full max-w-sm bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
-        <!-- Marka Başlığı -->
-        <div class="px-6 pt-6 pb-4 border-b border-slate-100 text-center">
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">BKLabs</h1>
-            <p class="text-xs text-slate-400 tracking-wide mt-0.5">next generation research</p>
-        </div>
+{{ ui.alerts(error, None) }}
 
-        <!-- Bildirim Mesajları -->
-        {% if error %}
-        <div class="mx-6 mt-4 px-3 py-2 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
-            {{ error }}
-        </div>
-        {% endif %}
+<form id="form-register" action="/register" method="POST" class="space-y-3.5">
+    <input type="hidden" name="token" value="{{ token }}">
+    {{ ui.text_field('full_name', 'full_name', t.full_name, form.get('full_name', ''), autocomplete='name', autofocus=True) }}
+    {{ ui.text_field('email', 'email', t.email, form.get('email', ''), type='email', autocomplete='email') }}
+    {{ ui.text_field('phone', 'phone', t.phone, form.get('phone', ''), type='tel', autocomplete='tel', required=False) }}
+    {{ ui.text_field('reg-username', 'username', t.username, form.get('username', ''), autocomplete='username') }}
+    {{ ui.password_field('reg-password', 'password', t.password, 'new-password', t.show_password, t.hide_password, hint=t.password_hint.format(n=min_password), minlength=min_password) }}
+    {{ ui.password_field('reg-password2', 'password2', t.password_confirm, 'new-password', t.show_password, t.hide_password, minlength=min_password) }}
 
-        {% if success %}
-        <div class="mx-6 mt-4 px-3 py-2 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            {{ success }}
-        </div>
-        {% endif %}
+    <label class="flex items-start gap-2.5 text-[0.875rem] text-slate-700 leading-snug cursor-pointer pt-1">
+        <input type="checkbox" name="ack_no_identifiers" value="1" required class="mt-0.5 rounded border-slate-300 text-[#377eb8]">
+        <span>{{ t.ack_no_identifiers }}</span>
+    </label>
 
-        <!-- GİRİŞ FORMU -->
-        <form id="form-login" action="/login" method="POST" class="p-6 space-y-4">
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Kullanıcı Adı</label>
-                <input type="text" name="username" required autofocus
-                    class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Şifre</label>
-                <input type="password" name="password" required
-                    class="w-full px-3 py-2 text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-            </div>
-            <button type="submit" class="w-full py-2 px-4 btn-primary text-white text-sm font-medium rounded transition">
-                Oturum Aç
-            </button>
-        </form>
+    <button type="submit" class="w-full py-2.5 px-4 btn-primary text-white text-[0.945rem] font-semibold rounded-md transition cursor-pointer mt-1">
+        {{ t.register_btn }}
+    </button>
+</form>
 
-        <!-- Davet Bilgilendirme Notu -->
-        <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 text-center">
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-                Bu platform sadece <strong>davet ile</strong> erişilebilir.<br>
-                Hesabınız yoksa proje yöneticinizden davet bağlantısı talep ediniz.
-            </p>
-        </div>
-    </div>
-
-    <script>
-        lucide.createIcons();
-    </script>
-</body>
-</html>
+<p class="mt-5 text-[0.875rem]"><a href="/" class="text-[#377eb8] hover:underline">{{ t.back_to_login }}</a></p>
+{% endblock %}

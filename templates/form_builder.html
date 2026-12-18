@@ -6,8 +6,9 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <title>BKLabs | Form Tasarımcısı - {{ project.title }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/app.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -133,7 +134,7 @@
                                 Değişken Kodu <span class="text-[11px] font-normal text-slate-400">(R / CSV sütun adı)</span>
                             </label>
                             <input type="text" id="new_var_name" name="var_name" placeholder="mitral_yetersizligi" required
-                                pattern="[a-zA-Z0-9_]+" title="Sadece İngilizce harf, rakam ve alt çizgi (_) kullanın"
+                                pattern="[a-z][a-z0-9_]*" title="Küçük harfle başlayın; yalnızca İngilizce harf, rakam ve alt çizgi (_) kullanın"
                                 class="w-full px-2.5 py-1.5 font-mono text-xs border border-slate-300 rounded bg-slate-50 focus:bg-white focus:outline-none focus:border-[#377eb8]">
                         </div>
 
@@ -332,7 +333,7 @@
                 </div>
                 <div>
                     <label class="block font-medium text-slate-700 mb-1">Değişken Kodu</label>
-                    <input type="text" id="edit_var_name" name="var_name" required pattern="[a-zA-Z0-9_]+"
+                    <input type="text" id="edit_var_name" name="var_name" required pattern="[a-z][a-z0-9_]*" title="Küçük harfle başlayın; yalnızca İngilizce harf, rakam ve alt çizgi (_) kullanın"
                         class="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded bg-slate-50">
                 </div>
                 <div>
@@ -489,8 +490,15 @@
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, '_')
                 .replace(/^_+|_+$/g, '');
-            document.getElementById(targetInputId).value = slug;
+            if (/^[0-9]/.test(slug)) slug = 'v_' + slug;
+            const target = document.getElementById(targetInputId);
+            if (target.dataset.touched === '1') return;  // kod elle düzenlendiyse ezme
+            target.value = slug;
         }
+
+        document.getElementById('new_var_name').addEventListener('input', function (e) {
+            e.target.dataset.touched = e.target.value === '' ? '' : '1';
+        });
 
         function toggleTypeFields(prefix, varType) {
             const numBox = document.getElementById(`${prefix}_numeric_fields`);

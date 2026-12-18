@@ -5,8 +5,9 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <title>BKLabs | Protokol &amp; Kriterler - {{ project.title }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/app.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -51,6 +52,10 @@
                 <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
                 <span>Protokol bilgileri ve akış şeması kaydedildi.</span>
             </div>
+            {% endif %}
+
+            {% if error %}
+            <div class="px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-[#e43631]">{{ error }}</div>
             {% endif %}
 
             <!-- GÖRÜNTÜLEME MODU -->
@@ -114,7 +119,7 @@
                     {% else %}
                     <div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">
                         Henüz bir akış şeması görseli yüklenmedi.
-                        {% if user.role == 'admin' %}Sağ üstteki <strong>"Protokolü Düzenle"</strong> butonuyla PNG/JPG/SVG yükleyebilirsiniz.{% endif %}
+                        {% if user.role == 'admin' %}Sağ üstteki <strong>"Protokolü Düzenle"</strong> butonuyla PNG/JPG/WEBP yükleyebilirsiniz.{% endif %}
                     </div>
                     {% endif %}
                 </div>
@@ -144,8 +149,8 @@
                 </div>
 
                 <div class="pt-2 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-1">Akış Şeması Görseli <span class="text-slate-400 font-normal">(PNG, JPG, WEBP veya SVG)</span></label>
-                    <input type="file" name="flowchart" accept=".png,.jpg,.jpeg,.webp,.svg"
+                    <label class="block font-medium text-slate-700 mb-1">Akış Şeması Görseli <span class="text-slate-400 font-normal">(PNG, JPG veya WEBP; en çok 5 MB)</span></label>
+                    <input type="file" name="flowchart" accept=".png,.jpg,.jpeg,.webp"
                         class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slate-300 file:text-xs file:font-medium file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100">
                     {% if protocol.image_url %}
                     <label class="inline-flex items-center gap-1.5 mt-2 text-[#e43631] cursor-pointer">

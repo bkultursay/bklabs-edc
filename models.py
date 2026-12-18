@@ -1,6 +1,6 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, UniqueConstraint, LargeBinary
+from sqlalchemy.orm import relationship, deferred
 from database import Base
 
 
@@ -54,6 +54,21 @@ class InviteToken(Base):
     site = relationship("Site")
 
 
+# 1.6. TEK KULLANIMLIK ŞİFRE SIFIRLAMA BAĞLANTILARI (admin üretir)
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token = Column(String, unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", foreign_keys=[user_id])
+
+
 # 2. PROJELER (ÇALIŞMALAR) TABLOSU
 class Project(Base):
     __tablename__ = "projects"
@@ -64,6 +79,14 @@ class Project(Base):
     is_longitudinal = Column(Boolean, default=False)
     allow_peer_view = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Protokol & kriterler (eskiden static/protocols altındaki JSON/görsel dosyalarıydı)
+    protocol_summary = Column(Text, nullable=True)
+    protocol_inclusion = Column(Text, nullable=True)
+    protocol_exclusion = Column(Text, nullable=True)
+    protocol_image = deferred(Column(LargeBinary, nullable=True))  # yalnızca gerektiğinde yüklenir
+    protocol_image_type = Column(String, nullable=True)
+    protocol_image_version = Column(Integer, default=0)
 
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
     visits = relationship("Visit", back_populates="project", cascade="all, delete-orphan")
@@ -174,4 +197,5 @@ class CaseValue(Base):
     variable = relationship("Variable")
 
     __table_args__ = (UniqueConstraint("case_id", "visit_id", "variable_id", name="uq_case_visit_var"),)
+
     

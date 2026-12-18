@@ -1,4 +1,34 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-18 (Güvenlik, performans ve giriş sayfaları)
+
+### Fixed
+- **Oturum (`main.py`)**: Başka bir kullanıcıyla giriş yapınca eski oturumun cookie'sinin yeni girişin üstüne yazılması düzeltildi.
+- **Davetle kayıt (`register_invite.html`)**: Dosya eski giriş formuydu; gerçek kayıt formu (ad, e-posta, telefon, kullanıcı adı, şifre + tekrar, kimlik bilgisi girmeme onayı) yazıldı.
+- **Apostrof hatası (`dashboard.html`)**: Merkez silme onayı ve davet kopyalama düğmeleri `data-*` özniteliklerine taşındı.
+- **Protokol dosyaları**: Metin ve görsel artık veritabanında; görsel yalnızca proje üyelerine yetkili route'tan sunulur (`nosniff`). SVG yükleme kaldırıldı, içerik (magic byte) ve 5 MB sınırı kontrol edilir. Eski `static/protocols` dosyaları açılışta DB'ye aktarılır ve `legacy_protocols_backup/` klasörüne taşınır; `/static/protocols` artık sunulmaz.
+- **Statik yol**: `static` ve `templates` çalışma klasöründen bağımsız, uygulama klasöründen okunur (PyInstaller dahil).
+- **İstatistik (`stats_engine.py`)**: Tüm değerleri aynı olan gruplarda testler artık hata vermez; "hesaplanamadı" uyarısı gösterilir.
+- **Sunucu tarafı doğrulama**: Değişken kodu (`^[a-z][a-z0-9_]*$`, ayrılmış adlar), tip, min/max, seçenek kodları (tam sayı, benzersiz, en az 2). Veri girilmiş değişkende tip değişikliği ve kullanılan seçenek kodlarının silinmesi engellenir. Değişken bölüm/proje eşleşmesi kontrol edilir.
+
+### Security
+- Oturum cookie'si HTTPS arkasında `Secure`; güvenlik başlıkları (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS).
+- Giriş denemesi sınırı (kullanıcı adı başına 8, istemci başına 40 hata / 15 dk), kullanıcı bulunamasa da hash doğrulaması.
+- Şifre en az 10 karakter (kayıt, sıfırlama, profil); kullanıcı adı ve e-posta doğrulaması; kullanıcı adı büyük/küçük harf duyarsız benzersiz; davet tek kullanımlık ve atomik.
+- Çıkış artık `POST /logout`.
+- CSV/Excel formül enjeksiyonuna karşı hücreler (`=`, `+`, `-`, `@`) etkisizleştirilir.
+- Araştırmacı dashboard'unda yalnızca görebildiği vakaların sayısı gösterilir.
+
+### Performance
+- Dashboard ve vaka listesinde N+1 sorgular kaldırıldı (eager loading, SQL `count`/`group by`).
+- Vaka matrisine sayfalama (50/sayfa), vaka kodu arama ve açık/kilitli filtresi eklendi.
+
+### Added
+- **Giriş / kayıt / şifre sıfırlama**: ortak `_auth_base.html` düzeni; TR/EN dil anahtarı (`i18n.py`); telefonda form ilk sırada; erişilebilirlik (`role="alert"`, `aria-pressed`); `DEMO_MODE=1` ile "test ortamı" bandı; ürün tanımı satırı; şeffaf WebP illüstrasyon (3,3 MB → 257 KB).
+- **Şifre sıfırlama**: Admin, kullanıcı için 24 saat geçerli tek kullanımlık bağlantı üretir (`/users/{id}/reset-link`, `/reset`).
+- **Marka**: DAG "BK" işareti sidebar'da ve favicon'da; slogan tüm sayfalarda "research without boundaries".
+- **Derlenmiş Tailwind**: CDN yerine `static/css/app.css` (şablon değişince `tailwind.config.js` ile yeniden derleyin).
+- **Form tasarımcı**: değişken kodu elle düzenlenince otomatik öneri ezmiyor.
+
 ## [Unreleased] - 2026-12-17
 
 ### Changed

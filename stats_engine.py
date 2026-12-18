@@ -1,8 +1,28 @@
 import math
+import warnings
 from itertools import combinations
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+
+def _try(notes, name, fn):
+    """İstatistiksel testi güvenle çalıştırır; hata olursa notlara ekleyip None döner."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = fn()
+        try:
+            p_value = float(result[1])
+        except (TypeError, ValueError, IndexError, KeyError):
+            return result  # p-değeri olmayan sonuç (ör. Tukey nesnesi)
+        if math.isnan(p_value):
+            notes.append(f"{name} hesaplanamadı (veri yetersiz veya tüm değerler aynı).")
+            return None
+        return result
+    except Exception:
+        notes.append(f"{name} hesaplanamadı (veri yetersiz veya tüm değerler aynı).")
+        return None
 
 
 def fmt_p(p):
@@ -162,51 +182,63 @@ def analyze_group_comparison(df: pd.DataFrame, group_col: str, target_col: str,
         posthoc_tukey = []
         posthoc_bonf = []
 
+        notes = []
+
         if k == 2:
             a, b = groups_dict[group_names[0]], groups_dict[group_names[1]]
             if len(a) >= 2 and len(b) >= 2:
-                st_stat, st_p = stats.ttest_ind(a, b, equal_var=True)
-                tests.append({"name": "Student t-testi", "stat": fmt_num(st_stat, 3), "p": fmt_p(st_p), "type": "Parametrik"})
-                w_stat, w_p = stats.ttest_ind(a, b, equal_var=False)
-                tests.append({"name": "Welch t-testi", "stat": fmt_num(w_stat, 3), "p": fmt_p(w_p), "type": "Parametrik (Eşit Olmayan Varyans)"})
+                r = _try(notes, "Student t-testi", lambda: stats.ttest_ind(a, b, equal_var=True))
+                if r is not None:
+                    tests.append({"name": "Student t-testi", "stat": fmt_num(r[0], 3), "p": fmt_p(r[1]), "type": "Parametrik"})
+                r = _try(notes, "Welch t-testi", lambda: stats.ttest_ind(a, b, equal_var=False))
+                if r is not None:
+                    tests.append({"name": "Welch t-testi", "stat": fmt_num(r[0], 3), "p": fmt_p(r[1]), "type": "Parametrik (Eşit Olmayan Varyans)"})
             if len(a) >= 1 and len(b) >= 1:
-                u_stat, u_p = stats.mannwhitneyu(a, b, alternative="two-sided")
-                tests.append({"name": "Mann-Whitney U", "stat": fmt_num(u_stat, 2), "p": fmt_p(u_p), "type": "Non-parametrik"})
+                r = _try(notes, "Mann-Whitney U", lambda: stats.mannwhitneyu(a, b, alternative="two-sided"))
+                if r is not None:
+                    tests.append({"name": "Mann-Whitney U", "stat": fmt_num(r[0], 2), "p": fmt_p(r[1]), "type": "Non-parametrik"})
 
         elif k >= 3:
             samples = [groups_dict[g] for g in group_names]
-            if all(len(s) >= 2 for s in samples):
-                f_stat, f_p = stats.f_oneway(*samples)
-                tests.append({"name": "One-way ANOVA", "stat": fmt_num(f_stat, 3), "p": fmt_p(f_p), "type": "Parametrik"})
-                # Otomatik Tukey HSD
-                if f_p < 0.05:
-                    tukey_res = stats.tukey_hsd(*samples)
-                    for i, j in combinations(range(k), 2):
-                        p_ij = float(tukey_res.pvalue[i, j])
-                        diff_ij = float(np.mean(samples[i]) - np.mean(samples[j]))
-                        posthoc_tukey.append({
-                            "pair": f"{group_names[i]} vs {group_names[j]}",
-                            "diff": fmt_num(diff_ij, 2),
-                            "p": fmt_p(p_ij),
-                            "sig": p_ij < 0.05,
-                        })
+            if all(len(s_) >= 2 for s_ in samples):
+                r = _try(notes, "One-way ANOVA", lambda: stats.f_oneway(*samples))
+                if r is not None:
+                    f_stat, f_p = float(r[0]), float(r[1])
+                    tests.append({"name": "One-way ANOVA", "stat": fmt_num(f_stat, 3), "p": fmt_p(f_p), "type": "Parametrik"})
+                    # Otomatik Tukey HSD
+                    if f_p < 0.05:
+                        tukey_res = _try(notes, "Tukey HSD", lambda: stats.tukey_hsd(*samples))
+                        if tukey_res is not None:
+                            for i, j in combinations(range(k), 2):
+                                p_ij = float(tukey_res.pvalue[i, j])
+                                diff_ij = float(np.mean(samples[i]) - np.mean(samples[j]))
+                                posthoc_tukey.append({
+                                    "pair": f"{group_names[i]} vs {group_names[j]}",
+                                    "diff": fmt_num(diff_ij, 2),
+                                    "p": fmt_p(p_ij),
+                                    "sig": p_ij < 0.05,
+                                })
 
-            if all(len(s) >= 1 for s in samples):
-                kw_stat, kw_p = stats.kruskal(*samples)
-                tests.append({"name": "Kruskal-Wallis", "stat": fmt_num(kw_stat, 3), "p": fmt_p(kw_p), "type": "Non-parametrik"})
-                # Otomatik Bonferroni düzeltmeli ikili Mann-Whitney U
-                if kw_p < 0.05:
-                    n_pairs = k * (k - 1) / 2
-                    for i, j in combinations(range(k), 2):
-                        u_stat, u_p = stats.mannwhitneyu(samples[i], samples[j], alternative="two-sided")
-                        p_adj = min(1.0, float(u_p) * n_pairs)
-                        posthoc_bonf.append({
-                            "pair": f"{group_names[i]} vs {group_names[j]}",
-                            "u": fmt_num(u_stat, 1),
-                            "p_raw": fmt_p(u_p),
-                            "p_adj": fmt_p(p_adj),
-                            "sig": p_adj < 0.05,
-                        })
+            if all(len(s_) >= 1 for s_ in samples):
+                r = _try(notes, "Kruskal-Wallis", lambda: stats.kruskal(*samples))
+                if r is not None:
+                    kw_stat, kw_p = float(r[0]), float(r[1])
+                    tests.append({"name": "Kruskal-Wallis", "stat": fmt_num(kw_stat, 3), "p": fmt_p(kw_p), "type": "Non-parametrik"})
+                    # Otomatik Bonferroni düzeltmeli ikili Mann-Whitney U
+                    if kw_p < 0.05:
+                        n_pairs = k * (k - 1) / 2
+                        for i, j in combinations(range(k), 2):
+                            u = _try(notes, "Post-hoc Mann-Whitney U", lambda: stats.mannwhitneyu(samples[i], samples[j], alternative="two-sided"))
+                            if u is None:
+                                continue
+                            p_adj = min(1.0, float(u[1]) * n_pairs)
+                            posthoc_bonf.append({
+                                "pair": f"{group_names[i]} vs {group_names[j]}",
+                                "u": fmt_num(u[0], 1),
+                                "p_raw": fmt_p(u[1]),
+                                "p_adj": fmt_p(p_adj),
+                                "sig": p_adj < 0.05,
+                            })
 
         return {
             "mode": "group",
@@ -220,6 +252,7 @@ def analyze_group_comparison(df: pd.DataFrame, group_col: str, target_col: str,
             "tests": tests,
             "posthoc_tukey": posthoc_tukey,
             "posthoc_bonf": posthoc_bonf,
+            "warning": " ".join(dict.fromkeys(notes)) or None,
         }
 
     else:
@@ -231,17 +264,23 @@ def analyze_group_comparison(df: pd.DataFrame, group_col: str, target_col: str,
         tests = []
         warning = None
         if ct.shape[0] >= 2 and ct.shape[1] >= 2:
+            notes = []
             # correction=False: scipy 2x2'de varsayılan olarak Yates düzeltmesi uygular
-            chi2, p_chi, dof, expected = stats.chi2_contingency(ct, correction=False)
-            low = int((expected < 5).sum())
-            if low:
-                warning = f"{expected.size} hücrenin {low} tanesinde beklenen frekans 5'in altında; Pearson ki-kare güvenilir olmayabilir."
-                if ct.shape == (2, 2):
-                    warning += " Fisher's Exact testini tercih edin."
-            tests.append({"name": f"Pearson Ki-kare (df={dof})", "stat": fmt_num(chi2, 3), "p": fmt_p(p_chi), "type": "Asimptotik"})
+            res = _try(notes, "Pearson ki-kare", lambda: stats.chi2_contingency(ct, correction=False))
+            if res is not None:
+                chi2, p_chi, dof, expected = res
+                low = int((expected < 5).sum())
+                if low:
+                    warning = f"{expected.size} hücrenin {low} tanesinde beklenen frekans 5'in altında; Pearson ki-kare güvenilir olmayabilir."
+                    if ct.shape == (2, 2):
+                        warning += " Fisher's Exact testini tercih edin."
+                tests.append({"name": f"Pearson Ki-kare (df={dof})", "stat": fmt_num(chi2, 3), "p": fmt_p(p_chi), "type": "Asimptotik"})
             if ct.shape == (2, 2):
-                odds, p_fisher = stats.fisher_exact(ct.to_numpy())
-                tests.append({"name": "Fisher's Exact Testi", "stat": f"OR={fmt_num(odds, 2)}", "p": fmt_p(p_fisher), "type": "Exact (2×2)"})
+                fr = _try(notes, "Fisher's Exact testi", lambda: stats.fisher_exact(ct.to_numpy()))
+                if fr is not None:
+                    tests.append({"name": "Fisher's Exact Testi", "stat": f"OR={fmt_num(fr[0], 2)}", "p": fmt_p(fr[1]), "type": "Exact (2×2)"})
+            if notes:
+                warning = ((warning + " ") if warning else "") + " ".join(dict.fromkeys(notes))
 
         groups = ct.index.tolist()
         categories = ct.columns.tolist()

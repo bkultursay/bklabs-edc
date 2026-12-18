@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="{{ t.html_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}BKLabs{% endblock %}</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        html { font-size: 16px; }
+        body { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #ffffff; color: #0f172a; -webkit-font-smoothing: antialiased; }
+        .editorial-panel { background-color: #f4f3ee; }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen w-full overflow-x-hidden">
+    {% if demo_mode %}
+    <div role="note" class="bg-amber-100 border-b border-amber-300 text-amber-900 text-[0.8125rem] font-medium text-center px-4 py-2">
+        {{ t.demo_banner }}
+    </div>
+    {% endif %}
+
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Sol editoryal panel: telefonda formun altında, masaüstünde solda (~60%) -->
+        <section class="editorial-panel order-2 lg:order-1 lg:w-[60%] w-full flex flex-col justify-between px-7 py-8 sm:px-12 sm:py-10 lg:px-14 lg:py-11 border-t lg:border-t-0 lg:border-r border-stone-200/80">
+            <div>
+                <div class="hidden lg:inline-flex items-center gap-4">
+                    {% with mark_class = "w-16 h-12" %}{% include "_brand_mark.html" %}{% endwith %}
+                    <div>
+                        <div class="text-[1.75rem] font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
+                        <p class="text-[0.8125rem] font-medium tracking-wide text-slate-600 mt-1">{{ t.tagline }}</p>
+                    </div>
+                </div>
+
+                <p class="lg:mt-3 text-[0.9375rem] font-medium text-[#16283b]">{{ t.product_line }}</p>
+
+                <div class="mt-4 max-w-2xl space-y-2 text-[0.9375rem] sm:text-base leading-relaxed text-slate-800">
+                    <p>{{ t.manifesto_1 }}</p>
+                    <p class="font-medium text-slate-900"><span class="font-semibold">BKLabs</span> {{ t.manifesto_2 }}</p>
+                </div>
+            </div>
+
+            <div class="my-6 flex items-center justify-center">
+                <img src="/static/images/login-prism.webp" width="1600" height="900" alt="{{ t.illustration_alt }}"
+                    class="w-full max-w-[42.5rem] max-h-[22rem] sm:max-h-[24rem] object-contain select-none">
+            </div>
+
+            <footer class="pt-2 text-xs text-slate-600 leading-relaxed">{{ t.footer }}</footer>
+        </section>
+
+        <!-- Sağ form paneli (~40%): telefonda en üstte -->
+        <main class="order-1 lg:order-2 lg:w-[40%] w-full bg-white flex flex-col justify-center px-7 py-8 sm:px-12 lg:px-14 lg:py-10">
+            <div class="w-full max-w-[24.5rem] mx-auto">
+                <nav aria-label="{{ t.lang_switch_label }}" class="flex justify-end gap-1 text-[0.8125rem] mb-4">
+                    {% for code in ['tr', 'en'] %}
+                    <a href="{{ lang_links[code] }}" hreflang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}
+                        class="px-2 py-0.5 rounded {% if code == lang %}bg-slate-100 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">{{ code|upper }}</a>
+                    {% endfor %}
+                </nav>
+
+                <!-- Telefonda kompakt marka başlığı -->
+                <div class="lg:hidden flex items-center gap-3 mb-6">
+                    {% with mark_class = "w-12 h-9" %}{% include "_brand_mark.html" %}{% endwith %}
+                    <div>
+                        <div class="text-xl font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
+                        <p class="text-xs font-medium tracking-wide text-slate-600 mt-1">{{ t.tagline }}</p>
+                    </div>
+                </div>
+
+                {% block form %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+            var input = document.getElementById(btn.dataset.togglePassword);
+            btn.addEventListener('click', function () {
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                btn.setAttribute('aria-label', show ? btn.dataset.labelHide : btn.dataset.labelShow);
+                btn.querySelector('.eye-on').classList.toggle('hidden', show);
+                btn.querySelector('.eye-off').classList.toggle('hidden', !show);
+            });
+        });
+    </script>
+</body>
+</html>

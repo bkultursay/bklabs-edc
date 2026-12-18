@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" fill="none">
+    <g stroke="#16283b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="16" y1="16" x2="40" y2="16" /><line x1="16" y1="45" x2="40" y2="45" /><line x1="16" y1="74" x2="40" y2="74" />
+        <line x1="45" y1="20" x2="45" y2="41" /><line x1="45" y1="49" x2="45" y2="70" />
+        <path d="M 49 16 H 62 C 71 16, 74 22, 74 28 C 74 34, 69 41, 60 43 L 49 44.5" />
+        <path d="M 49 45.5 H 63 C 72 47, 76 53, 76 60 C 76 68, 70 74, 60 74 H 49" />
+        <line x1="78" y1="45" x2="94" y2="45" /><line x1="99" y1="41" x2="108" y2="19" /><line x1="99" y1="49" x2="108" y2="72" />
+    </g>
+    <g fill="#16283b">
+        <polygon points="41,16 35,13 35,19" /><polygon points="41,45 35,42 35,48" /><polygon points="41,74 35,71 35,77" />
+        <polygon points="45,42 42,36 48,36" /><polygon points="45,71 42,65 48,65" /><polygon points="95,45 89,42 89,48" />
+        <polygon points="109,17 103,21 108,24" /><polygon points="109,74 108,67 103,70" />
+    </g>
+    <g fill="#377eb8" stroke="#16283b" stroke-width="2">
+        <circle cx="13" cy="16" r="5" /><circle cx="13" cy="45" r="5" /><circle cx="13" cy="74" r="5" />
+        <circle cx="45" cy="16" r="5" /><circle cx="45" cy="45" r="5" /><circle cx="45" cy="74" r="5" />
+        <circle cx="76" cy="45" r="5" /><circle cx="97" cy="45" r="5" /><circle cx="110" cy="14" r="5" />
+    </g>
+    <circle cx="110" cy="77" r="5.2" fill="#e43631" stroke="#16283b" stroke-width="2" />
+</svg>

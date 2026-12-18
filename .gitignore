@@ -1,10 +1,10 @@
-venv/
-__pycache__/
-build/
-dist/
-*.spec
-.DS_Store
-mac_export_17.12/
-windows export/
-BASLAT_WINDOWS.bat
+cat >> .gitignore << 'EOF'
 .env
+*.db
+legacy_protocols_backup/
+__pycache__/
+*.pyc
+venv/
+.venv/
+node_modules/
+EOF

@@ -5,8 +5,9 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <title>BKLabs | Vaka Matrisi - {{ project.title }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/app.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -82,6 +83,8 @@
 
                 {% if user.role == 'admin' or project.allow_peer_view %}
                 <form method="GET" action="/project/{{ project.id }}/cases" class="flex items-center gap-2 shrink-0">
+                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
                     <label for="site-filter" class="text-slate-500 font-medium">Merkez:</label>
                     <select id="site-filter" name="site_id" onchange="this.form.submit()"
                         class="px-2.5 py-1.5 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#377eb8] min-w-[180px]">
@@ -149,6 +152,24 @@
                 </div>
                 {% endif %}
             </div>
+
+            <!-- Arama ve durum filtresi -->
+            <form method="GET" action="/project/{{ project.id }}/cases" class="flex flex-wrap items-center gap-2 text-xs">
+                {% if selected_site_id %}<input type="hidden" name="site_id" value="{{ selected_site_id }}">{% endif %}
+                <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara..." aria-label="Vaka kodu ara"
+                    class="px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-56">
+                <select name="status" onchange="this.form.submit()" aria-label="Durum filtresi"
+                    class="px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                    <option value="">Tüm durumlar</option>
+                    <option value="open" {% if status == 'open' %}selected{% endif %}>Açık</option>
+                    <option value="locked" {% if status == 'locked' %}selected{% endif %}>Kilitli</option>
+                </select>
+                <button type="submit" class="px-3 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:bg-slate-50 font-medium">Ara</button>
+                {% if q or status %}
+                <a href="/project/{{ project.id }}/cases{% if selected_site_id %}?site_id={{ selected_site_id }}{% endif %}" class="text-[#377eb8] hover:underline">Filtreyi temizle</a>
+                {% endif %}
+                <span class="ml-auto text-slate-500">{{ filtered_total }} vaka</span>
+            </form>
 
             <!-- Vaka Matrisi Tablosu -->
             <form id="export-form" action="/project/{{ project.id }}/export" method="POST">
@@ -224,7 +245,7 @@
                             {% else %}
                             <tr>
                                 <td colspan="20" class="py-10 text-center text-slate-400">
-                                    Henüz vaka kaydı bulunmuyor. Sağ üstten <strong>"+ Yeni Vaka Ekle"</strong> ile başlayabilirsiniz.
+                                    {% if q or status %}Aramanızla eşleşen vaka yok.{% else %}Henüz vaka kaydı bulunmuyor. Sağ üstten <strong>"+ Yeni Vaka Ekle"</strong> ile başlayabilirsiniz.{% endif %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -232,6 +253,17 @@
                     </table>
                 </div>
             </form>
+
+            {% if pages > 1 %}
+            {% set qs = '&site_id=' ~ (selected_site_id or '') ~ '&q=' ~ (q|urlencode) ~ '&status=' ~ (status or '') %}
+            <nav class="flex items-center justify-between text-xs text-slate-600" aria-label="Sayfalama">
+                <span>Sayfa {{ page }} / {{ pages }} &middot; sayfa başına {{ per_page }} vaka</span>
+                <div class="flex items-center gap-2">
+                    {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Önceki</a>{% endif %}
+                    {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Sonraki</a>{% endif %}
+                </div>
+            </nav>
+            {% endif %}
         </div>
     </main>
 

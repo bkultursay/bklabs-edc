@@ -1,9 +1,12 @@
 <aside class="w-60 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0">
     <div>
-        <div class="px-5 py-4 border-b border-slate-100">
-            <div class="text-lg font-bold tracking-tight text-slate-900">BKLabs</div>
-            <div class="text-[11px] text-slate-400 tracking-wide">next generation research</div>
-        </div>
+        <a href="/dashboard" class="px-5 py-4 border-b border-slate-100 flex items-center gap-2.5">
+                {% include '_brand_mark.html' %}
+                <span>
+                    <span class="block text-lg font-bold tracking-tight text-slate-900 leading-none">BKLabs</span>
+                    <span class="block text-[11px] text-slate-500 tracking-wide mt-1">research without boundaries</span>
+                </span>
+            </a>
 
         <nav class="p-3 space-y-1 text-xs font-medium">
             <a href="/dashboard" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
@@ -68,8 +71,6 @@
         <a href="/profile" class="block w-full text-center py-1.5 px-3 mb-1.5 border border-slate-200 rounded text-slate-600 hover:border-[#377eb8] hover:text-[#377eb8] transition">
             Profilim
         </a>
-        <a href="/logout" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition">
-            Çıkış Yap
-        </a>
+        <form action="/logout" method="POST"><button type="submit" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition cursor-pointer bg-transparent">Çıkış Yap</button></form>
     </div>
 </aside>
