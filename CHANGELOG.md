@@ -1,4 +1,17 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-21 (Yardım / kullanım kılavuzu)
+
+### Added
+- **Yardım Merkezi (`/yardim`, `/yardim/{slug}`)**: Yalnızca giriş yapmış kullanıcılar görür; girişsiz istek `/` adresine yönlenir. Sayfalar `docs/NN-adres.md` dosyalarından okunur (ön bilgi bloğu: `baslik`, `kimler`, `guncelleme`, `ozet`). Her sayfada "Kimler için" etiketi, son güncelleme tarihi, sayfa içi başlık listesi ve önceki/sonraki bağlantıları bulunur.
+- `help_docs.py` (Markdown yükleyici, dosya değişim zamanına göre önbellek; yol gezintisine kapalı, adres yalnızca mevcut dosya adlarından eşleşir), `templates/yardim.html`.
+- Tüm kenar çubuklarına (Çalışmalar, Profilim, proje menüsü, vaka formu) **Yardım** bağlantısı.
+- `docs/` altında 8 sayfa: Başlarken, Çalışma kurulumu, Veri girişi, Vaka matrisi, Analiz ve dışa aktarma, Veri güvenliği, Sorun giderme, Yenilikler.
+
+### Notes
+- `requirements.txt` dosyasına `markdown` eklenmelidir. Paket yoksa uygulama çalışır, sayfalar düz metin olarak gösterilir.
+- Ham değişiklik günlüğü sitede yayınlanmaz; yalnızca GitHub'da kalır.
+- Kılavuz her revizyonda güncellenmez; yalnızca kullanıcı deneyimi değiştiğinde güncellenir.
+
 ## [Unreleased] - 2026-12-21 (Tam ekran giriş sayfası)
 
 ### Changed
