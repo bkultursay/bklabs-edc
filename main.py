@@ -77,6 +77,12 @@ def _set_session_cookie(response: Response, request: Request, token: str):
         key="session_token", value=token, httponly=True, samesite="lax", secure=_is_https(request)
     )
 
+    async def get_response(self, path, scope):
+        if path.replace("\\", "/").lstrip("/").split("/")[0] == "protocols":
+            raise HTTPException(status_code=404)
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 def _public_base_url(request: Request) -> str:
     """Davet / sıfırlama bağlantıları için dışarıdan görünen adres (proxy arkasında da doğru)."""
