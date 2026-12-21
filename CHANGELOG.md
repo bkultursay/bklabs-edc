@@ -1,4 +1,16 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-21 (Denetim izi)
+
+### Added
+- **Denetim İzi (`audit.py`, `models.AuditLog`, `templates/audit.html`, `GET /project/{id}/audit`)**: Yalnızca koordinatör görür. Kayıtlar: vaka oluşturma, alan değerinin girilmesi / değiştirilmesi / silinmesi (eski ve yeni değerle; Tek Seçimde `kod = etiket`), aralık dışı değer onayı notu, vaka kilitleme / kilit açma, değişken ve bölüm arşivleme / silme / geri yükleme. Her satırda zaman (UTC saklanır, Türkiye saatiyle gösterilir), kullanıcı numarası, ad, kullanıcı adı ve merkez, vaka kodu, değişken kodu ve etiketi bulunur.
+- Kayıt, veri değişikliğiyle aynı `commit` içinde yazılır; değişmeyen alanlar için satır üretilmez. Tabloda yabancı anahtar yoktur ve ad/kod kopyaları satırda saklanır; kullanıcı veya değişken sonradan değişse ya da silinse bile kayıt okunabilir kalır. Arayüzde düzenleme/silme yolu yoktur.
+- Sayfada vaka kodu, olay türü, kullanıcı ve tarih aralığı filtreleri; sayfa başına 50 kayıt. Proje menüsüne (yalnızca admin) "Denetim İzi" bağlantısı.
+- Kılavuz: `docs/08-denetim-izi.md` eklendi, `08-yenilikler.md` dosyası `09-yenilikler.md` olarak yeniden adlandırıldı.
+
+### Notes
+- Yeni `audit_log` tablosu `create_all` ile kendiliğinden oluşur; mevcut veritabanında elle işlem gerekmez.
+- Günlük bugünden itibaren tutulur; geçmiş veriler için kayıt yoktur. Giriş/çıkış, davet ve protokol değişiklikleri kaydedilmez.
+
 ## [Unreleased] - 2026-12-21 (Giriş animasyonu başlangıcı)
 
 ### Changed
