@@ -4,16 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BKLabs{% endblock %}</title>
-    <!-- Giriş animasyonu: oturum başına yalnızca bir kez oynar; hareket azaltma tercihinde hiç oynamaz. -->
+    <!-- Giriş animasyonu: oturum başına bir kez oynar; hareket azaltma tercihinde hiç oynamaz.
+         Sahne, sayfa/yazı tipi/görsel hazır olup sekme görünür olunca ve 0,6 sn beklendikten sonra başlar. -->
     <script>
         (function () {
+            var root = document.documentElement;
             try {
                 var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                if (!reduce && !sessionStorage.getItem('bk_scene_played')) {
-                    document.documentElement.classList.add('login-anim');
-                    sessionStorage.setItem('bk_scene_played', '1');
+                if (reduce || sessionStorage.getItem('bk_scene_played')) return;
+                root.classList.add('login-wait');
+                var started = false, DELAY = 600;
+                function start() {
+                    if (started) return;
+                    started = true;
+                    root.classList.remove('login-wait');
+                    root.classList.add('login-anim');
+                    try { sessionStorage.setItem('bk_scene_played', '1'); } catch (e) {}
                 }
-            } catch (e) { /* depolama kapalıysa sahne sabit görünür */ }
+                function whenVisible(fn) {
+                    if (document.visibilityState !== 'hidden') return fn();
+                    document.addEventListener('visibilitychange', function h() {
+                        if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', h); fn(); }
+                    });
+                }
+                function go() { whenVisible(function () { setTimeout(start, DELAY); }); }
+                var ready = new Promise(function (res) {
+                    if (document.readyState === 'complete') res(); else window.addEventListener('load', res);
+                });
+                var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+                var img = new Image(); img.src = '/static/images/login-chaos.webp';
+                var imgOk = img.decode ? img.decode().catch(function () {}) : Promise.resolve();
+                var all = Promise.all([ready, fonts, imgOk]);
+                // Ağ takılırsa sahne sonsuza kadar gizli kalmasın: en geç 3 sn sonra hazır say
+                var cap = new Promise(function (res) { setTimeout(res, 3000); });
+                Promise.race([all, cap]).then(go, go);
+                // Beklenmedik bir durumda (ör. Promise desteği yok) sahneyi yine de göster
+                setTimeout(function () { if (!started) { root.classList.remove('login-wait'); } }, 15000);
+            } catch (e) { root.classList.remove('login-wait'); /* sahne sabit görünür */ }
         })();
     </script>
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
@@ -42,6 +69,9 @@
         @media (max-width: 1023.98px) {
             .sc-stage { position: relative; margin: 1.75rem auto 0; width: 100%; max-width: 46rem; }
         }
+
+        /* Başlamayı beklerken sahne gizli (ilk kare kaçmasın) */
+        .login-wait .sc-stage { opacity: 0; }
 
         /* Tek seferlik soldan sağa akış (sınıf yalnızca ilk görüntülemede eklenir) */
         @keyframes sc-chaos { from { opacity: 0; transform: translateX(-24px); } }

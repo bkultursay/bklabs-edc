@@ -1,4 +1,9 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-21 (Giriş animasyonu başlangıcı)
+
+### Changed
+- **Giriş animasyonu (`_auth_base.html`)**: Animasyon artık sayfa, yazı tipi ve kaos görseli hazır olduktan, sekme görünür olduktan ve 0,6 sn beklendikten sonra başlar; ilk kareler kaçmaz. Beklerken sahne gizlidir. "Oynandı" işareti (`sessionStorage`) başlangıçta değil, animasyon başladığında atılır. Ağ takılırsa en geç 3 sn sonra başlar; hareket azaltma tercihinde sahne bekleme olmadan statik görünür.
+
 ## [Unreleased] - 2026-12-21 (Yardım / kullanım kılavuzu)
 
 ### Added
