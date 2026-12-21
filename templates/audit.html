@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <title>BKLabs | Denetim İzi - {{ project.title }}</title>
+    <link rel="stylesheet" href="/static/css/app.css?v=20261221">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html { font-size: 19px; }
+        body { background-color: #f8fafc; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
+        .btn-primary { background-color: #377eb8; }
+        .btn-primary:hover { background-color: #2b6594; }
+    </style>
+</head>
+<body class="min-h-screen flex text-slate-800">
+
+    {% include '_project_sidebar.html' %}
+
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto min-w-0">
+        <div class="max-w-6xl mx-auto space-y-4">
+
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">Denetim İzi</h2>
+                <p class="text-xs text-slate-500">{{ project.title }} &middot; PID {{ project.id }} &middot; Yalnızca koordinatör görür. Kayıtlar değiştirilemez ve silinemez; saatler Türkiye saatidir.</p>
+            </div>
+
+            <form method="GET" action="/project/{{ project.id }}/audit" class="bg-white border border-slate-200 rounded-lg p-3 shadow-sm flex flex-wrap items-end gap-3 text-xs">
+                <label class="block">
+                    <span class="block font-medium text-slate-600 mb-1">Vaka kodu</span>
+                    <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara..." class="h-9 w-40 px-2.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                </label>
+                <label class="block">
+                    <span class="block font-medium text-slate-600 mb-1">Olay</span>
+                    <select name="event" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
+                        <option value="">Tümü</option>
+                        {% for key, label in events.items() %}<option value="{{ key }}" {% if event == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="block font-medium text-slate-600 mb-1">Kullanıcı</span>
+                    <select name="user_id" class="h-9 px-2.5 border border-slate-300 rounded bg-white max-w-[14rem]">
+                        <option value="">Tümü</option>
+                        {% for a in actors %}<option value="{{ a.id }}" {% if user_id == a.id|string %}selected{% endif %}>{{ a.label }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="block font-medium text-slate-600 mb-1">Başlangıç</span>
+                    <input type="date" name="date_from" value="{{ date_from }}" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
+                </label>
+                <label class="block">
+                    <span class="block font-medium text-slate-600 mb-1">Bitiş</span>
+                    <input type="date" name="date_to" value="{{ date_to }}" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
+                </label>
+                <button type="submit" class="h-9 px-3 btn-primary text-white font-medium rounded">Filtrele</button>
+                {% if q or event or user_id or date_from or date_to %}
+                <a href="/project/{{ project.id }}/audit" class="text-[#377eb8] hover:underline py-1.5">Filtreyi temizle</a>
+                {% endif %}
+            </form>
+
+            {% if not rows %}
+            <div class="bg-white border border-dashed border-slate-300 rounded-lg p-8 text-center text-sm text-slate-500">
+                {% if q or event or user_id or date_from or date_to %}Bu filtreyle eşleşen kayıt yok.{% else %}Henüz kayıt yok. Vaka oluşturulduğunda veya bir değer kaydedildiğinde burada görünür.{% endif %}
+            </div>
+            {% else %}
+            <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-50 text-slate-500">
+                        <tr>
+                            <th class="py-2 px-3 text-left font-medium whitespace-nowrap">Zaman</th>
+                            <th class="py-2 px-3 text-left font-medium">Kullanıcı</th>
+                            <th class="py-2 px-3 text-left font-medium">Vaka</th>
+                            <th class="py-2 px-3 text-left font-medium">Olay</th>
+                            <th class="py-2 px-3 text-left font-medium">Değişken</th>
+                            <th class="py-2 px-3 text-left font-medium">Eski değer</th>
+                            <th class="py-2 px-3 text-left font-medium">Yeni değer</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for row in rows %}{% set r = row.r %}
+                        <tr class="align-top hover:bg-slate-50/60">
+                            <td class="py-2 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">{{ row.time.strftime('%d.%m.%Y %H:%M:%S') if row.time else '' }}</td>
+                            <td class="py-2 px-3">
+                                <div class="text-slate-800">{{ r.user_name or '—' }}</div>
+                                <div class="text-[10px] text-slate-400">{{ r.user_username or '' }}{% if r.site_name %} &middot; {{ r.site_name }}{% endif %}</div>
+                            </td>
+                            <td class="py-2 px-3 font-mono">{{ r.case_code or '—' }}</td>
+                            <td class="py-2 px-3 whitespace-nowrap">{{ row.event_label }}{% if r.detail %}<div class="text-[10px] text-amber-700 whitespace-normal max-w-[16rem]">{{ r.detail }}</div>{% endif %}</td>
+                            <td class="py-2 px-3">{% if r.variable_label %}{{ r.variable_label }}<div class="text-[10px] text-slate-400 font-mono">{{ r.variable_code }}</div>{% else %}—{% endif %}</td>
+                            <td class="py-2 px-3 text-slate-500 break-words max-w-[14rem]">{{ r.old_value if r.old_value is not none else '—' }}</td>
+                            <td class="py-2 px-3 text-slate-800 break-words max-w-[14rem]">{{ r.new_value if r.new_value is not none else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <nav class="flex items-center justify-between text-xs text-slate-600" aria-label="Sayfalama">
+                <span>{{ total }} kayıt &middot; Sayfa {{ page }} / {{ pages }} &middot; sayfa başına {{ per_page }}</span>
+                <div class="flex gap-2">
+                    {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Önceki</a>{% endif %}
+                    {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Sonraki</a>{% endif %}
+                </div>
+            </nav>
+            {% endif %}
+        </div>
+    </main>
+    <script>if (window.lucide) { lucide.createIcons(); }</script>
+</body>
+</html>

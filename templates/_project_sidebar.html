@@ -54,6 +54,10 @@
                     <i data-lucide="users" class="w-4 h-4 mr-2 shrink-0"></i>
                     <span>Araştırmacılar &amp; Merkezler</span>
                 </a>
+                <a href="/project/{{ project.id }}/audit" class="w-full flex items-center px-3 py-2 rounded {% if active_nav == 'audit' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                    <i data-lucide="history" class="w-4 h-4 mr-2 shrink-0"></i>
+                    <span>Denetim İzi</span>
+                </a>
                 <a href="/dashboard#invites" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
                     <i data-lucide="link-2" class="w-4 h-4 mr-2 shrink-0"></i>
                     <span>Davet Bağlantıları</span>

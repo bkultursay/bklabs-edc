@@ -197,5 +197,27 @@ class CaseValue(Base):
     variable = relationship("Variable")
 
     __table_args__ = (UniqueConstraint("case_id", "visit_id", "variable_id", name="uq_case_visit_var"),)
-
     
+
+# 9. DENETİM İZİ (AUDIT TRAIL) - yalnızca eklenir, arayüzde değiştirme/silme yolu yoktur.
+# Bilerek yabancı anahtar (ForeignKey) kullanılmaz: kullanıcı, vaka veya değişken sonradan silinse bile
+# kayıt okunabilir kalsın diye ad/kod kopyaları da satırın içinde saklanır.
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)  # UTC
+    project_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, nullable=True)
+    user_name = Column(String, nullable=True)       # o andaki ad soyad
+    user_username = Column(String, nullable=True)   # o andaki kullanıcı adı
+    site_name = Column(String, nullable=True)       # kullanıcının o andaki merkezi
+    case_id = Column(Integer, nullable=True)
+    case_code = Column(String, nullable=True, index=True)
+    variable_id = Column(Integer, nullable=True)
+    variable_code = Column(String, nullable=True)
+    variable_label = Column(String, nullable=True)
+    event = Column(String, nullable=False, index=True)
+    old_value = Column(Text, nullable=True)
+    new_value = Column(Text, nullable=True)
+    detail = Column(String, nullable=True)

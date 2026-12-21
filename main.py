@@ -11,7 +11,7 @@ import zipfile
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import pandas as pd
 from fastapi import FastAPI, Request, Form, Depends, Query, HTTPException
@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi.staticfiles import StaticFiles
 
+import audit
 import auth
 import database
 import help_docs
@@ -942,6 +943,82 @@ def profile_page(
     )
 
 
+# 4.5. DENETİM İZİ (yalnızca admin; salt okunur)
+AUDIT_PER_PAGE = 50
+
+
+@app.get("/project/{project_id}/audit", response_class=HTMLResponse)
+def view_audit(
+    project_id: int,
+    request: Request,
+    q: str = "",
+    event: str = "",
+    user_id: str = "",
+    date_from: str = "",
+    date_to: str = "",
+    page: int = 1,
+    db: Session = Depends(database.get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    project = db.query(models.Project).filter(models.Project.id == project_id).first()
+    if not project:
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    A = models.AuditLog
+    query = db.query(A).filter(A.project_id == project_id)
+    q = q.strip().lower()
+    if q:
+        query = query.filter(A.case_code.contains(q, autoescape=True))
+    if event in audit.EVENTS:
+        query = query.filter(A.event == event)
+    if user_id.isdigit():
+        query = query.filter(A.user_id == int(user_id))
+    try:
+        if date_from:
+            d0 = datetime.strptime(date_from, "%Y-%m-%d")
+            query = query.filter(A.created_at >= d0 - timedelta(hours=3))
+        if date_to:
+            d1 = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
+            query = query.filter(A.created_at < d1 - timedelta(hours=3))
+    except ValueError:
+        date_from = date_to = ""
+
+    total = query.count()
+    pages = max(1, -(-total // AUDIT_PER_PAGE))
+    page = min(max(page, 1), pages)
+    rows = (
+        query.order_by(A.created_at.desc(), A.id.desc())
+        .offset((page - 1) * AUDIT_PER_PAGE).limit(AUDIT_PER_PAGE).all()
+    )
+    actors = (
+        db.query(A.user_id, A.user_name, A.user_username)
+        .filter(A.project_id == project_id, A.user_id.isnot(None))
+        .distinct().all()
+    )
+    seen, actor_opts = set(), []
+    for uid, name, uname in sorted(actors, key=lambda a: (a[1] or "").lower()):
+        if uid not in seen:
+            seen.add(uid)
+            actor_opts.append({"id": uid, "label": f"{name or '?'} ({uname or '?'})"})
+    qs = urlencode({k: v for k, v in {"q": q, "event": event, "user_id": user_id,
+                                      "date_from": date_from, "date_to": date_to}.items() if v})
+    return templates.TemplateResponse(
+        "audit.html",
+        {
+            "request": request, "user": user, "project": project,
+            "rows": [{"r": r, "time": audit.to_local(r.created_at), "event_label": audit.EVENTS.get(r.event, r.event)} for r in rows],
+            "total": total, "page": page, "pages": pages, "per_page": AUDIT_PER_PAGE,
+            "q": q, "event": event, "user_id": user_id, "date_from": date_from, "date_to": date_to,
+            "events": audit.EVENTS, "actors": actor_opts, "qs": ("&" + qs) if qs else "",
+            "active_nav": "audit",
+        },
+    )
+
+
 # 4.6. YARDIM / KULLANIM KILAVUZU (yalnızca giriş yapmış kullanıcılar; içerik docs/*.md)
 def _help_response(request: Request, user: models.User, slug: Optional[str] = None):
     pages = help_docs.list_pages(DOCS_DIR)
@@ -1250,10 +1327,14 @@ def _variable_has_data(var_id: int, db: Session) -> bool:
     )
 
 
-def _remove_variable(var: models.Variable, db: Session):
+def _remove_variable(var: models.Variable, db: Session, user=None, project_id: Optional[int] = None):
     if _variable_has_data(var.id, db):
         var.is_archived = True
+        if user is not None:
+            audit.record(db, user, project_id, "variable_archived", var=var, detail="Verisi olduğu için arşivlendi")
     else:
+        if user is not None:
+            audit.record(db, user, project_id, "variable_deleted", var=var)
         db.query(models.CaseValue).filter(models.CaseValue.variable_id == var.id).delete()
         db.delete(var)
 
@@ -1271,13 +1352,16 @@ def delete_section(
 
     sec = db.query(models.Section).filter(models.Section.id == section_id, models.Section.project_id == project_id).first()
     if sec:
+        sec_title = sec.title
         for var in db.query(models.Variable).filter(models.Variable.section_id == sec.id).all():
-            _remove_variable(var, db)
+            _remove_variable(var, db, user, project_id)
         db.flush()
         remaining = db.query(models.Variable).filter(models.Variable.section_id == sec.id).count()
         if remaining:
             sec.is_archived = True
+            audit.record(db, user, project_id, "section_archived", detail=f"Bölüm: {sec_title}")
         else:
+            audit.record(db, user, project_id, "section_deleted", detail=f"Bölüm: {sec_title}")
             db.expire(sec, ["variables"])
             db.delete(sec)
         db.commit()
@@ -1478,7 +1562,7 @@ def delete_variable(
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
     sec_id = var.section_id
-    _remove_variable(var, db)
+    _remove_variable(var, db, user, project_id)
     db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={sec_id}", status_code=303)
@@ -1522,6 +1606,7 @@ def restore_variable(
 
     var.is_archived = False
     var.section.is_archived = False
+    audit.record(db, user, project_id, "variable_restored", var=var)
     db.commit()
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={var.section_id}", status_code=303)
 
@@ -1740,6 +1825,8 @@ def create_case(
         is_locked=False
     )
     db.add(new_case)
+    db.flush()
+    audit.record(db, user, project_id, "case_created", case=new_case)
     db.commit()
     db.refresh(new_case)
 
@@ -1938,11 +2025,26 @@ async def save_case_section(
     if errors:
         return _render_case_form(request, db, user, project, case, section_id, submitted=submitted, errors=errors)
 
+    vars_by_id = {v.id: v for v in section.variables}
     for var_id, value in to_save.items():
+        var = vars_by_id[var_id]
+        old_value = (existing[var_id].value or "") if var_id in existing else ""
         if var_id in existing:
             existing[var_id].value = value or None
         elif value != "":
             db.add(models.CaseValue(case_id=case.id, visit_id=visit_id, variable_id=var_id, value=value))
+        if old_value == value:
+            continue
+        event = "value_cleared" if value == "" else ("value_set" if old_value == "" else "value_changed")
+        detail = None
+        if var.var_type == "numeric" and value != "":
+            try:
+                num = float(value)
+                if (var.min_val is not None and num < var.min_val) or (var.max_val is not None and num > var.max_val):
+                    detail = "Beklenen aralığın dışında; kullanıcı değeri doğruladı"
+            except ValueError:
+                pass
+        audit.record(db, user, project_id, event, case=case, var=var, old=old_value, new=value, detail=detail)
     db.commit()
 
     target_section_id = section_id
@@ -1975,6 +2077,7 @@ def toggle_case_lock(
     case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
     if case:
         case.is_locked = not case.is_locked
+        audit.record(db, user, project_id, "case_locked" if case.is_locked else "case_unlocked", case=case)
         db.commit()
 
     sec_param = f"?section_id={int(current_section_id)}" if current_section_id and current_section_id.isdigit() else ""
