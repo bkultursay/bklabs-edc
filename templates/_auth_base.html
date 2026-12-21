@@ -4,6 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BKLabs{% endblock %}</title>
+    <!-- Giriş animasyonu: oturum başına yalnızca bir kez oynar; hareket azaltma tercihinde hiç oynamaz. -->
+    <script>
+        (function () {
+            try {
+                var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (!reduce && !sessionStorage.getItem('bk_scene_played')) {
+                    document.documentElement.classList.add('login-anim');
+                    sessionStorage.setItem('bk_scene_played', '1');
+                }
+            } catch (e) { /* depolama kapalıysa sahne sabit görünür */ }
+        })();
+    </script>
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/static/css/app.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,70 +23,75 @@
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <style>
         html { font-size: 16px; }
-        body { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #ffffff; color: #0f172a; -webkit-font-smoothing: antialiased; }
-        .editorial-panel { background-color: #f4f3ee; }
-        .btn-primary { background-color: #377eb8; }
-        .btn-primary:hover { background-color: #2b6594; }
+        body { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f3f2ed; color: #0f172a; -webkit-font-smoothing: antialiased; }
+        .btn-primary { background-color: #2f6fa8; }
+        .btn-primary:hover { background-color: #265c8c; }
+
+        /* Form kartı: arkadaki çizime hafifçe geçirgen, desteklenmiyorsa neredeyse opak */
+        .auth-card { background: rgba(255, 255, 255, .97); }
+        @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .auth-card { background: rgba(255, 255, 255, .84); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+        }
+
+        /* Sahne: masaüstünde tüm sayfanın arkasına yayılır, kart akışın son sütununu örter */
+        .sc-stage { pointer-events: none; user-select: none; -webkit-user-select: none; }
+        .sc { display: block; width: 100%; height: auto; }
+        @media (min-width: 1024px) {
+            .sc-stage { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: calc(100% - 354px); z-index: 0; }
+        }
+        @media (max-width: 1023.98px) {
+            .sc-stage { position: relative; margin: 1.75rem auto 0; width: 100%; max-width: 46rem; }
+        }
+
+        /* Tek seferlik soldan sağa akış (sınıf yalnızca ilk görüntülemede eklenir) */
+        @keyframes sc-chaos { from { opacity: 0; transform: translateX(-24px); } }
+        @keyframes sc-fade  { from { opacity: 0; } }
+        @keyframes sc-draw  { from { stroke-dashoffset: 1; } }
+        @keyframes sc-pop   { from { opacity: 0; transform: scale(.3); } }
+        .login-anim .sc-chaos { animation: sc-chaos 1s cubic-bezier(.2, .7, .2, 1) both; }
+        .login-anim .sc-prism { animation: sc-fade .7s ease-out .1s both; }
+        .login-anim .sc-fan   { animation: sc-fade .6s ease-out .55s both; }
+        .login-anim .sc-lane  { stroke-dasharray: 1 1; animation: sc-draw 1.35s cubic-bezier(.45, .05, .3, 1) both; }
+        .login-anim .sc-edge  { animation: sc-fade .45s ease-out both; }
+        .login-anim .sc-node, .login-anim .sc-ep { transform-box: fill-box; transform-origin: center; animation: sc-pop .4s cubic-bezier(.3, 1.6, .5, 1) both; }
     </style>
 </head>
-<body class="min-h-screen w-full overflow-x-hidden">
+<body class="min-h-screen w-full overflow-x-hidden flex flex-col">
     {% if demo_mode %}
     <div role="note" class="bg-amber-100 border-b border-amber-300 text-amber-900 text-[0.8125rem] font-medium text-center px-4 py-2">
         {{ t.demo_banner }}
     </div>
     {% endif %}
 
-    <div class="min-h-screen flex flex-col lg:flex-row">
+    <div class="relative mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-6 sm:px-10 lg:px-14">
 
-        <!-- Sol editoryal panel: telefonda formun altında, masaüstünde solda (~60%) -->
-        <section class="editorial-panel order-2 lg:order-1 lg:w-[60%] w-full flex flex-col justify-between px-7 py-8 sm:px-12 sm:py-10 lg:px-14 lg:py-11 border-t lg:border-t-0 lg:border-r border-stone-200/80">
-            <div>
-                <div class="hidden lg:inline-flex items-center gap-4">
-                    {% with mark_class = "w-16 h-12" %}{% include "_brand_mark.html" %}{% endwith %}
-                    <div>
-                        <div class="text-[1.75rem] font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
-                        <p class="text-[0.8125rem] font-medium tracking-wide text-slate-600 mt-1">{{ t.tagline }}</p>
-                    </div>
-                </div>
-
-                <p class="lg:mt-3 text-[0.9375rem] font-medium text-[#16283b]">{{ t.product_line }}</p>
-
-                <div class="mt-4 max-w-2xl space-y-2 text-[0.9375rem] sm:text-base leading-relaxed text-slate-800">
-                    <p>{{ t.manifesto_1 }}</p>
-                    <p class="font-medium text-slate-900"><span class="font-semibold">BKLabs</span> {{ t.manifesto_2 }}</p>
+        <header class="relative z-10 flex items-start justify-between gap-4 pt-6 lg:pt-8">
+            <div class="flex items-center gap-3 lg:gap-4">
+                {% with mark_class = "w-12 h-9 lg:w-16 lg:h-12" %}{% include "_brand_mark.html" %}{% endwith %}
+                <div>
+                    <div class="text-xl lg:text-[1.75rem] font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
+                    <p class="mt-1.5 max-w-[17rem] lg:max-w-[22rem] text-balance text-[0.8125rem] lg:text-[0.9rem] leading-snug text-slate-600">{{ t.product_line }}</p>
                 </div>
             </div>
+            <nav aria-label="{{ t.lang_switch_label }}" class="flex gap-1 text-[0.8125rem] shrink-0">
+                {% for code in ['tr', 'en'] %}
+                <a href="{{ lang_links[code] }}" hreflang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}
+                    class="px-2 py-0.5 rounded {% if code == lang %}bg-white/80 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">{{ code|upper }}</a>
+                {% endfor %}
+            </nav>
+        </header>
 
-            <div class="my-6 flex items-center justify-center">
-                <img src="/static/images/login-prism.webp" width="1600" height="900" alt="{{ t.illustration_alt }}"
-                    class="w-full max-w-[42.5rem] max-h-[22rem] sm:max-h-[24rem] object-contain select-none">
-            </div>
-
-            <footer class="pt-2 text-xs text-slate-600 leading-relaxed">{{ t.footer }}</footer>
-        </section>
-
-        <!-- Sağ form paneli (~40%): telefonda en üstte -->
-        <main class="order-1 lg:order-2 lg:w-[40%] w-full bg-white flex flex-col justify-center px-7 py-8 sm:px-12 lg:px-14 lg:py-10">
-            <div class="w-full max-w-[24.5rem] mx-auto">
-                <nav aria-label="{{ t.lang_switch_label }}" class="flex justify-end gap-1 text-[0.8125rem] mb-4">
-                    {% for code in ['tr', 'en'] %}
-                    <a href="{{ lang_links[code] }}" hreflang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}
-                        class="px-2 py-0.5 rounded {% if code == lang %}bg-slate-100 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">{{ code|upper }}</a>
-                    {% endfor %}
-                </nav>
-
-                <!-- Telefonda kompakt marka başlığı -->
-                <div class="lg:hidden flex items-center gap-3 mb-6">
-                    {% with mark_class = "w-12 h-9" %}{% include "_brand_mark.html" %}{% endwith %}
-                    <div>
-                        <div class="text-xl font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
-                        <p class="text-xs font-medium tracking-wide text-slate-600 mt-1">{{ t.tagline }}</p>
-                    </div>
-                </div>
-
+        <main class="relative z-10 flex flex-1 items-center justify-center lg:justify-end py-7 lg:py-6 lg:pr-2">
+            <div class="auth-card w-full max-w-[26.25rem] rounded-2xl border border-white/70 p-7 sm:p-8 shadow-[0_24px_60px_-28px_rgba(22,40,59,.40)] ring-1 ring-slate-900/5">
                 {% block form %}{% endblock %}
             </div>
         </main>
+
+        <div class="sc-stage" aria-hidden="true">
+            {% include "_login_scene.html" %}
+        </div>
+
+        <footer class="relative z-10 pb-6 pt-2 text-xs text-slate-500">{{ t.footer }}</footer>
     </div>
 
     <script>

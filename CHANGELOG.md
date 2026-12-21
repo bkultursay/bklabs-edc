@@ -1,4 +1,18 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-21 (Tam ekran giriş sayfası)
+
+### Changed
+- **Giriş / kayıt / şifre sıfırlama düzeni (`_auth_base.html`)**: Bölünmüş panel yerine tam ekran sahne: solda eskiz kaos, ortada düz renkli prizma, sağda DAG akışı; form kartı yarı saydam (backdrop-blur) olarak akışın son sütununu örter. Tablet ve telefonda kart üstte, sahne altta.
+- **Metin**: Logonun altında yalnızca ürün tanımı kaldı; slogan, manifesto ve uzun alt bilgi kaldırıldı. Alt bilgi: "© 2026 BKLabs". Kart altındaki davet / şifre notu iki kısa satıra indi.
+- **Düğme rengi**: Giriş sayfalarında beyaz yazı kontrastı için `#2f6fa8`.
+
+### Added
+- **Tek seferlik akış animasyonu**: Kaos belirir, prizma ve ışınlar gelir, çizgiler soldan sağa akar, düğümler ve çıkış noktaları sırayla görünür (~3,5 sn). Oturum başına bir kez oynar (`sessionStorage`); yenileme, yanlış şifre ve sayfa geçişlerinde tekrar etmez; `prefers-reduced-motion` açıkken hiç oynamaz.
+- `templates/_login_scene.html` (satır içi SVG sahne), `static/images/login-chaos.webp` (eskiz kaos katmanı, ~95 KB).
+
+### Removed
+- `static/images/login-prism.png` ve `login-prism.webp` (artık kullanılmıyor, silinebilir).
+
 ## [Unreleased] - 2026-12-18 (Güvenlik, performans ve giriş sayfaları)
 
 ### Fixed
