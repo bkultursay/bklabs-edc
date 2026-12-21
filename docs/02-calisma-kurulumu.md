@@ -1,0 +1,81 @@
+---
+baslik: Çalışma kurulumu
+kimler: Yönetici
+guncelleme: 2026-12-21
+ozet: Merkez, çalışma, form, davet ve protokol sayfasını hazırlama.
+---
+
+Bu sayfadaki adımlar koordinatör (Admin) hesabıyla yapılır. Önerilen sıra: merkezler, çalışma, form, davetler.
+
+## 1. Merkezleri ekleyin
+
+**Araştırmacılar & Merkezler** bölümünde ("Çalışmalar" panelinin sol menüsü):
+
+- Yeni merkez için adı yazıp **+ Merkez Ekle** düğmesine basın. Aynı isimde iki merkez olamaz.
+- Merkez adını değiştirmek için **Adı Güncelle**, silmek için **Sil** düğmesini kullanın. Merkeze bağlı üye veya vaka varsa silinemez; önce onları başka merkeze taşıyın.
+- Kayıtlı bir araştırmacıyı bir merkeze atamak için kullanıcı satırında merkezi seçip **Kaydet** deyin.
+
+## 2. Çalışmayı oluşturun
+
+**Çalışmalar** bölümünde **Yeni Proje** düğmesine basın.
+
+- **Proje Adı:** Çalışmanın adı.
+- **Merkezler Arası Görünüm:** Varsayılan olarak kapalıdır; araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açılırsa araştırmacılar tüm merkezlerin vakalarını **salt okunur** görür. Bu ayarı daha sonra çalışma listesindeki **Merkez Görünümü** düğmesine basarak değiştirebilirsiniz.
+- **Longitudinal modu:** Şu an kullanıma hazır değildir. Anahtar açılabilir, ancak vaka girişinde zaman noktası seçme ekranı yoktur ve veriler her zaman tek bir forma kaydedilir. Bu seçeneği açmayın.
+
+Çalışma listesinde her satırda üye sayısı, form bölümü sayısı, değişken ve vaka sayısı görünür. Çalışmanın üyelerini **Üyeler** düğmesiyle belirler, **Yetkileri Kaydet** ile kaydedersiniz.
+
+## 3. Formu tasarlayın
+
+Çalışma satırındaki **Form Tasarla** düğmesi (ya da proje sol menüsünde **Form Tasarımı**) form tasarımcısını açar. Form, **bölümlerden** (sekmeler) ve her bölümün içindeki **değişkenlerden** oluşur.
+
+### Bölüm ekleme
+
+Üstteki kutuya bölüm adını ("Demografik", "Laboratuvar" gibi) yazıp **Bölüm Ekle** deyin. Bölüm sırasını sekmedeki **‹ ›** düğmeleriyle değiştirebilirsiniz; **×** düğmesi bölümü siler.
+
+### Değişken ekleme
+
+Bir bölümü seçip sol paneldeki alanları doldurun:
+
+| Alan | Açıklama |
+|---|---|
+| Form Etiketi | Veri giriş ekranında görünen ad. |
+| Değişken Kodu | Dışa aktarılan dosyadaki sütun adı. Küçük harfle başlamalı; yalnızca İngilizce küçük harf, rakam ve alt çizgi (`_`) içermeli; en fazla 64 karakter olmalıdır. Projede benzersizdir. `record_id`, `case_code`, `entered_by` ve `created_at` ayrılmıştır. |
+| Değişken Tipi | Sayısal, Tek Seçim, Tarih, Kısa Metin. |
+| Birim | İsteğe bağlı (mmHg, mg/dL gibi). Yalnızca sayısal değişkenlerde anlamlıdır. |
+| Min / Max Uyarı Sınırı | İsteğe bağlı. Sınır dışı değer girilince uyarı çıkar; araştırmacı değeri kontrol ettiğini onaylayarak yine de kaydedebilir. |
+| Görünüm Tipi | Tek seçimde radyo düğmeleri veya açılır liste. |
+| Seçenekler | **Kod = Etiket** biçiminde en az iki seçenek. Kodlar benzersiz tam sayılar olmalıdır (örneğin 0 = Yok, 1 = Var). |
+
+**Değişkeni Ekle** ile kaydedin. Değişkenin sırasını satırdaki **↑ ↓** okları, ayarlarını **Düzenle** düğmesi değiştirir. **Formu Önizle** düğmesi formun araştırmacıya nasıl görüneceğini gösterir.
+
+!!! note "Veri girildikten sonra"
+    Verisi girilmiş bir değişkenin **tipi değiştirilemez** ve kullanılmış bir seçenek kodu silinemez. Bu, kayıtlı verinin bozulmasını önler. Etiketi, birimi ve sınırları her zaman değiştirebilirsiniz.
+
+### Değişken veya bölüm silme
+
+- Hiç veri girilmemiş bir değişken **Sil** ile tamamen silinir.
+- Verisi girilmiş bir değişken silinmez, **arşivlenir**: veriler saklanır, ancak değişken formda, analizde ve dışa aktarmada görünmez. Arşivlenenler sayfanın altındaki **Arşivlenen Değişkenler** listesinde durur ve **Geri Yükle** ile geri getirilir.
+- Bölüm silindiğinde aynı kural uygulanır: içinde verisi olan değişkenler varsa bölüm de arşivlenir.
+
+## 4. Araştırmacıları davet edin
+
+**Davet Bağlantıları** bölümünde:
+
+1. Projeyi ve merkezi seçin. İsterseniz kimin için olduğunu hatırlamak amacıyla **E-posta Notu** alanını doldurun. Bu not yalnızca sizin içindir; bağlantıyı o adrese kısıtlamaz, bağlantıya sahip herkes kayıt olabilir.
+2. **Davet Linki Oluştur** düğmesine basın.
+3. Listede **Linki Kopyala** ile bağlantıyı kopyalayıp kişiye iletin.
+
+Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif**, **Kullanıldı** veya **Süresi Doldu** olarak görürsünüz. Davetle kayıt olan kişi, davet edildiği çalışmaya ve merkeze otomatik eklenir. Davet bağlantısı oluşturabilmek için önce en az bir merkez eklenmiş olmalıdır.
+
+## 5. Şifre sıfırlama bağlantısı
+
+Şifresini unutan bir araştırmacı için **Araştırmacılar & Merkezler** tablosundaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısı üretilmez.
+
+## 6. Protokol ve kriterler sayfası
+
+Proje sol menüsündeki **Protokol & Kriterler** sayfasını tüm üyeler görür; yalnızca koordinatör **Protokolü Düzenle** düğmesiyle değiştirebilir.
+
+- **Çalışma Özeti:** Amaç, tasarım ve veri girişi için kısa hatırlatmalar.
+- **Dahil Edilme / Dışlama Kriterleri:** Her satıra bir madde yazın.
+- **Akış Şeması Görseli:** PNG, JPG veya WEBP; en fazla 5 MB. SVG dosyaları güvenlik nedeniyle kabul edilmez.

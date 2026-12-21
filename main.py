@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 
 import auth
 import database
+import help_docs
 import i18n
 import models
 import stats_engine
@@ -53,12 +54,16 @@ class SafeStaticFiles(StaticFiles):
     async def get_response(self, path, scope):
         if path.replace("\\", "/").lstrip("/").split("/")[0] == "protocols":
             raise HTTPException(status_code=404)
-        return await super().get_response(path, scope)
+        response = await super().get_response(path, scope)
+        # Her istekte sunucuya sor (ETag ile 304 döner); dağıtımdan sonra eski CSS/JS'in önbellekte kalmasını engeller.
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 app.mount("/static", SafeStaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=os.path.join(RESOURCE_DIR, "templates"))
+DOCS_DIR = os.path.join(RESOURCE_DIR, "docs")
 
 DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 
@@ -77,12 +82,6 @@ def _set_session_cookie(response: Response, request: Request, token: str):
         key="session_token", value=token, httponly=True, samesite="lax", secure=_is_https(request)
     )
 
-    async def get_response(self, path, scope):
-        if path.replace("\\", "/").lstrip("/").split("/")[0] == "protocols":
-            raise HTTPException(status_code=404)
-        response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "no-cache"
-        return response
 
 def _public_base_url(request: Request) -> str:
     """Davet / sıfırlama bağlantıları için dışarıdan görünen adres (proxy arkasında da doğru)."""
@@ -941,6 +940,44 @@ def profile_page(
         "profile.html",
         {"request": request, "user": user, "saved": (saved == 1), "error": error},
     )
+
+
+# 4.6. YARDIM / KULLANIM KILAVUZU (yalnızca giriş yapmış kullanıcılar; içerik docs/*.md)
+def _help_response(request: Request, user: models.User, slug: Optional[str] = None):
+    pages = help_docs.list_pages(DOCS_DIR)
+    page = help_docs.get_page(DOCS_DIR, slug) if slug else None
+    if slug and not page:
+        return templates.TemplateResponse(
+            "yardim.html",
+            {"request": request, "user": user, "pages": pages, "page": None, "not_found": True,
+             "prev_page": None, "next_page": None},
+            status_code=404,
+        )
+    idx = next((i for i, p in enumerate(pages) if page and p.slug == page.slug), None)
+    return templates.TemplateResponse(
+        "yardim.html",
+        {
+            "request": request, "user": user, "pages": pages, "page": page, "not_found": False,
+            "prev_page": pages[idx - 1] if idx else None,
+            "next_page": pages[idx + 1] if idx is not None and idx + 1 < len(pages) else None,
+        },
+    )
+
+
+@app.get("/yardim", response_class=HTMLResponse)
+def help_index(request: Request, db: Session = Depends(database.get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    return _help_response(request, user)
+
+
+@app.get("/yardim/{slug}", response_class=HTMLResponse)
+def help_page(slug: str, request: Request, db: Session = Depends(database.get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    return _help_response(request, user, slug)
 
 
 @app.post("/profile/update")
