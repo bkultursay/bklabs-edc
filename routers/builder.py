@@ -11,10 +11,9 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 import audit
-import auth
 import database
 import models
-from permissions import admin_has_project
+from guards import current_user, managed_project
 from web import templates
 
 router = APIRouter()
@@ -110,18 +109,10 @@ def form_builder(
     request: Request,
     section_id: Optional[int] = None,
     error: Optional[str] = None,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project:
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     for sec in project.sections:
         for v in sec.variables:
             if v.choices_json:
@@ -181,16 +172,10 @@ def form_builder(
 @router.post("/project/{project_id}/sections/create")
 def create_section(
     project_id: int,
-    request: Request,
     title: str = Form(...),
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     max_order = db.query(models.Section).filter(models.Section.project_id == project_id).count()
     new_sec = models.Section(project_id=project_id, title=title.strip(), order_index=max_order + 1)
     db.add(new_sec)
@@ -205,15 +190,9 @@ def move_section(
     project_id: int,
     section_id: int,
     direction: str = Form(...),
-    request: Request = None,
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     sections = db.query(models.Section).filter(models.Section.project_id == project_id).order_by(models.Section.order_index).all()
     idx = next((i for i, s in enumerate(sections) if s.id == section_id), None)
 
@@ -225,6 +204,16 @@ def move_section(
         db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
+
+
+def _get_variable(db: Session, project_id: int, var_id: int) -> Optional[models.Variable]:
+    """Değişkeni yalnızca bu projeye aitse döner."""
+    return (
+        db.query(models.Variable)
+        .join(models.Section)
+        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
+        .first()
+    )
 
 
 def _variable_has_data(var_id: int, db: Session) -> bool:
@@ -256,15 +245,10 @@ def _remove_variable(var: models.Variable, db: Session, user=None, project_id: O
 def delete_section(
     project_id: int,
     section_id: int,
-    request: Request,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     sec = db.query(models.Section).filter(models.Section.id == section_id, models.Section.project_id == project_id).first()
     if sec:
         sec_title = sec.title
@@ -288,7 +272,6 @@ def delete_section(
 def create_variable(
     project_id: int,
     section_id: int,
-    request: Request,
     label: str = Form(...),
     var_name: str = Form(...),
     var_type: str = Form(...),
@@ -298,14 +281,9 @@ def create_variable(
     display_style: str = Form("radio"),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     section = (
         db.query(models.Section)
         .filter(models.Section.id == section_id, models.Section.project_id == project_id, models.Section.is_archived == False)
@@ -349,7 +327,6 @@ def create_variable(
 def edit_variable(
     project_id: int,
     var_id: int,
-    request: Request,
     label: str = Form(...),
     var_name: str = Form(...),
     var_type: str = Form(...),
@@ -359,20 +336,10 @@ def edit_variable(
     display_style: str = Form("radio"),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    var = (
-        db.query(models.Variable)
-        .join(models.Section)
-        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
-        .first()
-    )
+    var = _get_variable(db, project_id, var_id)
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
@@ -431,21 +398,10 @@ def move_variable(
     project_id: int,
     var_id: int,
     direction: str = Form(...),
-    request: Request = None,
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    var = (
-        db.query(models.Variable)
-        .join(models.Section)
-        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
-        .first()
-    )
+    var = _get_variable(db, project_id, var_id)
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
@@ -466,21 +422,11 @@ def move_variable(
 def delete_variable(
     project_id: int,
     var_id: int,
-    request: Request,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    var = (
-        db.query(models.Variable)
-        .join(models.Section)
-        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
-        .first()
-    )
+    var = _get_variable(db, project_id, var_id)
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
@@ -495,21 +441,11 @@ def delete_variable(
 def restore_variable(
     project_id: int,
     var_id: int,
-    request: Request,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    var = (
-        db.query(models.Variable)
-        .join(models.Section)
-        .filter(models.Variable.id == var_id, models.Section.project_id == project_id)
-        .first()
-    )
+    var = _get_variable(db, project_id, var_id)
     if not var:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 

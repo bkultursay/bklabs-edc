@@ -130,7 +130,7 @@
                                     {{ p.title }}
                                 </a>
                                 <div class="text-[11px] text-slate-400">
-                                    PID {{ p.id }} &middot; {{ "Longitudinal" if p.is_longitudinal else "Kesitsel" }}
+                                    PID {{ p.id }}
                                 </div>
                             </td>
                             <td class="py-3 px-3 text-center">
@@ -475,14 +475,6 @@
                         <div>
                             <span class="font-medium text-slate-800 block">Merkezler Arası Görünüm</span>
                             <span class="text-slate-400 text-[11px]">Kapalıyken araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açılırsa tüm merkezlerin vakalarını salt-okunur görebilirler.</span>
-                        </div>
-                    </label>
-
-                    <label class="flex items-start space-x-2.5 cursor-pointer">
-                        <input type="checkbox" name="is_longitudinal" value="true" class="mt-0.5 rounded text-[#377eb8]">
-                        <div>
-                            <span class="font-medium text-slate-800 block">Longitudinal (Tekrarlı Ölçüm) Modu</span>
-                            <span class="text-slate-400 text-[11px]">Varsayılan kapalıdır. Açılırsa aynı hasta için çoklu zaman noktası tanımlanabilir.</span>
                         </div>
                     </label>
                 </div>

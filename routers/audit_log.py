@@ -3,14 +3,13 @@ from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 import audit
-import auth
 import database
 import models
-from permissions import admin_has_project
+from guards import current_user, managed_project
 from web import templates
 
 router = APIRouter()
@@ -28,17 +27,10 @@ def view_audit(
     date_from: str = "",
     date_to: str = "",
     page: int = 1,
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-    if user.role != "admin" or not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project:
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     A = models.AuditLog
     query = db.query(A).filter(A.project_id == project_id)
     q = q.strip().lower()

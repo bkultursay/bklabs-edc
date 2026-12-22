@@ -2,7 +2,6 @@
 import json
 import math
 from collections import defaultdict
-from datetime import date
 from typing import List, Optional
 from urllib.parse import quote
 
@@ -12,10 +11,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import joinedload, Session
 
 import audit
-import auth
+import case_service
 import database
 import models
-from permissions import admin_has_project, can_edit_case, has_project_access, visible_cases
+from guards import current_user, managed_project, member_project
+from permissions import can_edit_case, visible_cases
 from web import get_user_initials, templates
 
 router = APIRouter()
@@ -32,16 +32,10 @@ def list_cases(
     status: Optional[str] = Query(None),
     page: int = Query(1),
     error: Optional[str] = None,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     base_query = visible_cases(user, project, db)
 
     # Merkez filtresi (Admin veya cross-center açıkken kullanılabilir)
@@ -195,47 +189,18 @@ def list_cases(
 @router.post("/project/{project_id}/cases/create")
 def create_case(
     project_id: int,
-    request: Request,
     case_code: str = Form(...),
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    clean_code = case_code.strip().lower().replace(" ", "-")
-
-    existing = (
-        db.query(models.Case)
-        .filter(models.Case.project_id == project_id, models.Case.case_code == clean_code)
-        .first()
-    )
-    if existing:
-        msg = f"Bu vaka kodu ({clean_code}) zaten kullanılıyor. Lütfen sonuna baş harflerinizi ekleyin."
-        return RedirectResponse(
-            url=f"/project/{project_id}/cases?error={quote(msg)}",
-            status_code=303
-        )
-
-    new_case = models.Case(
-        project_id=project_id,
-        case_code=clean_code,
-        created_by=user.id,
-        center=user.center,
-        site_id=user.site_id,
-        is_locked=False
-    )
-    db.add(new_case)
-    db.flush()
-    audit.record(db, user, project_id, "case_created", case=new_case)
+    try:
+        case = case_service.create_case(db, user, project_id, case_code)
+    except case_service.CaseCodeTaken as exc:
+        msg = f"Bu vaka kodu ({exc.code}) zaten kullanılıyor. Lütfen sonuna baş harflerinizi ekleyin."
+        return RedirectResponse(url=f"/project/{project_id}/cases?error={quote(msg)}", status_code=303)
     db.commit()
-    db.refresh(new_case)
-
-    return RedirectResponse(url=f"/project/{project_id}/cases/{new_case.id}", status_code=303)
+    return RedirectResponse(url=f"/project/{project_id}/cases/{case.id}", status_code=303)
 
 
 def _render_case_form(
@@ -310,42 +275,6 @@ def _render_case_form(
     )
 
 
-def _validate_value(var: models.Variable, value: str, range_confirmed: bool):
-    if value == "":
-        return "", None
-
-    if var.var_type == "numeric":
-        normalized = value.replace(",", ".")
-        try:
-            number = float(normalized)
-        except ValueError:
-            return value, f"{var.label}: sayısal bir değer girin."
-        if not math.isfinite(number):
-            return value, f"{var.label}: sayısal bir değer girin."
-        out_of_range = (var.min_val is not None and number < var.min_val) or \
-                       (var.max_val is not None and number > var.max_val)
-        if out_of_range and not range_confirmed:
-            return value, f"{var.label}: değer beklenen aralığın dışında. Kontrol edip onay kutusunu işaretleyin."
-        return normalized, None
-
-    if var.var_type == "single_choice":
-        options = json.loads(var.choices_json).get("options", []) if var.choices_json else []
-        if value not in {str(o["code"]) for o in options}:
-            return value, f"{var.label}: geçersiz seçenek."
-        return value, None
-
-    if var.var_type == "date":
-        try:
-            if len(value) != 10:
-                raise ValueError
-            date.fromisoformat(value)
-        except ValueError:
-            return value, f"{var.label}: geçerli bir tarih girin."
-        return value, None
-
-    return value, None
-
-
 @router.get("/project/{project_id}/cases/{case_id}", response_class=HTMLResponse)
 def view_case_form(
     project_id: int,
@@ -353,16 +282,10 @@ def view_case_form(
     request: Request,
     section_id: Optional[int] = None,
     saved: Optional[int] = None,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     case = visible_cases(user, project, db).filter(models.Case.id == case_id).first()
     if not case:
         return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
@@ -375,22 +298,15 @@ async def save_case_section(
     project_id: int,
     case_id: int,
     request: Request,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     case = visible_cases(user, project, db).filter(models.Case.id == case_id).first()
     if not case:
         return RedirectResponse(url=f"/project/{project_id}/cases", status_code=303)
 
-    can_edit = can_edit_case(user, case)
-    if not can_edit or case.is_locked:
+    if not can_edit_case(user, case) or case.is_locked:
         return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
     form_data = await request.form()
@@ -404,52 +320,15 @@ async def save_case_section(
     if not section:
         return RedirectResponse(url=f"/project/{project_id}/cases/{case_id}", status_code=303)
 
-    visit = db.query(models.Visit).filter(models.Visit.project_id == project_id).order_by(models.Visit.order_index).first()
-    visit_id = visit.id if visit else None
-
-    existing = {cv.variable_id: cv for cv in case.values}
-    submitted = {}
-    to_save = {}
-    errors = []
-
-    for v in section.variables:
-        raw_val = form_data.get(f"var_{v.id}")
-        clean_val = str(raw_val).strip() if raw_val is not None else ""
-        submitted[v.id] = clean_val
-
-        stored = (existing[v.id].value or "") if v.id in existing else ""
-        if clean_val == stored:
-            continue
-
-        value, error = _validate_value(v, clean_val, range_confirmed=form_data.get(f"ack_{v.id}") == "1")
-        if error:
-            errors.append(error)
-        else:
-            to_save[v.id] = value
-
-    if errors:
-        return _render_case_form(request, db, user, project, case, section_id, submitted=submitted, errors=errors)
-
-    vars_by_id = {v.id: v for v in section.variables}
-    for var_id, value in to_save.items():
-        var = vars_by_id[var_id]
-        old_value = (existing[var_id].value or "") if var_id in existing else ""
-        if var_id in existing:
-            existing[var_id].value = value or None
-        elif value != "":
-            db.add(models.CaseValue(case_id=case.id, visit_id=visit_id, variable_id=var_id, value=value))
-        if old_value == value:
-            continue
-        event = "value_cleared" if value == "" else ("value_set" if old_value == "" else "value_changed")
-        detail = None
-        if var.var_type == "numeric" and value != "":
-            try:
-                num = float(value)
-                if (var.min_val is not None and num < var.min_val) or (var.max_val is not None and num > var.max_val):
-                    detail = "Beklenen aralığın dışında; kullanıcı değeri doğruladı"
-            except ValueError:
-                pass
-        audit.record(db, user, project_id, event, case=case, var=var, old=old_value, new=value, detail=detail)
+    result = case_service.save_values(
+        db, user, case, section.variables,
+        raw_values={v.id: form_data.get(f"var_{v.id}") for v in section.variables},
+        range_confirmed={v.id for v in section.variables if form_data.get(f"ack_{v.id}") == "1"},
+    )
+    if result.errors:
+        return _render_case_form(
+            request, db, user, project, case, section_id, submitted=result.submitted, errors=result.errors
+        )
     db.commit()
 
     target_section_id = section_id
@@ -468,17 +347,11 @@ async def save_case_section(
 def toggle_case_lock(
     project_id: int,
     case_id: int,
-    request: Request,
     current_section_id: Optional[str] = Form(None),
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    if user.role != "admin" or not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
     if case:
         case.is_locked = not case.is_locked

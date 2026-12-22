@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import auth
 import database
 import models
+from guards import current_user
 from web import set_session_cookie, templates
 
 router = APIRouter()
@@ -19,11 +20,8 @@ def profile_page(
     request: Request,
     saved: Optional[int] = None,
     error: Optional[str] = None,
-    db: Session = Depends(database.get_db),
+    user: models.User = Depends(current_user),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
     return templates.TemplateResponse(
         "profile.html",
         {"request": request, "user": user, "saved": (saved == 1), "error": error},
@@ -32,16 +30,12 @@ def profile_page(
 
 @router.post("/profile/update")
 def update_profile(
-    request: Request,
     full_name: str = Form(...),
     email: str = Form(...),
     phone: str = Form(""),
+    user: models.User = Depends(current_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
     clean_email = email.strip().lower()
     clash = db.query(models.User).filter(models.User.email == clean_email, models.User.id != user.id).first()
     if clash:
@@ -60,12 +54,9 @@ def change_password(
     current_password: str = Form(...),
     new_password: str = Form(...),
     confirm_password: str = Form(...),
+    user: models.User = Depends(current_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
     if not auth.verify_password(current_password, user.password_hash):
         return RedirectResponse(url=f"/profile?error={quote('Mevcut şifreniz hatalı.')}", status_code=303)
     if auth.password_problem(new_password):

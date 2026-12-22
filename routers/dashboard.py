@@ -7,10 +7,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload, Session
 
-import auth
 import database
 import models
-from permissions import admin_has_project, is_master, managed_users_query, my_project_ids, visible_cases
+from guards import current_user, managed_project, master_user
+from permissions import is_master, managed_users_query, my_project_ids, visible_cases
 from web import public_base_url, templates
 
 router = APIRouter()
@@ -21,12 +21,9 @@ def dashboard(
     request: Request,
     site_error: Optional[str] = None,
     site_msg: Optional[str] = None,
+    user: models.User = Depends(current_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
     project_loaders = (
         selectinload(models.Project.sections).selectinload(models.Section.variables),
         selectinload(models.Project.members),
@@ -116,20 +113,14 @@ def dashboard(
 
 @router.post("/projects/create")
 def create_project(
-    request: Request,
     title: str = Form(...),
     allow_peer_view: Optional[str] = Form(None),
-    is_longitudinal: Optional[str] = Form(None),
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(master_user),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or not is_master(user):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     new_project = models.Project(
         title=title.strip(),
         allow_peer_view=(allow_peer_view == "true"),
-        is_longitudinal=(is_longitudinal == "true")
     )
     db.add(new_project)
     db.commit()
@@ -145,16 +136,11 @@ def create_project(
 @router.post("/projects/{project_id}/members")
 def update_project_members(
     project_id: int,
-    request: Request,
     user_ids: List[int] = Form(default=[]),
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     # Aktörün yönetebildiği kullanıcılar dışındaki üyelikler korunur (ör. koordinatör, master'ın verdiği
     # koordinatör yetkilerini veya başka projelerin kişilerini silemez).
     candidates = {u.id: u for u in managed_users_query(user, db).filter(models.User.is_master == False).all()}  # noqa: E712
@@ -175,15 +161,12 @@ def update_project_members(
 
 
 @router.post("/projects/{project_id}/cross-center")
-def toggle_cross_center(project_id: int, request: Request, db: Session = Depends(database.get_db)):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
+def toggle_cross_center(
+    project_id: int,
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
+):
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if project:
-        project.allow_peer_view = not project.allow_peer_view
-        db.commit()
+    project.allow_peer_view = not project.allow_peer_view
+    db.commit()
     return RedirectResponse(url="/dashboard", status_code=303)

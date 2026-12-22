@@ -7,6 +7,7 @@ from fastapi import FastAPI
 import auth
 import database
 import models
+from guards import AccessDenied, redirect_denied
 from middleware import csrf_origin_middleware, refresh_session_middleware
 from routers import (
     accounts,
@@ -36,6 +37,8 @@ app.mount("/static", SafeStaticFiles(directory=STATIC_DIR), name="static")
 # Son eklenen ara katman en dışta çalışır; sırayı değiştirmeyin (403 yanıtı da güvenlik başlıklarını alır)
 app.middleware("http")(csrf_origin_middleware)
 app.middleware("http")(refresh_session_middleware)
+
+app.add_exception_handler(AccessDenied, redirect_denied)  # guards.py: yetkisiz istek -> yönlendirme
 
 for module in (
     login, dashboard, accounts, profile, help, protocol, audit_log, builder, cases, export, analysis,

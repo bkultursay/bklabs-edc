@@ -25,6 +25,8 @@ uvicorn main:app --reload
 |---|---|
 | `main.py` | Uygulamayı kurar, ara katmanları ve router'ları bağlar. **Buraya route eklenmez.** |
 | `permissions.py` | Yetki kuralları (master / koordinatör / araştırmacı) — tek yer |
+| `guards.py` | Sayfa girişindeki ortak kontroller (giriş, yetki, proje) |
+| `case_service.py` | Vaka oluşturma, değer doğrulama ve kaydetme kuralları |
 | `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
 | `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
@@ -39,7 +41,8 @@ uvicorn main:app --reload
 | `routers/audit_log.py` | Denetim izi ekranı (kaydı yazan: `audit.py`) |
 | `routers/help.py` | Yardım sayfaları |
 
-Yeni sayfa: ilgili router'a ekleyin; proje yetkisini `permissions.admin_has_project` / `has_project_access` ile denetleyin.
+Yeni sayfa: ilgili router'a ekleyin; proje yetkisi için `Depends(member_project)` (görüntüleme) veya
+`Depends(managed_project)` (yönetim) kullanın (`guards.py`).
 Router'lar birbirini içe aktarmaz. Yeni router dosyasını `main.py`'deki listeye bağlayın.
 
 ## Testler

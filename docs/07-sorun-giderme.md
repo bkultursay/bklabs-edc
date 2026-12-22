@@ -56,10 +56,6 @@ Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli va
 - **Sadece Kilitli Vakaları Dahil Et** kutusu işaretliyse ve hiç kilitli vaka yoksa sonuç çıkmaz; kutuyu kaldırın veya vakaları kilitleyin.
 - Bir testin yanında **hesaplanamadı** yazıyorsa veri yetersizdir ya da tüm değerler aynıdır.
 
-## Longitudinal (tekrarlı ölçüm) modu çalışmıyor
-
-Bu mod henüz hazır değil. Çalışma oluştururken açmayın; veriler her durumda tek bir forma kaydedilir.
-
 ## Sorunu bildirmek
 
 Koordinatörünüze ekranda ne yaptığınızı, hangi mesajı gördüğünüzü ve mümkünse ekran görüntüsünü iletin. Gerçek hasta verisi içeren ekran görüntüsü göndermeyin.

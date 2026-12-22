@@ -2,13 +2,11 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy.orm import Session
+from fastapi.responses import HTMLResponse
 
-import auth
-import database
 import help_docs
 import models
+from guards import current_user
 from web import DOCS_DIR, templates
 
 router = APIRouter()
@@ -36,16 +34,10 @@ def _help_response(request: Request, user: models.User, slug: Optional[str] = No
 
 
 @router.get("/yardim", response_class=HTMLResponse)
-def help_index(request: Request, db: Session = Depends(database.get_db)):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+def help_index(request: Request, user: models.User = Depends(current_user)):
     return _help_response(request, user)
 
 
 @router.get("/yardim/{slug}", response_class=HTMLResponse)
-def help_page(slug: str, request: Request, db: Session = Depends(database.get_db)):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+def help_page(slug: str, request: Request, user: models.User = Depends(current_user)):
     return _help_response(request, user, slug)

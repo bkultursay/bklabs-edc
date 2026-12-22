@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 import auth
 import database
 import models
+from guards import admin_user, master_user
 from permissions import admin_has_project, can_manage_account, is_master, managed_users_query
 
 router = APIRouter()
@@ -18,14 +19,10 @@ router = APIRouter()
 
 @router.post("/sites/create")
 def create_site(
-    request: Request,
     name: str = Form(...),
+    user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     clean_name = " ".join(name.split())
     if not clean_name:
         return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez adı boş olamaz.')}#users", status_code=303)
@@ -42,14 +39,11 @@ def create_site(
 @router.post("/sites/{site_id}/rename")
 def rename_site(
     site_id: int,
-    request: Request,
     name: str = Form(...),
+    user: models.User = Depends(master_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or not is_master(user):  # merkezler tüm projelerde ortaktır; adını/silmeyi yalnızca master yapar
-        return RedirectResponse(url="/dashboard", status_code=303)
-
+    # Merkezler tüm projelerde ortaktır; adını değiştirme ve silme yalnızca master admindedir
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
     if not site:
         return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
@@ -71,15 +65,7 @@ def rename_site(
 
 
 @router.post("/sites/{site_id}/delete")
-def delete_site(
-    site_id: int,
-    request: Request,
-    db: Session = Depends(database.get_db),
-):
-    user = auth.get_current_user(request, db)
-    if not user or not is_master(user):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
+def delete_site(site_id: int, user: models.User = Depends(master_user), db: Session = Depends(database.get_db)):
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
     if not site:
         return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
@@ -102,14 +88,10 @@ def delete_site(
 @router.post("/users/{user_id}/site")
 def update_user_site(
     user_id: int,
-    request: Request,
     site_id: Optional[str] = Form(None),
+    user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     target = managed_users_query(user, db).filter(models.User.id == user_id).first()
     if target and target.role == "researcher":
         sid = int(site_id) if site_id and site_id.isdigit() else None
@@ -149,16 +131,13 @@ def activate_user(user_id: int, request: Request, db: Session = Depends(database
 
 @router.post("/invites/create")
 def create_invite(
-    request: Request,
     project_id: int = Form(...),
     site_id: int = Form(...),
     email: str = Form(""),
     role: str = Form("researcher"),
+    user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
     if not admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
     # Koordinatör daveti yalnızca master admin tarafından verilebilir
@@ -185,14 +164,11 @@ def create_invite(
 @router.post("/users/{user_id}/role")
 def change_user_role(
     user_id: int,
-    request: Request,
     role: str = Form(...),
+    actor: models.User = Depends(master_user),
     db: Session = Depends(database.get_db),
 ):
     """Araştırmacıyı koordinatör yapma / koordinatörü araştırmacıya çevirme (yalnızca master admin)."""
-    actor = auth.get_current_user(request, db)
-    if not actor or not is_master(actor):
-        return RedirectResponse(url="/dashboard", status_code=303)
     target = db.query(models.User).filter(models.User.id == user_id).first()
     new_role = "admin" if role == "coordinator" else "researcher" if role == "researcher" else None
     if target and new_role and not target.is_master and target.id != actor.id and target.role != new_role:
@@ -204,11 +180,11 @@ def change_user_role(
 
 
 @router.post("/users/{user_id}/reset-link")
-def create_reset_link(user_id: int, request: Request, db: Session = Depends(database.get_db)):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-
+def create_reset_link(
+    user_id: int,
+    user: models.User = Depends(admin_user),
+    db: Session = Depends(database.get_db),
+):
     target = db.query(models.User).filter(models.User.id == user_id).first()
     if target and can_manage_account(user, target, db):
         # Bekleyen eski bağlantıların yerine yenisi geçer

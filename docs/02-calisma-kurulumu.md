@@ -28,7 +28,6 @@ Bu sayfadaki adımlar master admin veya koordinatör hesabıyla yapılır. Öner
 
 - **Proje Adı:** Çalışmanın adı.
 - **Merkezler Arası Görünüm:** Varsayılan olarak kapalıdır; araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açılırsa araştırmacılar tüm merkezlerin vakalarını **salt okunur** görür. Bu ayarı daha sonra çalışma listesindeki **Merkez Görünümü** düğmesine basarak değiştirebilirsiniz.
-- **Longitudinal modu:** Şu an kullanıma hazır değildir. Anahtar açılabilir, ancak vaka girişinde zaman noktası seçme ekranı yoktur ve veriler her zaman tek bir forma kaydedilir. Bu seçeneği açmayın.
 
 Çalışma listesinde her satırda üye sayısı, form bölümü sayısı, değişken ve vaka sayısı görünür. Çalışmanın üyelerini **Üyeler** düğmesiyle belirler, **Yetkileri Kaydet** ile kaydedersiniz.
 

@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 import auth
 import database
 import models
-from permissions import admin_has_project, has_project_access
+from guards import current_user, managed_project, member_project
+from permissions import has_project_access
 from web import STATIC_DIR, templates
 
 router = APIRouter()
@@ -103,16 +104,9 @@ def view_protocol(
     request: Request,
     saved: Optional[str] = None,
     error: Optional[str] = None,
-    db: Session = Depends(database.get_db)
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     protocol = _load_protocol(project)
     inclusion_items = [line.strip() for line in protocol["inclusion"].splitlines() if line.strip()]
     exclusion_items = [line.strip() for line in protocol["exclusion"].splitlines() if line.strip()]
@@ -156,24 +150,14 @@ def protocol_image(project_id: int, request: Request, db: Session = Depends(data
 @router.post("/project/{project_id}/protocol/save")
 async def save_protocol(
     project_id: int,
-    request: Request,
     summary: str = Form(""),
     inclusion: str = Form(""),
     exclusion: str = Form(""),
     flowchart: Optional[UploadFile] = File(None),
     remove_image: Optional[str] = Form(None),
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project:
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     def back(error: Optional[str] = None):
         suffix = f"?error={quote(error)}" if error else "?saved=1"
         return RedirectResponse(url=f"/project/{project.id}/protocol{suffix}", status_code=303)

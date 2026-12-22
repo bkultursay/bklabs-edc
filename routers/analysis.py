@@ -4,13 +4,14 @@ from typing import Optional
 
 import pandas as pd
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import selectinload, Session
 
 import auth
 import database
 import models
 import stats_engine
+from guards import current_user, member_project
 from permissions import has_project_access, visible_cases
 from web import templates
 
@@ -30,15 +31,13 @@ def _parse_choice_map(var):
 
 
 @router.get("/project/{project_id}/analysis", response_class=HTMLResponse)
-def project_analysis_page(project_id: int, request: Request, db: Session = Depends(database.get_db)):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
+def project_analysis_page(
+    project_id: int,
+    request: Request,
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
+):
     numeric_vars = []
     choice_vars = []
     all_vars_list = []

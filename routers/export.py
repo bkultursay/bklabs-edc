@@ -6,14 +6,13 @@ import zipfile
 from datetime import datetime
 from typing import List
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form
 from fastapi.responses import RedirectResponse, StreamingResponse
 from sqlalchemy.orm import selectinload, Session
 
-import auth
 import database
 import models
-from permissions import admin_has_project
+from guards import managed_project
 
 router = APIRouter()
 
@@ -39,21 +38,11 @@ def _escape_r_string(text: str) -> str:
 @router.post("/project/{project_id}/export")
 def export_project_zip(
     project_id: int,
-    request: Request,
     export_mode: str = Form("selected"),
     case_ids: List[int] = Form(default=[]),
-    db: Session = Depends(database.get_db)
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
-        return RedirectResponse(url="/dashboard", status_code=303)
-    if not admin_has_project(user, project_id, db):
-        return RedirectResponse(url="/dashboard", status_code=303)
-
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project:
-        return RedirectResponse(url="/dashboard", status_code=303)
-
     query = db.query(models.Case).filter(
         models.Case.project_id == project_id,
         models.Case.is_locked == True

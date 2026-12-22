@@ -1,4 +1,20 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 3c: ortak kontroller ve vaka servisi)
+
+### Changed
+- **`guards.py`**: "giriş yapılmış mı, yetkili mi, proje var mı" kontrolleri tek yerde. Sayfalar bunları `Depends(current_user / admin_user / master_user / member_project / managed_project)` ile ister; kontrol geçmezse sayfa kodu hiç çalışmaz.
+- **`case_service.py`**: vaka oluşturma, değer doğrulama, kaydetme ve denetim izi yazma web katmanından ayrıldı. Tekrarlı ölçüm ve CSV içe aktarma aynı kuralları kullanacak.
+- Giriş yapmamış kullanıcı yönetim adreslerinde doğrudan giriş sayfasına yönlenir (önceden kontrol paneli üzerinden dolaylı).
+
+### Fixed
+- Var olmayan bir proje numarasına bölüm eklenmesi artık mümkün değil (önceden master hesabıyla sahipsiz bölüm kaydı oluşuyordu).
+
+### Removed
+- Henüz çalışmayan **Longitudinal** seçeneği yeni proje formundan ve proje listesinden kaldırıldı; veritabanı alanı korunur. Kılavuzdaki ilgili notlar çıkarıldı.
+
+### Added
+- Test senaryosu `scenario_case_service.py`.
+
 ## [Unreleased] - 2026-12-22 (Aşama 3b: main.py'nin bölünmesi)
 
 ### Changed
