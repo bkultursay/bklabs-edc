@@ -1,4 +1,15 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 3a: yazı tipi ve ortak şablon)
+
+### Changed
+- **Yazı tipi Inter oldu** (önceden Source Sans 3). Tüm yazı tipleri (Inter 400/500/600/700, Fira Code 400/500/600; Latin + Latin Extended, yani Türkçe karakterler tam) `static/vendor/fonts/` altından sunulur (SIL OFL lisansları yanında). **Google Fonts'a artık hiç istek gitmez** (gizlilik, hastane ağında engel riski, yükleme hızı). Rakamlar tablolarda hizalı (`tnum`). Analiz grafikleri de Inter kullanır.
+- **Ortak şablon `templates/base.html`**: 9 sayfanın tekrarlanan `<head>` bölümü (kütüphaneler, CSS, yazı tipi, ortak stiller) tek dosyada toplandı; sayfalar yalnızca başlık ve içeriklerini tanımlar. Görünüm değişikliği artık tek yerden yapılır.
+- Giriş/kayıt/sıfırlama sayfaları da yerel yazı tipini kullanır.
+- Kenar çubuğundaki "Araştırmacılar & Merkezler" etiketi sarılınca sola hizalı.
+
+### Added
+- Depo testleri: şablonlarda dış stil/yazı tipi bağlantısı olmaması ve yazı tipi dosyalarının varlığı.
+
 ## [Unreleased] - 2026-12-22 (Aşama 2b: rol hiyerarşisi)
 
 ### Added

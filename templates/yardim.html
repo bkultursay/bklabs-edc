@@ -1,26 +1,6 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="/static/vendor/lucide-1.95.0.min.js"></script>
-    <title>BKLabs | {% if page %}{{ page.title }} - Yardım{% else %}Yardım{% endif %}</title>
-    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261221">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        html { font-size: 19px; }
-        body {
-            background-color: #f8fafc;
-            font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
-            -webkit-font-smoothing: antialiased;
-        }
-        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
-        .btn-primary { background-color: #377eb8; }
-        .btn-primary:hover { background-color: #2b6594; }
-
+{% extends "base.html" %}
+{% block title %}{% if page %}{{ page.title }} - Yardım{% else %}Yardım{% endif %}{% endblock %}
+{% block head_extra %}<style>
         /* Kılavuz metni */
         .doc-prose { font-size: .95rem; line-height: 1.7; color: #334155; }
         .doc-prose > :first-child { margin-top: 0; }
@@ -47,8 +27,8 @@
         .doc-prose .admonition.note { border-color: #377eb8; background: #eff6fc; }
         .doc-prose .admonition.warning { border-color: #d97706; background: #fffbeb; }
         .doc-prose .admonition.tip { border-color: #059669; background: #ecfdf5; }
-    </style>
-</head>
+    </style>{% endblock %}
+{% block body %}
 <body class="min-h-screen flex text-slate-800">
 
     <!-- SOL MENÜ (masaüstü) -->
@@ -226,4 +206,4 @@
 
     <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
-</html>
+{% endblock %}

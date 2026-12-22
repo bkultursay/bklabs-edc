@@ -1,25 +1,7 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <script src="/static/vendor/htmx-2.0.4.min.js"></script>
-    <script src="/static/vendor/lucide-1.95.0.min.js"></script>
-    <script src="/static/vendor/plotly-2.35.2.min.js"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-    <title>BKLabs | Analiz - {{ project.title }}</title>
-    <link rel="stylesheet" href="/static/css/app.css?v=20261221">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        html { font-size: 19px; }
-        body { background-color: #f8fafc; font-family: 'Source Sans 3', -apple-system, sans-serif; }
-        code, pre, .font-mono { font-family: 'Fira Code', monospace !important; }
-        .btn-primary { background-color: #377eb8; }
-        .btn-primary:hover { background-color: #2b6594; }
-    </style>
-</head>
+{% extends "base.html" %}
+{% block title %}Analiz - {{ project.title }}{% endblock %}
+{% block head_scripts %}<script src="/static/vendor/plotly-2.35.2.min.js"></script>{% endblock %}
+{% block body %}
 <body class="min-h-screen flex text-slate-800">
 
     <!-- SOL SABİT MENÜ -->
@@ -270,7 +252,7 @@
                     title: `Histogram: ${data.label}`,
                     xaxis: { title: data.unit || data.label },
                     yaxis: { title: 'Frekans (n)' },
-                    font: { family: 'Source Sans 3, sans-serif' },
+                    font: { family: 'Inter, sans-serif' },
                     margin: { t: 45, l: 50, r: 20, b: 50 }
                 }, { responsive: true });
 
@@ -284,7 +266,7 @@
                 }], {
                     title: `Box Plot: ${data.label}`,
                     yaxis: { title: data.unit || data.label },
-                    font: { family: 'Source Sans 3, sans-serif' },
+                    font: { family: 'Inter, sans-serif' },
                     margin: { t: 45, l: 50, r: 20, b: 40 }
                 }, { responsive: true });
 
@@ -331,7 +313,7 @@
                 }], {
                     title: `Bar Plot: ${data.label}`,
                     yaxis: { title: 'Vaka Sayısı (n)' },
-                    font: { family: 'Source Sans 3, sans-serif' },
+                    font: { family: 'Inter, sans-serif' },
                     margin: { t: 45, l: 55, r: 20, b: 60 }
                 }, { responsive: true });
             }
@@ -448,7 +430,7 @@
                 Plotly.newPlot('plot-group', traces, {
                     title: `${data.target_label} — ${data.group_label} Grubuna Göre Dağılım`,
                     yaxis: { title: data.target_unit || data.target_label },
-                    font: { family: 'Source Sans 3, sans-serif' },
+                    font: { family: 'Inter, sans-serif' },
                     margin: { t: 45, l: 55, r: 20, b: 50 }
                 }, { responsive: true });
 
@@ -470,7 +452,7 @@
                 Plotly.newPlot('plot-group', traces, {
                     barmode: 'stack',
                     title: `${data.target_label} × ${data.group_label} (Yığılmış Bar)`,
-                    font: { family: 'Source Sans 3, sans-serif' },
+                    font: { family: 'Inter, sans-serif' },
                     margin: { t: 45, l: 45, r: 20, b: 50 }
                 }, { responsive: true });
             }
@@ -501,7 +483,7 @@
                 title: `${xLab} vs ${yLab}`,
                 xaxis: { title: xLab },
                 yaxis: { title: yLab },
-                font: { family: 'Source Sans 3, sans-serif' },
+                font: { family: 'Inter, sans-serif' },
                 margin: { t: 40, l: 55, r: 20, b: 50 }
             }, { responsive: true });
         }
@@ -573,7 +555,7 @@
                 hoverongaps: false
             }], {
                 title: 'Korelasyon Isı Haritası (Pearson r)',
-                font: { family: 'Source Sans 3, sans-serif' },
+                font: { family: 'Inter, sans-serif' },
                 margin: { t: 50, l: 130, r: 30, b: 90 }
             }, { responsive: true });
 
@@ -598,4 +580,4 @@
         window.addEventListener('resize', resizeAllPlots);
     </script>
 </body>
-</html>
+{% endblock %}

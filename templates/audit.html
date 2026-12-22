@@ -1,24 +1,6 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <script src="/static/vendor/htmx-2.0.4.min.js"></script>
-    <script src="/static/vendor/lucide-1.95.0.min.js"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-    <title>BKLabs | Denetim İzi - {{ project.title }}</title>
-    <link rel="stylesheet" href="/static/css/app.css?v=20261221">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        html { font-size: 19px; }
-        body { background-color: #f8fafc; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
-        code, pre, .font-mono { font-family: 'Fira Code', ui-monospace, SFMono-Regular, monospace !important; }
-        .btn-primary { background-color: #377eb8; }
-        .btn-primary:hover { background-color: #2b6594; }
-    </style>
-</head>
+{% extends "base.html" %}
+{% block title %}Denetim İzi - {{ project.title }}{% endblock %}
+{% block body %}
 <body class="min-h-screen flex text-slate-800">
 
     {% include '_project_sidebar.html' %}
@@ -113,4 +95,4 @@
     </main>
     <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
-</html>
+{% endblock %}
