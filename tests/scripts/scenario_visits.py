@@ -123,6 +123,15 @@ m.post(P+'/visits/create',data={'name':'Gecici'}); vg=visits()[-1][0]
 g=var(2,'gecici','Geçici','text'); table([(vg,g)],[bl,vg],[g]); ok(plan()[vg]=={g} and g not in plan()[bl],'değişken yalnızca sonraki ziyarette toplanabilir')
 m.post(f'{P}/visits/{vg}/delete'); ok(g in plan()[bl],'tek zaman noktası silinen değişken başlangıca döner')
 
+# --- seçilen zaman noktasına doğrudan değişken ekleme, işaret kopyalama
+b=m.get(P+'/builder?section_id=2').text; ok('id="new_visit_id"' in b and 'Başlangıç, 3. ay, 6. ay' in b,'çok zaman noktasında seçim ve toplandığı yerler görünür'); ok('new_visit_id' not in m.get(P3+'/builder').text,'tek zaman noktasında seçim görünmez')
+r=m.post(P+'/sections/2/variables/create',data=dict(label='Yan etki',var_name='yan',var_type='text',visit_id=v3)); yan=q(lambda db:db.query(models.Variable).filter_by(var_name='yan').first().id)
+ok(yan in plan()[v3] and yan not in plan()[bl] and yan not in plan()[v6] and f'visit_id={v3}' in r.headers['location'],'değişken doğrudan 3. aya eklenir, seçim korunur')
+n=q(lambda db:db.query(models.Variable).count()); r=m.post(P+'/sections/2/variables/create',data=dict(label='K',var_name='kacak',var_type='text',visit_id=yab)); ok(err(r) and q(lambda db:db.query(models.Variable).count())==n,'başka projenin zaman noktasına değişken eklenemez')
+nv=q(lambda db:db.query(models.CaseValue).count()); m.post(P+'/visits/create',data={'name':'9. ay','copy_from':v3}); m.post(P+'/visits/create',data={'name':'12. ay','copy_from':yab}); v9,v12=[v[0] for v in visits()[-2:]]
+ok(plan()[v9]==plan()[v3] and plan()[v9] and plan()[v12]==set() and q(lambda db:db.query(models.CaseValue).count())==nv,'işaretler kopyalanır, değerler kopyalanmaz; yabancı kaynak yok sayılır')
+w=rows(zipfile.ZipFile(io.BytesIO(export().content)),'dataset_raw.csv')[0]; ok('yan_ay3' in w and 'yan' not in w,'yalnızca sonraki ziyarette toplanan değişken ekli adla çıkar')
+
 # --- eski veritabanının taşınması
 old=os.path.join(tempfile.gettempdir(),'eski.db')
 if os.path.exists(old): os.remove(old)

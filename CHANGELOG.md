@@ -1,4 +1,10 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 5d: zaman noktasına doğrudan değişken ekleme)
+
+### Added
+- Form Tasarımı: birden çok zaman noktası varsa değişken ekleme formunda **Zaman Noktası** seçimi (varsayılan Başlangıç) ve listede her değişkenin toplandığı zaman noktaları.
+- Zaman Noktaları: yeni zaman noktası eklerken işaretleri başka bir zaman noktasından alma.
+
 ## [Unreleased] - 2026-12-22 (Aşama 5a-c: tekrarlı ölçüm, "Veri yok", yeni dışa aktarma)
 
 ### Added

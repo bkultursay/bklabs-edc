@@ -72,8 +72,10 @@ Aynı hastadan belirli zamanlarda tekrar veri topluyorsanız proje sol menüsün
 2. **Kısa kod** isteğe bağlıdır ve dışa aktarılan sütun adlarının sonuna eklenir: `ay3` yazarsanız `kreatinin_ay3` olur.
 3. Alttaki tabloda her değişken için hangi zaman noktalarında veri girileceğini işaretleyip **Tabloyu Kaydet** deyin. **tümü** bağlantısı bölümün tamamını seçer.
 
-- Yeni zaman noktası boş gelir ve en az bir değişken işaretlenene kadar vaka formunda görünmez.
-- Form tasarımında sonradan eklenen değişken yalnızca Başlangıç'a eklenir; diğerlerini siz işaretlersiniz.
+- Yeni zaman noktasını eklerken **"3. ay ile aynı değişkenler"** gibi bir seçenekle işaretleri başka bir zaman noktasından alabilirsiniz. Yalnızca hangi alanların toplandığı kopyalanır, hastaların değerleri kopyalanmaz.
+- Boş başlayan zaman noktası en az bir değişken işaretlenene kadar vaka formunda görünmez.
+- **Yalnızca 3. ayda toplanan yeni bir değişken** için Form Tasarımı'nda değişkeni eklerken **Zaman Noktası** listesinden "3. ay"ı seçin. Seçmezseniz Başlangıç'a eklenir.
+- Başlangıç'ta da toplanan bir ölçüm (örneğin kreatinin) için yeni değişken açmayın, tabloda işaretleyin. Ayrı değişken açarsanız ölçümler zaman içinde karşılaştırılamaz.
 - Veri girilmiş bir işaret kaldırılamaz (soluk görünür); verisi veya kilidi olan zaman noktası silinemez. Başlangıç silinemez ama adı değiştirilebilir.
 
 ## 4. Araştırmacıları davet edin

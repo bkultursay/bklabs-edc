@@ -71,12 +71,19 @@ def _clean(project: models.Project, name: str, code: str, current: Optional[mode
     return name, code
 
 
-def create(db: Session, project: models.Project, name: str, code: str = "") -> models.Visit:
+def create(
+    db: Session, project: models.Project, name: str, code: str = "", copy_from: Optional[int] = None
+) -> models.Visit:
+    """copy_from: değişken işaretleri bu zaman noktasından kopyalanır (yalnızca hangi alanların toplandığı, değerler değil)."""
     name, code = _clean(project, name, code)
+    copied = schedule(db, project).get(copy_from, set())
     visit = models.Visit(
         project_id=project.id, name=name, code=code, order_index=max(v.order_index or 0 for v in project.visits) + 1
     )
     db.add(visit)
+    db.flush()
+    for var_id in copied:
+        db.add(models.VisitVariable(visit_id=visit.id, variable_id=var_id))
     return visit
 
 

@@ -109,6 +109,7 @@ def form_builder(
     project_id: int,
     request: Request,
     section_id: Optional[int] = None,
+    visit_id: Optional[int] = None,
     error: Optional[str] = None,
     user: models.User = Depends(current_user),
     project: models.Project = Depends(managed_project),
@@ -156,6 +157,7 @@ def form_builder(
                 "parsed_choices": v.parsed_choices
             }
 
+    plan = visit_service.schedule(db, project)
     return templates.TemplateResponse(
         "form_builder.html",
         {
@@ -165,6 +167,11 @@ def form_builder(
             "active_section": active_section,
             "variables_json": json.dumps(vars_dict, ensure_ascii=False),
             "archived_vars": archived_vars,
+            "add_visit_id": visit_id,
+            "var_visits": {
+                v.id: [vis.name for vis in project.visits if v.id in plan[vis.id]]
+                for sec in project.sections for v in sec.variables
+            },
             "error": error
         }
     )
@@ -282,6 +289,7 @@ def create_variable(
     display_style: str = Form("radio"),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
+    visit_id: Optional[int] = Form(None),
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
@@ -293,10 +301,18 @@ def create_variable(
     if not section:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
+    baseline = visit_service.baseline(project)
+    visit = baseline if visit_id is None else next((v for v in project.visits if v.id == visit_id), None)
+    # Başlangıç dışında bir zaman noktası seçildiyse art arda eklemede seçili kalsın
+    url = f"/project/{project_id}/builder?section_id={section_id}"
+    if visit and visit.id != baseline.id:
+        url += f"&visit_id={visit.id}"
+
     def back(error: str):
-        return RedirectResponse(
-            url=f"/project/{project_id}/builder?section_id={section_id}&error={quote(error)}", status_code=303
-        )
+        return RedirectResponse(url=f"{url}&error={quote(error)}", status_code=303)
+
+    if not visit:
+        return back("Seçilen zaman noktası bulunamadı. Sayfayı yenileyip tekrar deneyin.")
 
     try:
         data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, choice_codes, choice_labels)
@@ -321,11 +337,11 @@ def create_variable(
     var = models.Variable(section_id=section_id, order_index=max_order + 1, **data)
     db.add(var)
     db.flush()
-    # Yeni değişken yalnızca başlangıçta toplanır; diğer zaman noktalarını kullanıcı elle işaretler
-    db.add(models.VisitVariable(visit_id=visit_service.baseline(project).id, variable_id=var.id))
+    # Yeni değişken yalnızca seçilen zaman noktasında (varsayılan: başlangıç) toplanır; diğerleri tabloda işaretlenir
+    db.add(models.VisitVariable(visit_id=visit.id, variable_id=var.id))
     db.commit()
 
-    return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
+    return RedirectResponse(url=url, status_code=303)
 
 
 @router.post("/project/{project_id}/variables/{var_id}/edit")

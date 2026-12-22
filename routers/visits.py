@@ -50,11 +50,12 @@ def create_visit(
     project_id: int,
     name: str = Form(""),
     code: str = Form(""),
+    copy_from: str = Form(""),
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
     try:
-        visit_service.create(db, project, name, code)
+        visit_service.create(db, project, name, code, int(copy_from) if copy_from.isdigit() else None)
     except visit_service.VisitError as exc:
         return _back(project_id, str(exc))
     db.commit()
