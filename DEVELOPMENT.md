@@ -20,6 +20,28 @@ export ADMIN_PASSWORD=...  SECRET_KEY=...   # veya .env ile. SECRET_KEY olmadan 
 uvicorn main:app --reload
 ```
 
+## Kod haritası
+| Dosya | İçerik |
+|---|---|
+| `main.py` | Uygulamayı kurar, ara katmanları ve router'ları bağlar. **Buraya route eklenmez.** |
+| `permissions.py` | Yetki kuralları (master / koordinatör / araştırmacı) — tek yer |
+| `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
+| `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
+| `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
+| `routers/dashboard.py` | Kontrol paneli, proje oluşturma, üyeler, merkezler arası görünüm |
+| `routers/accounts.py` | Merkezler, hesaplar, roller, davetler |
+| `routers/profile.py` | Profilim |
+| `routers/protocol.py` | Protokol & Kriterler |
+| `routers/builder.py` | Form tasarımı |
+| `routers/cases.py` | Vaka listesi, veri girişi, kilit |
+| `routers/export.py` | Dışa aktarma (.zip) |
+| `routers/analysis.py` | Analiz & İstatistik |
+| `routers/audit_log.py` | Denetim izi ekranı (kaydı yazan: `audit.py`) |
+| `routers/help.py` | Yardım sayfaları |
+
+Yeni sayfa: ilgili router'a ekleyin; proje yetkisini `permissions.admin_has_project` / `has_project_access` ile denetleyin.
+Router'lar birbirini içe aktarmaz. Yeni router dosyasını `main.py`'deki listeye bağlayın.
+
 ## Testler
 ```bash
 python -m pytest -q            # ~20 sn
@@ -28,7 +50,8 @@ python -m pytest -q -k audit   # yalnızca denetim izi senaryosu
 - `tests/scripts/scenario_*.py`: uygulamayı gerçek kullanıcı gibi kullanan senaryolar (giriş, yetkiler, merkez izolasyonu,
   kilitleme, form tasarımı, analiz, dışa aktarma, yardım sayfaları, denetim izi). Her biri uygulamanın temiz bir kopyasında
   ve geçici veritabanıyla çalışır; gerçek `edc.db` dosyasına dokunulmaz.
-- `tests/test_hygiene.py`: dış kaynaklı betik yok, bağımlılıklar sabit, Python sürümü tutarlı.
+- `scenario_access.py`: tüm adresleri otomatik tarar; yetki kontrolü unutulan yeni bir proje sayfasını yakalar.
+- `tests/test_hygiene.py`: dış kaynaklı betik/yazı tipi yok, `main.py`'de route yok, router'lar bağlı, bağımlılıklar sabit, Python sürümü tutarlı.
 - GitHub'a her push'ta `.github/workflows/tests.yml` aynı testleri çalıştırır.
 
 ## Bağımlılıkları güncelleme

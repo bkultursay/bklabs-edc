@@ -53,3 +53,18 @@ def test_font_css_files_exist():
     css = next((ROOT / "static" / "vendor" / "fonts").glob("fonts-*.css"))
     missing = [u for u in re.findall(r"url\(([^)]+)\)", css.read_text()) if not (css.parent / u).is_file()]
     assert not missing, missing
+
+
+def test_main_only_wires_the_app():
+    """Route'lar routers/ altında durur ve her router main.py'ye bağlıdır (dosya eklenip bağlanması unutulmasın)."""
+    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert not re.search(r"@app\.(get|post|put|patch|delete)\(", main), "main.py içine route eklemeyin; routers/ kullanın"
+    loop = main[main.index("for module in"):]
+    unwired = [f.stem for f in (ROOT / "routers").glob("*.py") if f.stem != "__init__" and not re.search(rf"\b{f.stem}\b", loop)]
+    assert not unwired, f"main.py'ye bağlanmamış router: {unwired}"
+
+
+def test_routers_do_not_import_each_other():
+    bad = [f.name for f in (ROOT / "routers").glob("*.py")
+           if re.search(r"^(from|import) (routers|main)\b", f.read_text(encoding="utf-8"), re.M)]
+    assert not bad, f"Router'lar birbirini içe aktarmamalı (ortak kodu web.py/permissions.py'ye alın): {bad}"

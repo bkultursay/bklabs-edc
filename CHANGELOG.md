@@ -1,4 +1,15 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 3b: main.py'nin bölünmesi)
+
+### Changed
+- **`main.py` 2.642 satırdan yaklaşık 50 satıra indi.** Sayfalar konuya göre `routers/` altında 11 dosyaya, yetki kuralları `permissions.py`'ye, ortak web yardımcıları `web.py`'ye, ara katmanlar `middleware.py`'ye taşındı. Adresler, ekranlar ve davranış değişmedi; başlatma komutu aynıdır (`main:app`).
+- Modüller arası kullanılan yardımcıların başındaki alt çizgi kaldırıldı (`_is_master` → `is_master` gibi).
+
+### Added
+- `scenario_access.py`: uygulamadaki tüm adresleri, giriş yapmamış ve projeye yetkisi olmayan kullanıcılarla otomatik tarar; veri sızmadığını ve değişmediğini denetler.
+- Depo testleri: `main.py`'ye route eklenmemesi, her router'ın bağlı olması, router'ların birbirini içe aktarmaması.
+- `DEVELOPMENT.md`: kod haritası.
+
 ## [Unreleased] - 2026-12-22 (Aşama 3a: yazı tipi ve ortak şablon)
 
 ### Changed

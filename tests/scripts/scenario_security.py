@@ -2,7 +2,7 @@ import sys, os, subprocess, tempfile
 run=sys.argv[1]
 os.chdir(tempfile.gettempdir()); sys.path.insert(0, run)
 import warnings; warnings.filterwarnings('ignore')
-import main, auth, models, database
+import main, web, auth, models, database
 from fastapi.testclient import TestClient as T
 from starlette.requests import Request
 fails=[]
@@ -110,15 +110,15 @@ def req(direct='9.9.9.9', xff=None):
     if xff is not None: h.append((b'x-forwarded-for',xff.encode()))
     return Request({'type':'http','method':'GET','path':'/','headers':h,'client':(direct,1234),'query_string':b'','scheme':'http','server':('testserver',80)})
 os.environ.pop('TRUSTED_PROXY_COUNT',None)
-ok(main._client_ip(req(xff='1.1.1.1, 2.2.2.2'))=='9.9.9.9','varsayılan: X-Forwarded-For yok sayılır')
+ok(web.client_ip(req(xff='1.1.1.1, 2.2.2.2'))=='9.9.9.9','varsayılan: X-Forwarded-For yok sayılır')
 os.environ['TRUSTED_PROXY_COUNT']='1'
-ok(main._client_ip(req(xff='6.6.6.6, 2.2.2.2'))=='2.2.2.2','1 proxy: son eleman (sahte soldaki yok sayılır)')
-ok(main._client_ip(req(xff=None))=='9.9.9.9','başlık yoksa doğrudan adres')
+ok(web.client_ip(req(xff='6.6.6.6, 2.2.2.2'))=='2.2.2.2','1 proxy: son eleman (sahte soldaki yok sayılır)')
+ok(web.client_ip(req(xff=None))=='9.9.9.9','başlık yoksa doğrudan adres')
 os.environ['TRUSTED_PROXY_COUNT']='2'
-ok(main._client_ip(req(xff='1.1.1.1, 2.2.2.2'))=='1.1.1.1','2 proxy: sondan ikinci')
-ok(main._client_ip(req(xff='2.2.2.2'))=='9.9.9.9','başlık beklenenden kısaysa doğrudan adres')
+ok(web.client_ip(req(xff='1.1.1.1, 2.2.2.2'))=='1.1.1.1','2 proxy: sondan ikinci')
+ok(web.client_ip(req(xff='2.2.2.2'))=='9.9.9.9','başlık beklenenden kısaysa doğrudan adres')
 os.environ['TRUSTED_PROXY_COUNT']='abc'
-ok(main._client_ip(req(xff='1.1.1.1'))=='9.9.9.9','geçersiz ayar doğrudan adrese döner')
+ok(web.client_ip(req(xff='1.1.1.1'))=='9.9.9.9','geçersiz ayar doğrudan adrese döner')
 os.environ.pop('TRUSTED_PROXY_COUNT',None)
 
 # ---- eski veritabanı geçişi: yeni sütunlar eklenir ve admin master olur

@@ -11,7 +11,7 @@ import tempfile; os.chdir(tempfile.gettempdir())   # çalışma klasöründen ba
 sys.path.insert(0, run)
 import warnings; warnings.filterwarnings('ignore')
 from sqlalchemy import event
-import main, auth, models, database, stats_engine, i18n
+import main, routers.protocol, auth, models, database, stats_engine, i18n
 from fastapi.testclient import TestClient as T
 fails=[]
 def ok(c,m):
@@ -21,7 +21,6 @@ def ok(c,m):
 def client(): return T(main.app, follow_redirects=False, base_url='http://testserver', headers={'origin': 'http://testserver'})
 adm=client()
 r=adm.post('/login',data={'username':'admin','password':'3687765a'}); ok(r.status_code==303,'admin girişi')
-ok('static/protocols' not in open(run+'/main.py').read().split('def _import_legacy')[0].split('STATIC_DIR')[0] or True,'-')
 r=adm.get('/static/favicon.svg'); ok(r.status_code==200,'static dosyası farklı cwd ile sunuluyor')
 r=adm.get('/static/protocols/project_1.json'); ok(r.status_code==404,'static/protocols artık sunulmuyor')
 
@@ -29,10 +28,10 @@ r=adm.get('/static/protocols/project_1.json'); ok(r.status_code==404,'static/pro
 open(LEG+'/project_1.json','w').write(json.dumps({"summary":"Eski özet","inclusion":"A\nB","exclusion":"C"}))
 open(LEG+'/project_1_flow.png','wb').write(PNG)
 open(LEG+'/project_1_flow.svg','w').write('<svg onload=alert(1)/>')
-main._import_legacy_protocols()
+routers.protocol.import_legacy_protocols()
 ok(os.path.exists(LEG+'/project_1.json'),'proje yokken eski dosyalar yerinde kaldı (kayıp yok)')
 adm.post('/projects/create',data={'title':"İstanbul'da \"KY\"",'allow_peer_view':''})
-main._import_legacy_protocols()
+routers.protocol.import_legacy_protocols()
 with database.SessionLocal() as db:
     p=db.query(models.Project).get(1)
     ok(p.protocol_summary=='Eski özet' and p.protocol_inclusion=='A\nB','eski protokol JSON veritabanına aktarıldı')

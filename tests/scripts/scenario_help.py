@@ -2,7 +2,8 @@ import sys, os, shutil, re
 run=sys.argv[1]  # test koşucusu uygulamanın temiz bir kopyasını hazırlar (bkz. tests/test_scripts.py)
 import tempfile; os.chdir(tempfile.gettempdir()); sys.path.insert(0, run); 
 import warnings; warnings.filterwarnings('ignore')
-import main, auth, models, database, help_docs
+import main, web, auth, models, database, help_docs
+from routers import accounts, builder, cases, protocol
 from fastapi.testclient import TestClient as T
 fails=[]
 def ok(c,m):
@@ -24,7 +25,7 @@ res=client(); r=res.post('/register',data={'token':tok,'full_name':'Ayşe Yılma
 ok(r.status_code in (200,303),'araştırmacı kaydı %s'%r.status_code)
 r=res.post('/login',data={'username':'ayse','password':'uzunsifre123'}); ok(r.status_code==303,'araştırmacı girişi')
 
-pages=help_docs.list_pages(main.DOCS_DIR)
+pages=help_docs.list_pages(web.DOCS_DIR)
 ok(len(pages)==9,'9 kılavuz sayfası yüklendi (%d)'%len(pages))
 for who,c in (('admin',adm),('araştırmacı',res)):
     r=c.get('/yardim'); ok(r.status_code==200 and 'Yardım Merkezi' in r.text,who+': indeks 200')
@@ -55,22 +56,22 @@ def fake(n,*a,**k):
 sys.modules.pop('markdown',None); builtins.__import__=fake
 try:
     importlib.reload(help_docs); help_docs._CACHE.clear() if hasattr(help_docs,'_CACHE') else None
-    pg=help_docs.get_page(main.DOCS_DIR,'baslarken'); ok(pg is not None and '<pre' in pg.html,'markdown yokken düz metin yedeği çalışıyor')
+    pg=help_docs.get_page(web.DOCS_DIR,'baslarken'); ok(pg is not None and '<pre' in pg.html,'markdown yokken düz metin yedeği çalışıyor')
 finally:
     builtins.__import__=real; importlib.reload(help_docs)
 
 # --- kılavuz–kod tutarlılık (anti-drift)
 import auth as A
-docs={p.slug:open(os.path.join(main.DOCS_DIR,f),encoding='utf-8').read() for p in pages for f in os.listdir(main.DOCS_DIR) if f.endswith('-'+p.slug+'.md')}
+docs={p.slug:open(os.path.join(web.DOCS_DIR,f),encoding='utf-8').read() for p in pages for f in os.listdir(web.DOCS_DIR) if f.endswith('-'+p.slug+'.md')}
 alltxt='\n'.join(docs.values())
 ok(A.MIN_PASSWORD_LENGTH==10 and '10 karakter' in docs['baslarken'],'şifre uzunluğu 10 = kılavuz')
 ok(A.SESSION_IDLE_SECONDS==1800 and '30 dakika' in docs['baslarken'],'oturum 30 dk = kılavuz')
 ok(A.SESSION_ABSOLUTE_SECONDS==43200 and '12 saat' in docs['baslarken'],'oturum 12 sa = kılavuz')
 ok('**7 gün**' in docs['baslarken'] and '**7 gün**' in docs['calisma-kurulumu'],'davet 7 gün = kılavuz')
 import inspect
-ok('timedelta(days=7)' in inspect.getsource(main.create_invite) if hasattr(main,'create_invite') else 'timedelta(days=7)' in open(run+'/main.py').read(),'davet kodu 7 gün')
-ok(re.search(r'timedelta\(hours=24\)',open(run+'/main.py').read()) is not None and '24 saat' in docs['baslarken'],'sıfırlama 24 saat = kılavuz')
-ok(main.CASES_PER_PAGE==50 and '50 vaka' in docs['vaka-listesi'],'50 vaka/sayfa = kılavuz')
-ok('5 MB' in docs['calisma-kurulumu'] and re.search(r'5\s*\*\s*1024\s*\*\s*1024',open(run+'/main.py').read()) is not None,'protokol görseli 5 MB = kılavuz')
-ok(all(n in docs['calisma-kurulumu'] for n in main.RESERVED_VAR_NAMES),'ayrılmış değişken adları kılavuzda')
+ok('timedelta(days=7)' in inspect.getsource(accounts.create_invite),'davet kodu 7 gün')
+ok('timedelta(hours=24)' in inspect.getsource(accounts.create_reset_link) and '24 saat' in docs['baslarken'],'sıfırlama 24 saat = kılavuz')
+ok(cases.CASES_PER_PAGE==50 and '50 vaka' in docs['vaka-listesi'],'50 vaka/sayfa = kılavuz')
+ok('5 MB' in docs['calisma-kurulumu'] and protocol.PROTOCOL_IMAGE_MAX_BYTES==5*1024*1024,'protokol görseli 5 MB = kılavuz')
+ok(all(n in docs['calisma-kurulumu'] for n in builder.RESERVED_VAR_NAMES),'ayrılmış değişken adları kılavuzda')
 print('\nHATA:',len(fails)); [print(' -',f) for f in fails]
