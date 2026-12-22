@@ -1,15 +1,14 @@
 {% extends "_auth_base.html" %}
 {% import "_auth_macros.html" as ui %}
 {% block title %}{{ t.title_register }}{% endblock %}
+{% block form_class %}au-dense{% endblock %}
 {% block form %}
-<div class="mb-5">
-    <h1 class="text-[1.7rem] font-bold tracking-tight text-slate-900">{{ t.register_title }}</h1>
-    <p class="text-[0.945rem] text-slate-600 mt-1">{{ t.register_invite_line.format(project=invite.project.title, site=invite.site.name) }}</p>
-</div>
+<h1>{{ t.register_title }}</h1>
+<p class="au-sub">{{ t.register_invite_line.format(project=invite.project.title, site=invite.site.name) }}</p>
 
 {{ ui.alerts(error, None) }}
 
-<form id="form-register" action="/register" method="POST" class="space-y-3.5">
+<form id="form-register" action="/register" method="POST">
     <input type="hidden" name="token" value="{{ token }}">
     {{ ui.text_field('full_name', 'full_name', t.full_name, form.get('full_name', ''), autocomplete='name', autofocus=True) }}
     {{ ui.text_field('email', 'email', t.email, form.get('email', ''), type='email', autocomplete='email') }}
@@ -18,15 +17,13 @@
     {{ ui.password_field('reg-password', 'password', t.password, 'new-password', t.show_password, t.hide_password, hint=t.password_hint.format(n=min_password), minlength=min_password) }}
     {{ ui.password_field('reg-password2', 'password2', t.password_confirm, 'new-password', t.show_password, t.hide_password, minlength=min_password) }}
 
-    <label class="flex items-start gap-2.5 text-[0.875rem] text-slate-700 leading-snug cursor-pointer pt-1">
-        <input type="checkbox" name="ack_no_identifiers" value="1" required class="mt-0.5 rounded border-slate-300 text-[#377eb8]">
+    <label class="au-check">
+        <input type="checkbox" name="ack_no_identifiers" value="1" required>
         <span>{{ t.ack_no_identifiers }}</span>
     </label>
 
-    <button type="submit" class="w-full py-2.5 px-4 btn-primary text-white text-[0.945rem] font-semibold rounded-md transition cursor-pointer mt-1">
-        {{ t.register_btn }}
-    </button>
+    <button type="submit" class="au-btn">{{ t.register_btn }}</button>
 </form>
 
-<p class="mt-5 text-[0.875rem]"><a href="/" class="text-[#377eb8] hover:underline">{{ t.back_to_login }}</a></p>
+<a href="/" class="au-back">{{ t.back_to_login }}</a>
 {% endblock %}

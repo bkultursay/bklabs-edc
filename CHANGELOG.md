@@ -1,4 +1,19 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Yeni giriş sayfası tasarımı)
+
+### Changed
+- **Giriş, kayıt ve şifre sıfırlama sayfaları** yeniden tasarlandı: sayfa prizmanın kenarından ikiye ayrılır (solda dağınık veri, sağda lacivert zeminde form). Prizmadan çıkan hatlar form alanlarının alt çizgisi olur, biri düğmeye bağlanır. Telefon ve tablette prizma formun üstünde durur, hatlar sağ kenardan iner.
+- **Animasyon**: soldaki veri tek resim olarak kaymaz; 610 nokta ve 7 çizgi ayrı ayrı soldan prizmaya akar. Oturum başına bir kez oynar (0,6 sn bekleme korunur), bitince durur; hareket azaltma tercihinde hiç oynamaz.
+- Hatalı girişte kullanıcı adı yazılı kalır, imleç şifre alanına gelir.
+- Giriş sayfasındaki yardım metinleri tek paragrafta birleştirildi (TR/EN).
+
+### Added
+- `static/js/auth-scene.js`: sahnenin verisi ve yerleşimi. Hatların ucu alanların gerçek yerine göre hesaplanır; yeni bir alanı bağlamak için `data-lane="field"` yeterlidir.
+- Testler: şablonlardaki statik dosyaların varlığı, hatların forma bağlantısı, hatalı girişte kullanıcı adının güvenli gösterimi.
+
+### Removed
+- `static/images/login-chaos.webp` (yerini çizim verisi aldı).
+
 ## [Unreleased] - 2026-12-22 (Aşama 6: demo alanı ve Uygulamalı Tur)
 
 ### Security

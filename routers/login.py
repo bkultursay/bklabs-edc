@@ -98,7 +98,7 @@ def login(
     if wait:
         return _auth_page(
             request, "login.html", status_code=429,
-            error=i18n.msg(lang, "err_rate_limited", minutes=max(1, math.ceil(wait / 60))),
+            error=i18n.msg(lang, "err_rate_limited", minutes=max(1, math.ceil(wait / 60))), username=clean_username,
         )
 
     user = db.query(models.User).filter(models.User.username == clean_username).first()
@@ -106,12 +106,12 @@ def login(
     password_ok = auth.verify_password(password, user.password_hash if user else auth.DUMMY_HASH)
     if not user or not password_ok:
         auth.login_limiter.record_failure(ip, clean_username)
-        return _auth_page(request, "login.html", status_code=401, error=i18n.msg(lang, "err_bad_login"))
+        return _auth_page(request, "login.html", status_code=401, error=i18n.msg(lang, "err_bad_login"), username=clean_username)
 
     auth.login_limiter.reset(ip, clean_username)
     if not user.is_active:
         # Şifre doğru ama hesap pasif: oturum açılmaz (şifreyi bilen kişiye durum söylenir, tahmin eden kişiye değil)
-        return _auth_page(request, "login.html", status_code=403, error=i18n.msg(lang, "err_inactive"))
+        return _auth_page(request, "login.html", status_code=403, error=i18n.msg(lang, "err_inactive"), username=clean_username)
     token = auth.create_session_token(user.id, session_version=user.session_version or 0)
     response = RedirectResponse(url="/dashboard", status_code=303)
     set_session_cookie(response, request, token)

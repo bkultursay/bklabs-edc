@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}BKLabs{% endblock %}</title>
     <!-- Giriş animasyonu: oturum başına bir kez oynar; hareket azaltma tercihinde hiç oynamaz.
-         Sahne, sayfa/yazı tipi/görsel hazır olup sekme görünür olunca ve 0,6 sn beklendikten sonra başlar. -->
+         Sahne, sayfa ve yazı tipi hazır olup sekme görünür olunca ve 0,6 sn beklendikten sonra başlar. -->
     <script>
         (function () {
             var root = document.documentElement;
@@ -19,6 +19,7 @@
                     started = true;
                     root.classList.remove('login-wait');
                     root.classList.add('login-anim');
+                    setTimeout(function () { root.classList.remove('login-anim'); }, 4500);  // bitince sahne durur
                     try { sessionStorage.setItem('bk_scene_played', '1'); } catch (e) {}
                 }
                 function whenVisible(fn) {
@@ -32,9 +33,7 @@
                     if (document.readyState === 'complete') res(); else window.addEventListener('load', res);
                 });
                 var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-                var img = new Image(); img.src = '/static/images/login-chaos.webp';
-                var imgOk = img.decode ? img.decode().catch(function () {}) : Promise.resolve();
-                var all = Promise.all([ready, fonts, imgOk]);
+                var all = Promise.all([ready, fonts]);
                 // Ağ takılırsa sahne sonsuza kadar gizli kalmasın: en geç 3 sn sonra hazır say
                 var cap = new Promise(function (res) { setTimeout(res, 3000); });
                 Promise.race([all, cap]).then(go, go);
@@ -48,88 +47,147 @@
     <link rel="preload" href="/static/vendor/fonts/inter-5.3.2-latin-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/static/vendor/fonts/inter-5.3.2-latin-600.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/vendor/fonts/fonts-20261222.css">
+    <script src="/static/js/auth-scene.js?v=20261226"></script>
     <style>
         html { font-size: 16px; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-feature-settings: 'cv11' 1; background-color: #f3f2ed; color: #0f172a; -webkit-font-smoothing: antialiased; }
-        .btn-primary { background-color: #2f6fa8; }
-        .btn-primary:hover { background-color: #265c8c; }
+        body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; background: #f3f2ed; color: #16283b; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-feature-settings: 'cv11' 1; -webkit-font-smoothing: antialiased; }
 
-        /* Form kartı: arkadaki çizime hafifçe geçirgen, desteklenmiyorsa neredeyse opak */
-        .auth-card { background: rgba(255, 255, 255, .97); }
-        @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-            .auth-card { background: rgba(255, 255, 255, .84); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+        /* Sayfa: sahne arkada, form önde. Zeminin ve hatların yerini static/js/auth-scene.js hesaplar. */
+        .au-page { position: relative; flex: 1; display: flex; flex-direction: column; }
+        .sc-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+        .au-head { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 12px 0 24px; }
+        .au-brand { display: flex; align-items: center; gap: 12px; }
+        .au-name { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+        .au-line { margin: 6px 0 0; max-width: 222px; font-size: 13px; line-height: 1.4; color: #43556a; }
+        .au-lang { display: flex; flex: none; margin: -10px 0 0 -16px; font-size: 14px; }
+        .au-lang a { padding: 12px 8px; color: #55657a; border-radius: 6px; }
+        .au-lang a[aria-current] { font-weight: 600; color: #16283b; }
+        .au-gap { height: calc(40px + min(51.3vw, 270px, 24vh)); margin-top: 10px; }
+        .au-main { position: relative; flex: 1; color: #fff; }
+        .au-form { position: relative; width: min(420px, calc(100vw - 78px)); margin: 20px 0 0 24px; }
+        .au-foot { position: relative; padding: 24px; font-size: 13px; color: #c9dcec; }
+        @media (min-width: 600px) { .au-form { margin-left: auto; margin-right: auto; } }
+        @media (min-width: 1240px) {
+            .au-head { position: absolute; left: 0; right: 0; top: 0; z-index: 1; padding: 34px 56px 0; }
+            .au-lang { margin: 0; gap: 6px; }
+            .au-lang a { padding: 12px; color: #c9dcec; }
+            .au-lang a[aria-current] { color: #fff; }
+            .au-gap { display: none; }
+            .au-main { display: flex; align-items: center; justify-content: flex-end; padding: 84px 0 72px; }
+            .au-form { width: 340px; margin: 0 max(40px, calc(29.17vw - 340px)) 0 0; }
+            .au-foot { position: absolute; left: 56px; bottom: 28px; padding: 0; color: #55657a; }
+        }
+        @media (min-width: 1240px) and (max-width: 1379.98px) { .au-line { max-width: 178px; } }
+        @media (min-width: 1380px) {
+            .au-brand { gap: 16px; }
+            .au-brand svg { width: 64px; height: 48px; }
+            .au-name { font-size: 30px; }
+            .au-line { margin-top: 9px; max-width: 272px; font-size: 15px; }
         }
 
-        /* Sahne: masaüstünde tüm sayfanın arkasına yayılır, kart akışın son sütununu örter */
-        .sc-stage { pointer-events: none; user-select: none; -webkit-user-select: none; }
-        .sc { display: block; width: 100%; height: auto; }
-        @media (min-width: 1024px) {
-            .sc-stage { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: calc(100% - 354px); z-index: 0; }
-        }
-        @media (max-width: 1023.98px) {
-            .sc-stage { position: relative; margin: 1.75rem auto 0; width: 100%; max-width: 46rem; }
-        }
+        /* Form */
+        .au-form h1 { margin: 0 0 24px; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+        .au-sub { margin: -16px 0 24px; font-size: 15px; line-height: 1.4; color: #d5e4f1; overflow-wrap: anywhere; }
+        .au-field { position: relative; margin-bottom: 22px; }
+        .au-label { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; }
+        .au-label label { font-weight: 600; }
+        .au-hint { font-size: 13px; color: #d5e4f1; }
+        .au-input { display: block; box-sizing: border-box; width: 100%; height: 48px; padding: 0 4px; border: 0; border-bottom: 2px solid #fff; border-radius: 0; background: transparent; color: #fff; font: inherit; font-size: 17px; font-weight: 500; }
+        .au-input[type=password], .au-input.has-eye { padding-right: 48px; }
+        .au-input.is-linked { border-bottom-color: rgba(255, 255, 255, .4); }   /* üstüne beyaz hat çizilir */
+        .au-input:focus { outline: 2px solid transparent; background: rgba(255, 255, 255, .1); box-shadow: inset 0 -3px 0 #fff; }
+        .login-wait .au-input:focus, .login-anim .au-input:focus { box-shadow: none; }   /* hat gelirken alt çizgi örtülmesin */
+        .au-input:-webkit-autofill { -webkit-text-fill-color: #fff; caret-color: #fff; transition: background-color 99999s; }
+        .au-eye { position: absolute; right: 0; bottom: 2px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #d5e4f1; cursor: pointer; }
+        .au-eye:hover { color: #fff; }
+        .au-eye svg { width: 20px; height: 20px; }
+        .au-dense .au-field { margin-bottom: 12px; }
+        .au-dense .au-input { height: 40px; }
+        .au-dense .au-eye { height: 38px; }
+        .au-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 8px; background: #fff; color: #16283b; font: inherit; font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; transition: background-color .15s; }
+        .au-btn:hover { background: #dce8f4; }
+        .au-form form .au-btn { margin-top: 32px; }
+        .au-dense form .au-btn { margin-top: 24px; }
+        .au-btn-2 { margin-top: 16px; border: 1.5px solid #a9cdf0; background: transparent; color: #fff; }
+        .au-btn-2:hover { background: rgba(255, 255, 255, .1); }
+        .au-help { margin: 20px 0 0; font-size: 14px; line-height: 1.55; color: #d5e4f1; }
+        .au-back { display: inline-block; margin-top: 12px; padding: 10px 0; font-size: 15px; font-weight: 500; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+        .au-check { display: flex; gap: 10px; margin-top: 20px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+        .au-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #2f6aa8; }
+        .au-alert { display: flex; align-items: flex-start; gap: 10px; margin: -8px 0 22px; padding: 12px 14px; border-radius: 8px; font-size: 15px; line-height: 1.4; font-weight: 600; }
+        .au-alert svg { flex: none; width: 20px; height: 20px; }
+        .au-alert.is-error { background: #fdecea; color: #a1261d; }
+        .au-alert.is-ok { background: #e6f5ee; color: #14603f; }
+        .au-page a:focus-visible, .au-page button:focus-visible, .au-check input:focus-visible { outline: 3px solid #f2a097; outline-offset: 2px; }
+        @media (min-width: 1240px) { .au-form h1 { font-size: 32px; } }
 
-        /* Başlamayı beklerken sahne gizli (ilk kare kaçmasın) */
-        .login-wait .sc-stage { opacity: 0; }
+        /* Başlamayı beklerken sahne gizli (ilk kare kaçmasın); zemin ve form hep görünür */
+        .login-wait .sc-art, .login-wait .sc-net { opacity: 0; }
+        .sc-run { opacity: 0; }
 
         /* Tek seferlik soldan sağa akış (sınıf yalnızca ilk görüntülemede eklenir) */
-        @keyframes sc-chaos { from { opacity: 0; transform: translateX(-24px); } }
-        @keyframes sc-fade  { from { opacity: 0; } }
-        @keyframes sc-draw  { from { stroke-dashoffset: 1; } }
-        @keyframes sc-pop   { from { opacity: 0; transform: scale(.3); } }
-        .login-anim .sc-chaos { animation: sc-chaos 1s cubic-bezier(.2, .7, .2, 1) both; }
+        @keyframes sc-fade { from { opacity: 0; } }
+        @keyframes sc-draw { from { stroke-dashoffset: 1; } }
+        @keyframes sc-hair { from { stroke-dashoffset: 1; opacity: 0; } 15% { opacity: 1; } }
+        @keyframes sc-flow { from { opacity: 0; transform: translate(var(--x), var(--y)); } 30% { opacity: 1; } }
+        @keyframes sc-run  { from { opacity: 0; transform: translate(var(--x), var(--y)); } 25%, 90% { opacity: .75; } to { opacity: 0; transform: none; } }
+        @keyframes sc-pop  { from { opacity: 0; transform: scale(.3); } }
+        .login-anim .sc-hair  { stroke-dasharray: 1 1; animation: sc-hair 1.25s cubic-bezier(.4, .1, .3, 1) both; }
+        .login-anim .sc-dot   { animation: sc-flow 1.2s cubic-bezier(.25, .6, .3, 1) both; }
+        .login-anim .sc-run   { animation: sc-run 1s cubic-bezier(.5, .1, .8, .6) both; }
         .login-anim .sc-prism { animation: sc-fade .7s ease-out .1s both; }
-        .login-anim .sc-fan   { animation: sc-fade .6s ease-out .55s both; }
-        .login-anim .sc-lane  { stroke-dasharray: 1 1; animation: sc-draw 1.35s cubic-bezier(.45, .05, .3, 1) both; }
-        .login-anim .sc-edge  { animation: sc-fade .45s ease-out both; }
-        .login-anim .sc-node, .login-anim .sc-ep { transform-box: fill-box; transform-origin: center; animation: sc-pop .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+        .login-anim .sc-fan   { animation: sc-fade .6s ease-out 1.05s both; }
+        .login-anim .sc-lane  { stroke-dasharray: 1 1; animation: sc-draw 1.2s cubic-bezier(.45, .05, .3, 1) both; }
+        .login-anim .sc-line  { stroke-dasharray: 1 1; animation: sc-draw .75s cubic-bezier(.3, .1, .3, 1) both; }
+        .login-anim .sc-node  { transform-box: fill-box; transform-origin: center; animation: sc-pop .4s cubic-bezier(.3, 1.6, .5, 1) both; }
     </style>
+    <!-- Betik kapalıysa sahne çizilemez; form yine okunur kalsın -->
+    <noscript><style>.sc-stage, .au-gap { display: none; } .au-main { background: #1d4a74; } .au-foot { color: #43556a; }
+        @media (min-width: 1240px) { .au-main { margin-left: 50%; } .au-head { background: linear-gradient(to right, transparent 50%, #1d4a74 50%); } }</style></noscript>
 </head>
-<body class="min-h-screen w-full overflow-x-hidden flex flex-col">
+<body>
     {% if demo_mode %}
     <div role="note" class="bg-amber-100 border-b border-amber-300 text-amber-900 text-[0.8125rem] font-medium text-center px-4 py-2">
         {{ t.demo_banner }}
     </div>
     {% endif %}
 
-    <div class="relative mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-6 sm:px-10 lg:px-14">
+    <div class="au-page">
+        {% include "_login_scene.html" %}
 
-        <header class="relative z-10 flex items-start justify-between gap-4 pt-6 lg:pt-8">
-            <div class="flex items-center gap-3 lg:gap-4">
-                {% with mark_class = "w-12 h-9 lg:w-16 lg:h-12" %}{% include "_brand_mark.html" %}{% endwith %}
+        <header class="au-head">
+            <div class="au-brand">
+                {% with mark_class = "w-12 h-9" %}{% include "_brand_mark.html" %}{% endwith %}
                 <div>
-                    <div class="text-xl lg:text-[1.75rem] font-bold leading-none tracking-tight text-[#16283b]">BKLabs</div>
-                    <p class="mt-1.5 max-w-[17rem] lg:max-w-[22rem] text-balance text-[0.8125rem] lg:text-[0.9rem] leading-snug text-slate-600">{{ t.product_line }}</p>
+                    <div class="au-name">BKLabs</div>
+                    <p class="au-line">{{ t.product_line }}</p>
                 </div>
             </div>
-            <nav aria-label="{{ t.lang_switch_label }}" class="flex gap-1 text-[0.8125rem] shrink-0">
+            <nav aria-label="{{ t.lang_switch_label }}" class="au-lang">
                 {% for code in ['tr', 'en'] %}
-                <a href="{{ lang_links[code] }}" hreflang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}
-                    class="px-2 py-0.5 rounded {% if code == lang %}bg-white/80 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">{{ code|upper }}</a>
+                <a href="{{ lang_links[code] }}" hreflang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}>{{ code|upper }}</a>
                 {% endfor %}
             </nav>
         </header>
+        <div class="au-gap" aria-hidden="true"></div>
 
-        <main class="relative z-10 flex flex-1 items-center justify-center lg:justify-end py-7 lg:py-6 lg:pr-2">
-            <div class="auth-card w-full max-w-[26.25rem] rounded-2xl border border-white/70 p-7 sm:p-8 shadow-[0_24px_60px_-28px_rgba(22,40,59,.40)] ring-1 ring-slate-900/5">
+        <main class="au-main">
+            <div class="au-form {% block form_class %}{% endblock %}">
                 {% block form %}{% endblock %}
             </div>
         </main>
 
-        <div class="sc-stage" aria-hidden="true">
-            {% include "_login_scene.html" %}
-        </div>
-
-        <footer class="relative z-10 pb-6 pt-2 text-xs text-slate-500">{{ t.footer }}</footer>
+        <footer class="au-foot">{{ t.footer }}</footer>
     </div>
 
+    <script>BKScene.init();</script>
     <script>
         document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
             var input = document.getElementById(btn.dataset.togglePassword);
             btn.addEventListener('click', function () {
                 var show = input.type === 'password';
                 input.type = show ? 'text' : 'password';
+                input.classList.add('has-eye');
                 btn.setAttribute('aria-pressed', show ? 'true' : 'false');
                 btn.setAttribute('aria-label', show ? btn.dataset.labelHide : btn.dataset.labelShow);
                 btn.querySelector('.eye-on').classList.toggle('hidden', show);

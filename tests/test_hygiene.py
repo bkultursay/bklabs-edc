@@ -79,3 +79,20 @@ def test_no_text_interpolated_into_inline_javascript():
             if "{{" in allowed.sub("", m.group(1)):
                 bad.append(f"{f.name}: {m.group(1)[:90]}")
     assert not bad, "\n".join(bad)
+
+
+def test_static_files_referenced_by_templates_exist():
+    missing = []
+    for f in (ROOT / "templates").glob("*.html"):
+        for ref in re.findall(r"/static/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+", f.read_text(encoding="utf-8")):
+            if not (ROOT / ref.lstrip("/")).is_file():
+                missing.append(f"{f.name}: {ref}")
+    assert not missing, "\n".join(missing)
+
+
+def test_auth_pages_connect_scene_to_form():
+    """Giriş sahnesindeki hatlar data-lane işaretli öğelere bağlanır; işaret silinirse çizim boşa düşer."""
+    macros = (ROOT / "templates" / "_auth_macros.html").read_text(encoding="utf-8")
+    assert macros.count('data-lane="field"') >= 2
+    for name in ("login.html", "reset_password.html"):
+        assert 'data-lane="button"' in (ROOT / "templates" / name).read_text(encoding="utf-8")
