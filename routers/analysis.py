@@ -11,6 +11,7 @@ import auth
 import database
 import models
 import stats_engine
+import visit_service
 from guards import current_user, member_project
 from permissions import has_project_access, visible_cases
 from web import templates
@@ -42,8 +43,12 @@ def project_analysis_page(
     choice_vars = []
     all_vars_list = []
 
+    baseline = visit_service.baseline(project)
+    collected = visit_service.schedule(db, project)[baseline.id]  # analiz yalnızca başlangıç verisini kullanır
     for sec in project.sections:
         for v in sec.variables:
+            if v.id not in collected:
+                continue
             item = {
                 "id": v.id,
                 "label": v.label,
@@ -64,6 +69,7 @@ def project_analysis_page(
         {
             "request": request,
             "user": user,
+            "baseline_only": baseline.name if len(project.visits) > 1 else None,
             "project": project,
             "numeric_vars": numeric_vars,
             "choice_vars": choice_vars,
@@ -94,16 +100,18 @@ def project_analysis_data(
     if not project or not has_project_access(user, project, db):
         return JSONResponse({"error": "Proje bulunamadı veya erişim izniniz yok"}, status_code=404)
 
+    baseline = visit_service.baseline(project)
+    collected = visit_service.schedule(db, project)[baseline.id]
     case_query = visible_cases(user, project, db).options(selectinload(models.Case.values))
     if locked_only:
-        case_query = case_query.filter(models.Case.is_locked == True)
+        case_query = case_query.filter(models.Case.locks.any(models.VisitLock.visit_id == baseline.id))
     cases = case_query.order_by(models.Case.id.asc()).all()
-    all_vars = {v.id: v for sec in project.sections for v in sec.variables}
+    all_vars = {v.id: v for sec in project.sections for v in sec.variables if v.id in collected}
 
     records = []
     for c in cases:
         row = {"_case_id": c.id, "_case_code": c.case_code}
-        cv_map = {cv.variable_id: cv.value for cv in c.values}
+        cv_map = {cv.variable_id: cv.value for cv in c.values if cv.visit_id == baseline.id}
         for vid, v in all_vars.items():
             raw = cv_map.get(vid, None)
             if v.var_type == "single_choice" and raw is not None and str(raw).strip() != "":

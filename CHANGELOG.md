@@ -1,4 +1,23 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 5a-c: tekrarlı ölçüm, "Veri yok", yeni dışa aktarma)
+
+### Added
+- **Zaman noktaları** (`/project/{id}/visits`): ekleme, sıralama, kısa kod ve "hangi değişken ne zaman toplanır" tablosu (`visit_variables`). Yeni değişkenler yalnızca Başlangıç'a eklenir. Veri veya kilit bulunan zaman noktası silinemez, verisi olan işaret kaldırılamaz.
+- **Ziyaret bazında veri girişi ve kilit** (`visit_locks`): vaka formunda zaman noktası sekmeleri; vaka matrisinde zaman noktası sütunları, seçimi ve "1/3 kilitli" durumu.
+- **"Veri yok" işareti** (`case_values.is_missing`): değerden ayrı saklanır, dolu sayılır, analizde eksiktir, denetim izine yazılır. Boş alan varken kilitleme onay ister.
+- **Dışa aktarma**: `dataset.sav` (etiketli SPSS), `missing_data.csv`; çok zaman noktalı çalışmada `dataset_long*`. `load_data.R` wide ve long tabloları hazırlar.
+- Denetim izinde zaman noktası (`audit_log.visit_name`) ve "Veri yok işaretlendi" olayı.
+- Test senaryosu `scenario_visits.py`. Yeni bağımlılık: `pyreadstat`.
+
+### Changed
+- Kilit artık vakada değil (`cases.is_locked`), zaman noktasında tutulur. Analiz sayfası yalnızca Başlangıç verisini kullanır.
+- Dışa aktarma yalnızca kilitli zaman noktalarını içerir. Tek zaman noktalı çalışmada CSV sütunları öncekiyle aynıdır.
+- Vaka formunda bölüm bağlantıları sayfayı tam yükler (sol menüdeki sayaç ve seçili bölüm güncel kalsın diye).
+- `visit_order`, `visit_code`, `visit_name` ayrılmış değişken adlarına eklendi.
+
+### Migration
+- İlk açılışta otomatik ve bir kez: "Ana Form" → "Başlangıç", tüm değişkenler ona bağlanır, kilitli vakalar Başlangıç kilidine dönüşür. Veri silinmez.
+
 ## [Unreleased] - 2026-12-22 (Aşama 3c: ortak kontroller ve vaka servisi)
 
 ### Changed

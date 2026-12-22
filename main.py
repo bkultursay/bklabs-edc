@@ -21,6 +21,7 @@ from routers import (
     login,
     profile,
     protocol,
+    visits,
 )
 from web import STATIC_DIR, SafeStaticFiles
 
@@ -41,6 +42,6 @@ app.middleware("http")(refresh_session_middleware)
 app.add_exception_handler(AccessDenied, redirect_denied)  # guards.py: yetkisiz istek -> yönlendirme
 
 for module in (
-    login, dashboard, accounts, profile, help, protocol, audit_log, builder, cases, export, analysis,
+    login, dashboard, accounts, profile, help, protocol, audit_log, builder, visits, cases, export, analysis,
 ):
     app.include_router(module.router)

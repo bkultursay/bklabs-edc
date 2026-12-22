@@ -1,7 +1,7 @@
 ---
 baslik: Yenilikler
 kimler: Herkes
-guncelleme: 2026-12-21
+guncelleme: 2026-12-22
 ozet: Kullanıcı deneyimini değiştiren başlıca gelişmeler.
 ---
 
@@ -9,6 +9,9 @@ Bu sayfa yalnızca kullanıcıların fark edeceği başlıca değişiklikleri i�
 
 ## Aralık 2026
 
+- **Tekrarlı ölçüm (zaman noktaları).** Çalışmaya 3. ay, 6. ay, final gibi zaman noktaları eklenebilir; hangi değişkenin ne zaman girileceği tabloda işaretlenir. Her zaman noktası ayrı kilitlenir.
+- **"Veri yok" işareti.** Bir bilginin gerçekten olmadığını belirtebilirsiniz; alan artık unutulmuş görünmez.
+- **Yeni dışa aktarma.** SPSS (.sav) dosyası, long tablo ve eksik veri listesi eklendi.
 - **Roller netleşti.** Master Admin çalışmaları oluşturur ve koordinatörleri yetkilendirir; koordinatörler yalnızca yetki verilen çalışmaları ve o çalışmalardaki araştırmacıları yönetir. Davet bağlantısında rol seçilebilir.
 - **Hesap yönetimi güçlendi.** Yöneticiler ayrılan kullanıcıları pasife alabilir; pasif hesabın açık oturumları hemen kapanır. Şifre değişince diğer cihazlardaki oturumlar kapanır ve Profilim sayfasından tüm cihazlardan çıkış yapılabilir.
 - **Denetim İzi eklendi.** Koordinatörler, veride kimin neyi ne zaman değiştirdiğini (eski ve yeni değerle) proje menüsünden görebilir.

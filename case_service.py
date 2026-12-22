@@ -15,6 +15,9 @@ import audit
 import models
 
 
+MISSING_LABEL = "Veri yok"
+
+
 class CaseCodeTaken(Exception):
     def __init__(self, code: str):
         super().__init__(code)
@@ -37,7 +40,6 @@ def create_case(db: Session, user: models.User, project_id: int, raw_code: str) 
         created_by=user.id,
         center=user.center,
         site_id=user.site_id,
-        is_locked=False,
     )
     db.add(case)
     db.flush()
@@ -88,52 +90,61 @@ def save_values(
     db: Session,
     user: models.User,
     case: models.Case,
+    visit: models.Visit,
     variables: Iterable[models.Variable],
     raw_values: Mapping[int, Optional[str]],
     range_confirmed: Collection[int] = (),
+    missing: Collection[int] = (),
 ) -> SaveResult:
     """Değişen değerleri doğrular, kaydeder ve denetim izine yazar. Tek bir hata bile varsa hiçbirini kaydetmez.
 
     raw_values: değişken kimliği -> ham değer (eksik değişken boş sayılır).
     range_confirmed: beklenen aralık dışındaki değeri kullanıcının onayladığı değişkenler.
+    missing: "Veri yok" işaretlenen değişkenler (varsa gönderilen değer yok sayılır).
     """
-    existing = {cv.variable_id: cv for cv in case.values}
+    existing = {cv.variable_id: cv for cv in case.values if cv.visit_id == visit.id}
     result = SaveResult()
     to_save = []
 
     for var in variables:
         raw = raw_values.get(var.id)
-        value = str(raw).strip() if raw is not None else ""
+        is_missing = var.id in missing
+        value = str(raw).strip() if raw is not None and not is_missing else ""
         result.submitted[var.id] = value
 
-        old = (existing[var.id].value or "") if var.id in existing else ""
-        if value == old:
+        row = existing.get(var.id)
+        old = (row.value or "") if row else ""
+        was_missing = bool(row and row.is_missing)
+        if value == old and is_missing == was_missing:
             continue
         value, error = validate_value(var, value, var.id in range_confirmed)
         if error:
             result.errors.append(error)
-        else:
-            to_save.append((var, old, value))
+        elif value != old or is_missing != was_missing:
+            to_save.append((var, old, was_missing, value, is_missing))
 
     if result.errors:
         return result
 
-    visit = (
-        db.query(models.Visit).filter(models.Visit.project_id == case.project_id)
-        .order_by(models.Visit.order_index).first()
-    )
-    for var, old, value in to_save:
-        if var.id in existing:
-            existing[var.id].value = value or None
-        elif value != "":
-            db.add(models.CaseValue(
-                case_id=case.id, visit_id=visit.id if visit else None, variable_id=var.id, value=value,
-            ))
-        if old == value:
-            continue
-        event = "value_cleared" if value == "" else ("value_set" if old == "" else "value_changed")
+    for var, old, was_missing, value, is_missing in to_save:
+        row = existing.get(var.id)
+        if row is None:
+            row = models.CaseValue(case_id=case.id, visit_id=visit.id, variable_id=var.id)
+            db.add(row)
+        row.value = value or None
+        row.is_missing = is_missing
+
+        if is_missing:
+            event = "value_missing"
+        elif value == "":
+            event = "value_cleared"
+        else:
+            event = "value_changed" if old or was_missing else "value_set"
         detail = None
         if var.var_type == "numeric" and value != "" and is_out_of_range(var, float(value)):
             detail = "Beklenen aralığın dışında; kullanıcı değeri doğruladı"
-        audit.record(db, user, case.project_id, event, case=case, var=var, old=old, new=value, detail=detail)
+        audit.record(
+            db, user, case.project_id, event, case=case, visit=visit, var=var,
+            old=MISSING_LABEL if was_missing else old, new=MISSING_LABEL if is_missing else value, detail=detail,
+        )
     return result

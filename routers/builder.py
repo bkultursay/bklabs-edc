@@ -13,13 +13,14 @@ from sqlalchemy.orm import Session
 import audit
 import database
 import models
+import visit_service
 from guards import current_user, managed_project
 from web import templates
 
 router = APIRouter()
 
 VAR_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-RESERVED_VAR_NAMES = {"record_id", "case_code", "entered_by", "created_at"}  # export meta sütunları
+RESERVED_VAR_NAMES = {"record_id", "case_code", "entered_by", "created_at", "visit_order", "visit_code", "visit_name"}  # export meta sütunları
 VAR_TYPES = {"numeric", "single_choice", "date", "text"}
 
 
@@ -221,8 +222,7 @@ def _variable_has_data(var_id: int, db: Session) -> bool:
         db.query(models.CaseValue)
         .filter(
             models.CaseValue.variable_id == var_id,
-            models.CaseValue.value.isnot(None),
-            models.CaseValue.value != "",
+            visit_service.has_entry(),
         )
         .first()
         is not None
@@ -238,6 +238,7 @@ def _remove_variable(var: models.Variable, db: Session, user=None, project_id: O
         if user is not None:
             audit.record(db, user, project_id, "variable_deleted", var=var)
         db.query(models.CaseValue).filter(models.CaseValue.variable_id == var.id).delete()
+        db.query(models.VisitVariable).filter(models.VisitVariable.variable_id == var.id).delete()
         db.delete(var)
 
 
@@ -317,7 +318,11 @@ def create_variable(
         return back(f"Bu değişken kodu ({data['var_name']}) projede zaten mevcut.")
 
     max_order = db.query(models.Variable).filter(models.Variable.section_id == section_id).count()
-    db.add(models.Variable(section_id=section_id, order_index=max_order + 1, **data))
+    var = models.Variable(section_id=section_id, order_index=max_order + 1, **data)
+    db.add(var)
+    db.flush()
+    # Yeni değişken yalnızca başlangıçta toplanır; diğer zaman noktalarını kullanıcı elle işaretler
+    db.add(models.VisitVariable(visit_id=visit_service.baseline(project).id, variable_id=var.id))
     db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)

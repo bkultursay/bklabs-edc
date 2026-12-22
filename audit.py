@@ -16,7 +16,8 @@ EVENTS = {
     "value_set": "Değer girildi",
     "value_changed": "Değer değiştirildi",
     "value_cleared": "Değer silindi",
-    "case_locked": "Vaka kilitlendi",
+    "value_missing": "Veri yok işaretlendi",
+    "case_locked": "Kilitlendi",
     "case_unlocked": "Kilit açıldı",
     "variable_archived": "Değişken arşivlendi",
     "variable_deleted": "Değişken silindi",
@@ -41,7 +42,7 @@ def format_value(var: Optional[models.Variable], value) -> Optional[str]:
     return value
 
 
-def record(db, user, project_id, event, *, case=None, var=None, old=None, new=None, detail=None):
+def record(db, user, project_id, event, *, case=None, visit=None, var=None, old=None, new=None, detail=None):
     """Günlüğe bir satır ekler (commit etmez)."""
     site = getattr(user, "site", None)
     db.add(models.AuditLog(
@@ -52,6 +53,7 @@ def record(db, user, project_id, event, *, case=None, var=None, old=None, new=No
         site_name=site.name if site is not None else getattr(user, "center", None),
         case_id=case.id if case is not None else None,
         case_code=case.case_code if case is not None else None,
+        visit_name=visit.name if visit is not None else None,
         variable_id=var.id if var is not None else None,
         variable_code=var.var_name if var is not None else None,
         variable_label=var.label if var is not None else None,

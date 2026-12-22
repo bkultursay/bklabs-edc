@@ -1,7 +1,7 @@
 ---
 baslik: Sorun giderme
 kimler: Herkes
-guncelleme: 2026-12-21
+guncelleme: 2026-12-22
 ozet: Sık karşılaşılan sorunlar ve çözümleri.
 ---
 
@@ -35,7 +35,7 @@ Oturum 30 dakika işlemsiz kalınca veya girişten 12 saat sonra kapanır. Yenid
 
 Üç olası neden vardır:
 
-1. Vaka **kilitlidir**. Kilidi yalnızca koordinatör açabilir.
+1. Vaka veya açık olan zaman noktası **kilitlidir**. Kilidi yalnızca koordinatör açabilir.
 2. Vaka **başka bir merkeze** aittir. Merkezler Arası Görünüm açıksa görebilirsiniz ama düzenleyemezsiniz.
 3. Hesabınız çalışmaya üye değildir. Koordinatörden üyeliğinizi isteyin.
 
@@ -49,7 +49,7 @@ Aynı kod çalışmada daha önce kullanılmış. Kodun sonuna baş harflerinizi
 
 ## Dışa aktarma düğmeleri görünmüyor veya ZIP boş
 
-Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli vakaları içerir. Önce vakaları kilitleyin.
+Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli verileri içerir. Önce vakaları (tekrarlı ölçümde ilgili zaman noktasını) kilitleyin.
 
 ## Analiz ekranı sonuç göstermiyor
 

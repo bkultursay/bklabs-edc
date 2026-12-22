@@ -38,12 +38,16 @@ def run_migrations():
         ("users", "is_master", "BOOLEAN NOT NULL DEFAULT 0"),
         ("users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
         ("invite_tokens", "role", "VARCHAR NOT NULL DEFAULT 'researcher'"),
+        ("case_values", "is_missing", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("audit_log", "visit_name", "VARCHAR"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in new_columns:
             existing = [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")]
             if column not in existing:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+        _migrate_visits(conn)
 
         # Yerleşik "admin" hesabı master admindir
         conn.exec_driver_sql("UPDATE users SET is_master = 1 WHERE username = 'admin'")
@@ -86,6 +90,33 @@ def run_migrations():
             f"FROM case_values WHERE {orphan}"
         )
         conn.exec_driver_sql(f"DELETE FROM case_values WHERE {orphan}")
+
+
+def _migrate_visits(conn):
+    """Tekrarlı ölçüm öncesi veritabanını taşır (bir kez): her çalışmanın tek formu "Başlangıç" olur,
+    tüm değişkenler ona bağlanır ve vaka kilitleri başlangıç kilidine dönüşür."""
+    if "code" in [r[1] for r in conn.exec_driver_sql("PRAGMA table_info(visits)")]:
+        return
+    conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN code VARCHAR")
+    conn.exec_driver_sql(
+        "INSERT INTO visits (project_id, name, order_index) "
+        "SELECT id, 'Başlangıç', 1 FROM projects WHERE id NOT IN (SELECT project_id FROM visits)"
+    )
+    # Eski arayüz ikinci bir ziyaret oluşturamıyordu; yine de varsa kodları birbirinden ayrı olsun
+    conn.exec_driver_sql("UPDATE visits SET code = 'z' || id")
+    first = "id IN (SELECT MIN(id) FROM visits GROUP BY project_id)"
+    conn.exec_driver_sql(f"UPDATE visits SET code = 'baslangic' WHERE {first}")
+    conn.exec_driver_sql(f"UPDATE visits SET name = 'Başlangıç' WHERE name = 'Ana Form' AND {first}")
+    conn.exec_driver_sql(
+        "INSERT INTO visit_variables (visit_id, variable_id) "
+        "SELECT v.id, va.id FROM variables va JOIN sections s ON s.id = va.section_id "
+        "JOIN visits v ON v.project_id = s.project_id WHERE v.code = 'baslangic'"
+    )
+    if "is_locked" in [r[1] for r in conn.exec_driver_sql("PRAGMA table_info(cases)")]:
+        conn.exec_driver_sql(
+            "INSERT INTO visit_locks (case_id, visit_id, locked_at) SELECT c.id, v.id, CURRENT_TIMESTAMP "
+            "FROM cases c JOIN visits v ON v.project_id = c.project_id WHERE c.is_locked = 1 AND v.code = 'baslangic'"
+        )
 
 
 def get_db():

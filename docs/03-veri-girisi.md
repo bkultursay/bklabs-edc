@@ -1,7 +1,7 @@
 ---
 baslik: Veri girişi
 kimler: Herkes
-guncelleme: 2026-12-21
+guncelleme: 2026-12-22
 ozet: Vaka açma, bölümleri doldurma, kaydetme, uyarılar ve kilitleme.
 ---
 
@@ -26,7 +26,15 @@ Vaka formunda sol tarafta bölümler listelenir; her bölümün yanında kaç de
 | Tarih | Tarih seçiciyle seçin veya gün, ay, yıl olarak yazın. |
 | Kısa Metin | Serbest metin. Kimlik bilgisi yazmayın. |
 
-Boş bıraktığınız alan eksik veri olarak kalır; zorunlu alan yoktur.
+Zorunlu alan yoktur; boş bıraktığınız alan eksik görünmeye devam eder.
+
+### Veri yok
+
+Bir bilgi gerçekten yoksa (test yapılmamış, dosyada bulunamamış gibi) alanın altındaki **Veri yok** kutusunu işaretleyip kaydedin. Böylece alanın unutulmadığı anlaşılır ve alan tamamlanmış sayılır. Alanda değer varsa silinmeden önce onayınız istenir. İşareti kaldırınca alan yeniden açılır.
+
+### Zaman noktaları
+
+Çalışmada birden çok zaman noktası varsa formun üstünde "Başlangıç", "3. ay" gibi sekmeler görünür. Veri girmeden önce doğru sekmede olduğunuzu kontrol edin; her sekmede yalnızca o zaman noktasında toplanan alanlar vardır.
 
 ## Kaydetme
 
@@ -48,8 +56,10 @@ Her kayıt yalnızca o bölümü kapsar. Başka bir bölüme geçmeden önce kay
 
 Bir vakanın verisi tamamlandığında koordinatör, form sayfasındaki **Kaydı Kilitle (Tamamla)** düğmesiyle vakayı kilitler.
 
-- Kilitli vakada **kimse** veri değiştiremez.
-- Dışa aktarılabilen ve "yalnızca kilitli" analize girenler kilitli vakalardır.
+- Kilitli veriyi **kimse** değiştiremez.
+- Birden çok zaman noktası varsa her biri **ayrı ayrı** kilitlenir. Örneğin Başlangıç kilitliyken 3. ay açık kalabilir.
+- Boş alan kaldıysa kilitlemeden önce kaç alanın boş olduğu sorulur; yine de kilitlenebilir.
+- Yalnızca kilitli veriler dışa aktarılır.
 - Kilidi yalnızca koordinatör **Kilidi Aç (Düzenle)** düğmesiyle kaldırır. Düzeltme gerekiyorsa koordinatörünüzden kilidi açmasını isteyin.
 
 Araştırmacılar vakaları kilitleyemez; vakanız tamamsa koordinatörünüze bildirin.
@@ -58,4 +68,4 @@ Araştırmacılar vakaları kilitleyemez; vakanız tamamsa koordinatörünüze b
 
 - **Araştırmacı:** Kendi merkezinin vakalarını (ve kendisinin oluşturduklarını) görür ve düzenler.
 - **Merkezler Arası Görünüm açıksa:** Diğer merkezlerin vakalarını da görür, ancak yalnızca okuyabilir.
-- **Koordinatör:** Tüm vakaları görür ve yönetir.
+- **Koordinatör:** Yetkili olduğu çalışmalardaki tüm vakaları görür ve yönetir.

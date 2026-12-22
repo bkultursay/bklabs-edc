@@ -27,6 +27,8 @@ uvicorn main:app --reload
 | `permissions.py` | Yetki kuralları (master / koordinatör / araştırmacı) — tek yer |
 | `guards.py` | Sayfa girişindeki ortak kontroller (giriş, yetki, proje) |
 | `case_service.py` | Vaka oluşturma, değer doğrulama ve kaydetme kuralları |
+| `visit_service.py` | Zaman noktaları, işaretleme tablosu, ziyaret kilidi ve doluluk kuralları |
+| `export_service.py` | Dışa aktarma dosyaları (CSV, .sav, sözlük, eksik veri listesi, R betiği) |
 | `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
 | `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
@@ -35,6 +37,7 @@ uvicorn main:app --reload
 | `routers/profile.py` | Profilim |
 | `routers/protocol.py` | Protokol & Kriterler |
 | `routers/builder.py` | Form tasarımı |
+| `routers/visits.py` | Zaman Noktaları sayfası |
 | `routers/cases.py` | Vaka listesi, veri girişi, kilit |
 | `routers/export.py` | Dışa aktarma (.zip) |
 | `routers/analysis.py` | Analiz & İstatistik |

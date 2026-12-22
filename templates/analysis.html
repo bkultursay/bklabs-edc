@@ -17,6 +17,7 @@
                 <div>
                     <h2 class="text-base font-semibold text-slate-900">İstatistik & Keşifçi Veri Analizi</h2>
                     <p class="text-xs text-slate-500">{{ project.title }} — Parametrik & non-parametrik paralel analiz motoru.</p>
+                    {% if baseline_only %}<p class="text-xs text-amber-700 mt-1">Bu sayfa yalnızca "{{ baseline_only }}" verilerini kullanır.</p>{% endif %}
                 </div>
 
                 <label class="inline-flex items-center space-x-2 text-xs text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg cursor-pointer shadow-2xs">

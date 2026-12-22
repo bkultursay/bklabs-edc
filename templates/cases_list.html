@@ -63,6 +63,7 @@
                 <form method="GET" action="/project/{{ project.id }}/cases" class="flex items-center gap-2 shrink-0">
                     {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
                     {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+                    {% if multi_visit and selected_visit %}<input type="hidden" name="visit_id" value="{{ selected_visit.id }}">{% endif %}
                     <label for="site-filter" class="text-slate-500 font-medium">Merkez:</label>
                     <select id="site-filter" name="site_id" onchange="this.form.submit()"
                         class="px-2.5 py-1.5 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#377eb8] min-w-[180px]">
@@ -117,7 +118,7 @@
                     </span>
                 </div>
 
-                {% if user.role == 'admin' and stats.locked_cases > 0 %}
+                {% if user.role == 'admin' and any_locked %}
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="submitExport('selected')"
                         class="px-2.5 py-1 border border-slate-300 bg-white rounded text-slate-700 hover:bg-slate-50 font-medium">
@@ -136,6 +137,13 @@
                 {% if selected_site_id %}<input type="hidden" name="site_id" value="{{ selected_site_id }}">{% endif %}
                 <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara..." aria-label="Vaka kodu ara"
                     class="px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-56">
+                {% if multi_visit %}
+                <select name="visit_id" onchange="this.form.submit()" aria-label="Zaman noktası"
+                    class="px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                    <option value="">Tüm zaman noktaları</option>
+                    {% for v in visits %}<option value="{{ v.id }}" {% if selected_visit and selected_visit.id == v.id %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+                </select>
+                {% endif %}
                 <select name="status" onchange="this.form.submit()" aria-label="Durum filtresi"
                     class="px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
                     <option value="">Tüm durumlar</option>
@@ -164,8 +172,8 @@
                                 {% endif %}
                                 <th class="py-2.5 px-4 whitespace-nowrap">Vaka Kodu</th>
                                 <th class="py-2.5 px-3 whitespace-nowrap">Merkez</th>
-                                {% for sec in project.sections %}
-                                <th class="py-2.5 px-3 text-center whitespace-nowrap">{{ sec.title }}</th>
+                                {% for col in columns %}
+                                <th class="py-2.5 px-3 text-center whitespace-nowrap">{{ col.title }}</th>
                                 {% endfor %}
                                 <th class="py-2.5 px-4 text-right whitespace-nowrap">Durum</th>
                             </tr>
@@ -176,7 +184,7 @@
                             <tr class="hover:bg-slate-50/70 transition">
                                 {% if user.role == 'admin' %}
                                 <td class="py-2.5 px-3 text-center">
-                                    {% if c.is_locked %}
+                                    {% if item.exportable %}
                                     <input type="checkbox" name="case_ids" value="{{ c.id }}" class="locked-checkbox rounded text-[#377eb8]">
                                     {% else %}
                                     <span class="text-slate-300">—</span>
@@ -192,10 +200,10 @@
                                 <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                                     {{ c.site.name if c.site else (c.center or '—') }}
                                 </td>
-                                {% for cell in item.section_cells %}
+                                {% for cell in item.cells %}
                                 <td class="py-2.5 px-3 text-center">
-                                    <a href="/project/{{ project.id }}/cases/{{ c.id }}?section_id={{ cell.section_id }}"
-                                        title="{{ cell.section_title }}: {{ cell.filled }}/{{ cell.total }}"
+                                    <a href="/project/{{ project.id }}/cases/{{ c.id }}?{{ cell.qs }}"
+                                        title="{{ cell.title }}: {{ cell.filled }}/{{ cell.total }}{% if cell.locked %} (kilitli){% endif %}"
                                         class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded hover:bg-slate-100 transition">
                                         {% if cell.status == 'complete' %}
                                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
@@ -205,13 +213,18 @@
                                         <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
                                         {% endif %}
                                         <span class="text-[10px] text-slate-400 font-mono">{{ cell.filled }}/{{ cell.total }}</span>
+                                        {% if cell.locked %}<i data-lucide="lock" class="w-3 h-3 text-[#e43631]"></i>{% endif %}
                                     </a>
                                 </td>
                                 {% endfor %}
                                 <td class="py-2.5 px-4 text-right whitespace-nowrap">
-                                    {% if c.is_locked %}
+                                    {% if item.lock_state == 'locked' %}
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-[#e43631] border border-red-200 text-[11px] font-medium">
                                         <i data-lucide="lock" class="w-3 h-3"></i> Kilitli
+                                    </span>
+                                    {% elif item.lock_state == 'partial' %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-medium">
+                                        <i data-lucide="lock" class="w-3 h-3"></i> {{ item.locked_count }}/{{ visits|length }} kilitli
                                     </span>
                                     {% else %}
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">
@@ -233,7 +246,7 @@
             </form>
 
             {% if pages > 1 %}
-            {% set qs = '&site_id=' ~ (selected_site_id or '') ~ '&q=' ~ (q|urlencode) ~ '&status=' ~ (status or '') %}
+            {% set qs = '&site_id=' ~ (selected_site_id or '') ~ '&q=' ~ (q|urlencode) ~ '&status=' ~ (status or '') ~ ('&visit_id=' ~ selected_visit.id if multi_visit and selected_visit else '') %}
             <nav class="flex items-center justify-between text-xs text-slate-600" aria-label="Sayfalama">
                 <span>Sayfa {{ page }} / {{ pages }} &middot; sayfa başına {{ per_page }} vaka</span>
                 <div class="flex items-center gap-2">

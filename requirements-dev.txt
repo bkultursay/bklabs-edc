@@ -59,11 +59,16 @@ markupsafe==3.0.4
     # via
     #   -c requirements.txt
     #   jinja2
+narwhals==2.31.0
+    # via
+    #   -c requirements.txt
+    #   pyreadstat
 numpy==2.5.5
     # via
     #   -c requirements.txt
     #   -r requirements.in
     #   pandas
+    #   pyreadstat
     #   scipy
 packaging==26.4
     # via pytest
@@ -87,6 +92,10 @@ pydantic-core==2.50.5
     #   pydantic
 pygments==2.21.0
     # via pytest
+pyreadstat==1.3.9
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 pytest==9.2.0
     # via -r requirements-dev.in
 python-dateutil==4.0.0

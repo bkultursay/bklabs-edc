@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Zaman Noktaları - {{ project.title }}{% endblock %}
+{% block body %}
+<body class="min-h-screen flex text-slate-800">
+    {% set active_nav = 'visits' %}
+{% include '_project_sidebar.html' %}
+
+    <main id="main-content" class="flex-1 p-6 overflow-y-auto min-w-0">
+        <div class="max-w-6xl mx-auto space-y-5">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900">Zaman Noktaları: {{ project.title }}</h2>
+                <p class="text-xs text-slate-500">Hastadan tekrar veri toplanan zamanları ekleyin (3. ay, 6. ay, final gibi), sonra hangi değişkenin hangisinde yeniden girileceğini işaretleyin.</p>
+            </div>
+
+            {% if error %}
+            <div role="alert" class="px-3.5 py-2 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">{{ error }}</div>
+            {% elif saved %}
+            <div role="status" class="px-3.5 py-2 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Tablo kaydedildi.</div>
+            {% endif %}
+
+            <!-- Zaman noktası listesi -->
+            <section class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
+                <div class="divide-y divide-slate-100">
+                    {% for v in project.visits %}
+                    <div class="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                        <form action="/project/{{ project.id }}/visits/{{ v.id }}/edit" method="POST" class="flex flex-wrap items-center gap-2">
+                            <input type="text" name="name" value="{{ v.name }}" required maxlength="60" aria-label="Ad"
+                                class="w-56 px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
+                            <input type="text" name="code" value="{{ v.code }}" required maxlength="20" pattern="[a-z0-9][a-z0-9_]*" aria-label="Kısa kod"
+                                title="Dışa aktarılan sütun adlarının sonuna eklenir. Küçük İngilizce harf, rakam ve alt çizgi kullanın."
+                                class="w-32 px-2.5 py-1.5 font-mono border border-slate-300 rounded bg-slate-50 focus:outline-none focus:border-[#377eb8]">
+                            <button type="submit" class="text-slate-600 hover:text-[#377eb8] font-medium">Adı kaydet</button>
+                        </form>
+                        <span class="text-slate-400">{{ plan[v.id]|length }} değişken</span>
+                        <div class="ml-auto flex items-center gap-3">
+                            {% if loop.first %}
+                            <span class="text-slate-400">İlk zaman noktası; yeni değişkenler buraya eklenir</span>
+                            {% else %}
+                            {% if loop.index > 2 %}
+                            <form action="/project/{{ project.id }}/visits/{{ v.id }}/move" method="POST"><input type="hidden" name="direction" value="up"><button type="submit" class="text-slate-500 hover:text-slate-800" title="Yukarı taşı" aria-label="{{ v.name }} yukarı taşı">&uarr;</button></form>
+                            {% endif %}
+                            {% if not loop.last %}
+                            <form action="/project/{{ project.id }}/visits/{{ v.id }}/move" method="POST"><input type="hidden" name="direction" value="down"><button type="submit" class="text-slate-500 hover:text-slate-800" title="Aşağı taşı" aria-label="{{ v.name }} aşağı taşı">&darr;</button></form>
+                            {% endif %}
+                            <form action="/project/{{ project.id }}/visits/{{ v.id }}/delete" method="POST" data-name="{{ v.name }}"
+                                onsubmit="return confirm(this.dataset.name + ' silinsin mi?');">
+                                <button type="submit" class="text-slate-400 hover:text-[#e43631]">Sil</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <form action="/project/{{ project.id }}/visits/create" method="POST" class="flex flex-wrap items-center gap-2 px-4 py-3 bg-slate-50 border-t border-slate-200">
+                    <input type="text" name="name" placeholder="Yeni zaman noktası (örn: 3. ay)" required maxlength="60" aria-label="Yeni zaman noktası adı"
+                        class="w-56 px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                    <input type="text" name="code" placeholder="kısa kod (ay3)" maxlength="20" pattern="[a-z0-9][a-z0-9_]*" aria-label="Kısa kod (isteğe bağlı)"
+                        title="İsteğe bağlı. Dışa aktarılan sütun adlarının sonuna eklenir: kreatinin_ay3"
+                        class="w-32 px-2.5 py-1.5 font-mono border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                    <button type="submit" class="inline-flex items-center px-3 py-1.5 btn-primary text-white font-medium rounded transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5 mr-1"></i><span>Zaman Noktası Ekle</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- İşaretleme tablosu -->
+            {% if not has_variables %}
+            <div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-xs text-slate-500">
+                Önce <a href="/project/{{ project.id }}/builder" class="text-[#377eb8] hover:underline">Form Tasarımı</a> sayfasında değişkenleri ekleyin.
+            </div>
+            {% elif project.visits|length == 1 %}
+            <div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-xs text-slate-500">
+                Bu çalışmada tek zaman noktası var; tüm değişkenler bir kez girilir. Tekrarlı ölçüm için yukarıdan zaman noktası ekleyin.
+            </div>
+            {% else %}
+            <form id="schedule-form" action="/project/{{ project.id }}/visits/schedule" method="POST" class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                <th class="py-2.5 px-4 font-medium">Değişken</th>
+                                {% for v in project.visits %}
+                                <th class="py-2.5 px-3 text-center font-medium whitespace-nowrap">{{ v.name }}<input type="hidden" name="shown_visits" value="{{ v.id }}"></th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        {% for sec in project.sections if sec.variables %}
+                        <tbody class="divide-y divide-slate-100 border-b border-slate-200">
+                            <tr class="bg-slate-50/60">
+                                <th scope="rowgroup" class="py-2 px-4 font-semibold text-slate-800">{{ sec.title }}</th>
+                                {% for v in project.visits %}
+                                <td class="py-2 px-3 text-center"><button type="button" onclick="toggleGroup({{ sec.id }}, {{ v.id }})" class="text-[11px] text-[#377eb8] hover:underline whitespace-nowrap" aria-label="{{ sec.title }}, {{ v.name }}: tümünü seç veya kaldır">tümü</button></td>
+                                {% endfor %}
+                            </tr>
+                            {% for var in sec.variables %}
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="py-2 px-4 pl-7">{{ var.label }} <span class="font-mono text-[11px] text-slate-400 ml-1">{{ var.var_name }}</span><input type="hidden" name="shown_vars" value="{{ var.id }}"></td>
+                                {% for v in project.visits %}
+                                {% set has_data = (v.id, var.id) in data_cells %}
+                                <td class="py-2 px-3 text-center">
+                                    <input type="checkbox" name="cell" value="{{ v.id }}:{{ var.id }}" data-group="{{ sec.id }}-{{ v.id }}"
+                                        aria-label="{{ var.label }}, {{ v.name }}"
+                                        {% if var.id in plan[v.id] %}checked{% endif %}
+                                        {% if has_data %}disabled title="Veri girilmiş; işareti kaldırılamaz"{% endif %}
+                                        class="w-4 h-4 rounded border-slate-300 text-[#377eb8] disabled:opacity-50">
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% endfor %}
+                    </table>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-t border-slate-200">
+                    <span class="text-slate-500">Soluk işaretler: veri girilmiş, kaldırılamaz.</span>
+                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded transition">Tabloyu Kaydet</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </main>
+
+    <script>
+        let scheduleDirty = false;
+        const scheduleForm = document.getElementById("schedule-form");
+        if (scheduleForm) {
+            scheduleForm.addEventListener("change", () => { scheduleDirty = true; });
+            scheduleForm.addEventListener("submit", () => { scheduleDirty = false; });
+        }
+        function toggleGroup(section, visit) {
+            const boxes = [...document.querySelectorAll(`[data-group="${section}-${visit}"]:not(:disabled)`)];
+            const turnOn = boxes.some(b => !b.checked);
+            boxes.forEach(b => { b.checked = turnOn; });
+            if (boxes.length) scheduleDirty = true;
+        }
+        window.addEventListener("beforeunload", e => {
+            if (scheduleDirty) { e.preventDefault(); e.returnValue = ""; }
+        });
+        lucide.createIcons();
+    </script>
+</body>
+{% endblock %}

@@ -46,7 +46,7 @@ Bir bölümü seçip sol paneldeki alanları doldurun:
 | Alan | Açıklama |
 |---|---|
 | Form Etiketi | Veri giriş ekranında görünen ad. |
-| Değişken Kodu | Dışa aktarılan dosyadaki sütun adı. Küçük harfle başlamalı; yalnızca İngilizce küçük harf, rakam ve alt çizgi (`_`) içermeli; en fazla 64 karakter olmalıdır. Projede benzersizdir. `record_id`, `case_code`, `entered_by` ve `created_at` ayrılmıştır. |
+| Değişken Kodu | Dışa aktarılan dosyadaki sütun adı. Küçük harfle başlamalı; yalnızca İngilizce küçük harf, rakam ve alt çizgi (`_`) içermeli; en fazla 64 karakter olmalıdır. Projede benzersizdir. `record_id`, `case_code`, `entered_by`, `created_at`, `visit_order`, `visit_code` ve `visit_name` ayrılmıştır. |
 | Değişken Tipi | Sayısal, Tek Seçim, Tarih, Kısa Metin. |
 | Birim | İsteğe bağlı (mmHg, mg/dL gibi). Yalnızca sayısal değişkenlerde anlamlıdır. |
 | Min / Max Uyarı Sınırı | İsteğe bağlı. Sınır dışı değer girilince uyarı çıkar; araştırmacı değeri kontrol ettiğini onaylayarak yine de kaydedebilir. |
@@ -63,6 +63,18 @@ Bir bölümü seçip sol paneldeki alanları doldurun:
 - Hiç veri girilmemiş bir değişken **Sil** ile tamamen silinir.
 - Verisi girilmiş bir değişken silinmez, **arşivlenir**: veriler saklanır, ancak değişken formda, analizde ve dışa aktarmada görünmez. Arşivlenenler sayfanın altındaki **Arşivlenen Değişkenler** listesinde durur ve **Geri Yükle** ile geri getirilir.
 - Bölüm silindiğinde aynı kural uygulanır: içinde verisi olan değişkenler varsa bölüm de arşivlenir.
+
+### Zaman noktaları (tekrarlı ölçüm)
+
+Aynı hastadan belirli zamanlarda tekrar veri topluyorsanız proje sol menüsündeki **Zaman Noktaları** sayfasını kullanın. Tek seferlik veri toplayan çalışmalarda bu sayfaya hiç dokunmanız gerekmez.
+
+1. Her çalışma **Başlangıç** ile gelir. "3. ay", "6. ay", "Final" gibi zaman noktalarını ekleyin. Tarih veya gün girilmez, gecikme hesaplanmaz.
+2. **Kısa kod** isteğe bağlıdır ve dışa aktarılan sütun adlarının sonuna eklenir: `ay3` yazarsanız `kreatinin_ay3` olur.
+3. Alttaki tabloda her değişken için hangi zaman noktalarında veri girileceğini işaretleyip **Tabloyu Kaydet** deyin. **tümü** bağlantısı bölümün tamamını seçer.
+
+- Yeni zaman noktası boş gelir ve en az bir değişken işaretlenene kadar vaka formunda görünmez.
+- Form tasarımında sonradan eklenen değişken yalnızca Başlangıç'a eklenir; diğerlerini siz işaretlersiniz.
+- Veri girilmiş bir işaret kaldırılamaz (soluk görünür); verisi veya kilidi olan zaman noktası silinemez. Başlangıç silinemez ama adı değiştirilebilir.
 
 ## 4. Araştırmacıları davet edin
 

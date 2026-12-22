@@ -72,7 +72,7 @@
                                 <div class="text-slate-800">{{ r.user_name or '—' }}</div>
                                 <div class="text-[10px] text-slate-400">{{ r.user_username or '' }}{% if r.site_name %} &middot; {{ r.site_name }}{% endif %}</div>
                             </td>
-                            <td class="py-2 px-3 font-mono">{{ r.case_code or '—' }}</td>
+                            <td class="py-2 px-3 font-mono">{{ r.case_code or '—' }}{% if r.visit_name %}<div class="text-[10px] text-slate-400 font-sans">{{ r.visit_name }}</div>{% endif %}</td>
                             <td class="py-2 px-3 whitespace-nowrap">{{ row.event_label }}{% if r.detail %}<div class="text-[10px] text-amber-700 whitespace-normal max-w-[16rem]">{{ r.detail }}</div>{% endif %}</td>
                             <td class="py-2 px-3">{% if r.variable_label %}{{ r.variable_label }}<div class="text-[10px] text-slate-400 font-mono">{{ r.variable_code }}</div>{% else %}—{% endif %}</td>
                             <td class="py-2 px-3 text-slate-500 break-words max-w-[14rem]">{{ r.old_value if r.old_value is not none else '—' }}</td>

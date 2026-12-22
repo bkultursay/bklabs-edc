@@ -126,8 +126,7 @@ def create_project(
     db.commit()
     db.refresh(new_project)
 
-    default_visit = models.Visit(project_id=new_project.id, name="Ana Form", order_index=1)
-    db.add(default_visit)
+    db.add(models.Visit(project_id=new_project.id, name="Başlangıç", code="baslangic", order_index=1))
     db.commit()
 
     return RedirectResponse(url="/dashboard", status_code=303)

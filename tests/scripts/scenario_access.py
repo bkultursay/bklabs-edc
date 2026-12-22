@@ -31,7 +31,7 @@ m.post(f'/project/{gizli}/cases/create',data={'case_code':'gizlivaka'})
 m.post(f'/project/{gizli}/cases/create',data={'case_code':'gizlivaka2'})
 case,locked=q(lambda db:[c.id for c in db.query(models.Case).order_by(models.Case.id)])
 m.post(f'/project/{gizli}/cases/{locked}/toggle-lock')   # dışa aktarma yalnızca kilitli vakada çalışır
-ok(q(lambda db:db.get(models.Case,locked).is_locked and not db.get(models.Case,case).is_locked),'biri açık biri kilitli iki vaka var')
+ok(q(lambda db:db.get(models.Case,locked).locks and not db.get(models.Case,case).locks),'biri açık biri kilitli iki vaka var')
 def register(name,role):
     m.post('/invites/create',data={'project_id':diger,'site_id':sid,'email':'','role':role})
     tok=q(lambda db:db.query(models.InviteToken).order_by(models.InviteToken.id.desc()).first().token)
@@ -40,9 +40,11 @@ def register(name,role):
 koord=register('koord','coordinator'); aras=register('aras','researcher')
 ok(koord.get('/dashboard').status_code==200 and aras.get('/dashboard').status_code==200 and var and case and sec,'hazırlık tamam')
 
-ids={'project_id':gizli,'section_id':sec,'var_id':var,'case_id':case,'site_id':sid,'user_id':q(lambda db:db.query(models.User).filter_by(username='aras').first().id),'slug':'baslarken'}
+m.post(f'/project/{gizli}/visits/create',data={'name':'3. ay'}); m.post(f'/project/{gizli}/visits/create',data={'name':'6. ay'})
+vis=q(lambda db:db.query(models.Visit).filter_by(project_id=gizli,name='3. ay').first().id); base=q(lambda db:db.query(models.Visit).filter_by(project_id=gizli).order_by(models.Visit.id).first().id)
+ids={'project_id':gizli,'visit_id':vis,'section_id':sec,'var_id':var,'case_id':case,'site_id':sid,'user_id':q(lambda db:db.query(models.User).filter_by(username='aras').first().id),'slug':'baslarken'}
 # Her alanı dolduran ortak form: istek, eksik alan yüzünden değil yetki yüzünden reddedilmeli
-form={'title':'SIZMA','name':'SIZMA','label':'SIZMA','var_name':'sizma','var_type':'numeric','display_style':'radio','unit':'','min_val':'','max_val':'','direction':'down','case_code':'sizma',
+form={'visit_id':str(base),'code':'sizma','cell':[f'{base}:{var}',f'{vis}:{var}'],'shown_visits':[str(vis)],'shown_vars':[str(var)],'title':'SIZMA','name':'SIZMA','label':'SIZMA','var_name':'sizma','var_type':'numeric','display_style':'radio','unit':'','min_val':'','max_val':'','direction':'down','case_code':'sizma',
       'summary':'SIZMA','inclusion':'','exclusion':'','section_id':str(sec),'role':'coordinator','project_id':str(gizli),'site_id':str(sid),'email':'s@x.com','case_ids':str(locked),'var_crea':'9','crea':'9',
       'full_name':'SIZMA','username':'sizma','phone':'','user_ids':str(ids['user_id']),'current_password':'x','new_password':'x','confirm_password':'x'}
 routes=[(r.path,meth) for r in main.app.routes if isinstance(r,APIRoute) for meth in r.methods if meth!='HEAD']
@@ -69,6 +71,16 @@ for who,c in (('yetkisiz koordinatör',koord),('yetkisiz araştırmacı',aras)):
         if r.status_code not in (303,401,403,404) or 'GizliProje' in r.text or 'gizlivaka' in r.text: leaks.append((meth,path,r.status_code))
     ok(not leaks,f'{who}: başka projenin hiçbir adresi açılmıyor {leaks}')
     after=snapshot(); ok(after==before,f'{who}: başka projede hiçbir veri değişmiyor {[k for k in after if after[k]!=before[k]]}')
+# projenin ÜYESİ olan araştırmacı yalnızca aşağıdaki adresleri kullanabilir; yeni eklenen her adres varsayılan olarak yönetim sayılır
+MEMBER={'/project/{project_id}/protocol','/project/{project_id}/protocol/image','/project/{project_id}/cases','/project/{project_id}/cases/create','/project/{project_id}/cases/{case_id}',
+        '/project/{project_id}/cases/{case_id}/save','/project/{project_id}/analysis','/project/{project_id}/analysis/data'}
+with database.SessionLocal() as db: db.add(models.ProjectMember(project_id=gizli,user_id=ids['user_id'])); db.commit()
+ok(aras.get(f'/project/{gizli}/cases').status_code==200,'üye araştırmacı çalışmaya girer'); before=snapshot(); leaks=[]
+for path,meth in proj:
+    if path not in MEMBER:
+        r=call(aras,path,meth)
+        if r.status_code!=303 or r.headers['location']!='/dashboard': leaks.append((meth,path,r.status_code))
+ok(not leaks,f'üye araştırmacı yönetim adreslerinin hiçbirine giremez {leaks}'); ok(snapshot()==before,'üye araştırmacı yönetim adresleriyle veri değiştiremez')
 r=call(m,'/project/{project_id}/export','POST'); ok(r.status_code==200 and 'zip' in r.headers.get('content-type',''),'aynı dışa aktarma isteği yetkili kişide dosya veriyor (kontrol)')
 # kontrol: aynı tarama yetkili kişide gerçekten etki ediyor (test boşa çalışmıyor)
 r=call(m,'/project/{project_id}/sections/create','POST'); ok(snapshot()!=before,'aynı istek yetkili kişide veri değiştiriyor (kontrol)')

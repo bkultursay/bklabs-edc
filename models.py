@@ -85,7 +85,7 @@ class Project(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
-    is_longitudinal = Column(Boolean, default=False)  # tekrarlı ölçüm hazır olana kadar ekranda gösterilmez
+    is_longitudinal = Column(Boolean, default=False)  # artık kullanılmıyor: birden çok zaman noktası varsa çalışma zaten tekrarlı ölçümdür
     allow_peer_view = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -98,7 +98,9 @@ class Project(Base):
     protocol_image_version = Column(Integer, default=0)
 
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
-    visits = relationship("Visit", back_populates="project", cascade="all, delete-orphan")
+    visits = relationship(
+        "Visit", back_populates="project", cascade="all, delete-orphan", order_by="(Visit.order_index, Visit.id)"
+    )
     sections = relationship(
         "Section", back_populates="project", cascade="all, delete-orphan", order_by="Section.order_index",
         primaryjoin="and_(Project.id == Section.project_id, Section.is_archived == False)",
@@ -120,16 +122,43 @@ class ProjectMember(Base):
     __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_user"),)
 
 
-# 4. ZİYARETLER / ZAMAN NOKTALARI (LONGITUDINAL ALTYAPI)
+# 4. ZAMAN NOKTALARI (ZİYARETLER). Sıradaki ilk zaman noktası "başlangıç"tır (kurallar: visit_service.py)
 class Visit(Base):
     __tablename__ = "visits"
 
     id = Column(Integer, primary_key=True, index=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     name = Column(String, nullable=False)
+    code = Column(String, nullable=True)  # dışa aktarmada sütun eki: crea_ay3
     order_index = Column(Integer, default=1)
 
     project = relationship("Project", back_populates="visits")
+
+
+# 4.1 Hangi değişken hangi zaman noktasında toplanıyor (işaretleme tablosu)
+class VisitVariable(Base):
+    __tablename__ = "visit_variables"
+
+    id = Column(Integer, primary_key=True, index=True)
+    visit_id = Column(Integer, ForeignKey("visits.id"), nullable=False)
+    variable_id = Column(Integer, ForeignKey("variables.id"), nullable=False, index=True)
+
+    __table_args__ = (UniqueConstraint("visit_id", "variable_id", name="uq_visit_variable"),)
+
+
+# 4.2 Ziyaret bazında kilit: satır varsa o vakanın o zaman noktası kilitlidir
+class VisitLock(Base):
+    __tablename__ = "visit_locks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False)
+    visit_id = Column(Integer, ForeignKey("visits.id"), nullable=False, index=True)
+    locked_by = Column(Integer, nullable=True)
+    locked_at = Column(DateTime, default=datetime.utcnow)
+
+    case = relationship("Case", back_populates="locks")
+
+    __table_args__ = (UniqueConstraint("case_id", "visit_id", name="uq_case_visit_lock"),)
 
 
 # 5. BÖLÜMLER / SEKMELER
@@ -180,13 +209,13 @@ class Case(Base):
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     center = Column(String, nullable=True)  # Eski metin alanı (geçiş uyumluluğu için)
     site_id = Column(Integer, ForeignKey("sites.id"), nullable=True)
-    is_locked = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     project = relationship("Project", back_populates="cases")
     creator = relationship("User")
     site = relationship("Site", back_populates="cases")
     values = relationship("CaseValue", back_populates="case", cascade="all, delete-orphan")
+    locks = relationship("VisitLock", back_populates="case", cascade="all, delete-orphan")
 
     __table_args__ = (UniqueConstraint("project_id", "case_code", name="uq_project_case_code"),)
 
@@ -200,6 +229,7 @@ class CaseValue(Base):
     visit_id = Column(Integer, ForeignKey("visits.id"), nullable=False)
     variable_id = Column(Integer, ForeignKey("variables.id"), nullable=False)
     value = Column(Text, nullable=True)
+    is_missing = Column(Boolean, default=False, nullable=False, server_default="0")  # "Veri yok" denildi (value boştur)
     is_outlier_confirmed = Column(Boolean, default=False)
 
     case = relationship("Case", back_populates="values")
@@ -226,6 +256,7 @@ class AuditLog(Base):
     variable_id = Column(Integer, nullable=True)
     variable_code = Column(String, nullable=True)
     variable_label = Column(String, nullable=True)
+    visit_name = Column(String, nullable=True)      # o andaki zaman noktası adı
     event = Column(String, nullable=False, index=True)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
