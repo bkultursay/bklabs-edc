@@ -1,0 +1,6 @@
+# Geliştirme ve test bağımlılıkları (üretim bağımlılıklarını da içerir). Render üretimde yalnızca requirements.txt kurar.
+# Yeniden üretmek için: uv pip compile requirements-dev.in -o requirements-dev.txt
+-r requirements.in
+-c requirements.txt
+pytest
+httpx

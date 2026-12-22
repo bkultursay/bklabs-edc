@@ -1,0 +1,54 @@
+# Geliştirme notları
+
+## Gereksinimler
+- **Python 3.12** (`.python-version` dosyasında yazılıdır; yerel, GitHub Actions ve Render aynı sürümü kullanır).
+
+## Yerel kurulum (macOS)
+```bash
+# Python 3.12 yoksa (biri yeterli):
+brew install python@3.12        # veya: pyenv install 3.12 && pyenv local 3.12
+
+cd klinik_edc
+rm -rf venv                     # eski venv (Python 3.8) silinir
+python3.12 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements-dev.txt   # üretim + test bağımlılıkları, hepsi sabit sürüm
+
+export ADMIN_PASSWORD=...  SECRET_KEY=...   # veya .env ile
+uvicorn main:app --reload
+```
+
+## Testler
+```bash
+python -m pytest -q            # ~20 sn
+python -m pytest -q -k audit   # yalnızca denetim izi senaryosu
+```
+- `tests/scripts/scenario_*.py`: uygulamayı gerçek kullanıcı gibi kullanan senaryolar (giriş, yetkiler, merkez izolasyonu,
+  kilitleme, form tasarımı, analiz, dışa aktarma, yardım sayfaları, denetim izi). Her biri uygulamanın temiz bir kopyasında
+  ve geçici veritabanıyla çalışır; gerçek `edc.db` dosyasına dokunulmaz.
+- `tests/test_hygiene.py`: dış kaynaklı betik yok, bağımlılıklar sabit, Python sürümü tutarlı.
+- GitHub'a her push'ta `.github/workflows/tests.yml` aynı testleri çalıştırır.
+
+## Bağımlılıkları güncelleme
+`requirements.in` doğrudan bağımlılıkları, `requirements.txt` bunlardan üretilen **sabit** sürümleri tutar.
+Sürüm güncellemek için (örnek: `uv` kurulu olmalı: `pip install uv`):
+```bash
+uv pip compile requirements.in --python 3.12 -o requirements.txt --no-header
+uv pip compile requirements-dev.in --python 3.12 -o requirements-dev.txt --no-header
+python -m pytest -q            # güncellemeden sonra testler geçmeli
+```
+
+## Dış JavaScript kütüphaneleri
+`static/vendor/` altındadır (htmx, lucide, plotly); sürüm dosya adındadır ve internetten yüklenmez. Güncellemek için yeni sürümü
+indirip dosya adını ve şablonlardaki bağlantıyı değiştirin. (`tests/test_hygiene.py` dış `<script>` kaynağına izin vermez.)
+
+## Tailwind CSS
+Şablonlarda yeni sınıf kullanınca derleyin:
+```bash
+npx tailwindcss@3 -c tailwind.config.js -i static/src/tw.css -o static/css/app.css --minify
+```
+
+## Render
+- Build: `pip install -r requirements.txt` — Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- Ortam değişkenleri: `PYTHON_VERSION=3.12`, `SECRET_KEY`, `ADMIN_PASSWORD`, `DEMO_MODE` (demo için `1`).

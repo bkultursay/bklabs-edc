@@ -8,3 +8,5 @@ venv/
 .venv/
 node_modules/
 EOF
+.DS_Store
+.pytest_cache/

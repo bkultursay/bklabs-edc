@@ -1,0 +1,13 @@
+# Doğrudan bağımlılıklar. Sabit sürümler requirements.txt dosyasındadır (bu dosyadan üretilir).
+fastapi<0.130.0
+starlette<1.0.0
+uvicorn
+SQLAlchemy>=2.0,<2.1
+Jinja2
+python-multipart
+itsdangerous
+passlib
+pandas
+numpy
+scipy
+markdown

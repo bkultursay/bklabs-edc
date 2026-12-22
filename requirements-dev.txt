@@ -1,0 +1,135 @@
+annotated-doc==0.0.7
+    # via
+    #   -c requirements.txt
+    #   fastapi
+annotated-types==0.8.0
+    # via
+    #   -c requirements.txt
+    #   pydantic
+anyio==4.16.0
+    # via
+    #   -c requirements.txt
+    #   httpx
+    #   starlette
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+click==8.5.1
+    # via
+    #   -c requirements.txt
+    #   uvicorn
+fastapi==0.129.2
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+greenlet==3.5.6
+    # via
+    #   -c requirements.txt
+    #   sqlalchemy
+h11==0.16.0
+    # via
+    #   -c requirements.txt
+    #   httpcore
+    #   uvicorn
+httpcore==1.0.9
+    # via httpx
+httpx==0.29.0
+    # via -r requirements-dev.in
+idna==3.22
+    # via
+    #   -c requirements.txt
+    #   anyio
+    #   httpx
+iniconfig==2.3.1
+    # via pytest
+itsdangerous==2.2.0
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+jinja2==3.1.6
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+markdown==3.11.4
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+markupsafe==3.0.4
+    # via
+    #   -c requirements.txt
+    #   jinja2
+numpy==2.5.5
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+    #   pandas
+    #   scipy
+packaging==26.4
+    # via pytest
+pandas==3.1.2
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+passlib==1.9.6
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+pluggy==1.7.0
+    # via pytest
+pydantic==2.14.4
+    # via
+    #   -c requirements.txt
+    #   fastapi
+pydantic-core==2.50.5
+    # via
+    #   -c requirements.txt
+    #   pydantic
+pygments==2.21.0
+    # via pytest
+pytest==9.2.0
+    # via -r requirements-dev.in
+python-dateutil==4.0.0
+    # via
+    #   -c requirements.txt
+    #   pandas
+python-multipart==0.0.37
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+scipy==1.18.1
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+sqlalchemy==2.0.59
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+starlette==0.52.1
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
+    #   fastapi
+typing-extensions==4.16.0
+    # via
+    #   -c requirements.txt
+    #   anyio
+    #   fastapi
+    #   pydantic
+    #   pydantic-core
+    #   sqlalchemy
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   -c requirements.txt
+    #   fastapi
+    #   pydantic
+tzdata==2026.6
+    # via
+    #   -c requirements.txt
+    #   python-dateutil
+uvicorn==0.58.0
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
