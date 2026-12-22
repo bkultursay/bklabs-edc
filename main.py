@@ -57,7 +57,11 @@ class SafeStaticFiles(StaticFiles):
             raise HTTPException(status_code=404)
         response = await super().get_response(path, scope)
         # Her istekte sunucuya sor (ETag ile 304 döner); dağıtımdan sonra eski CSS/JS'in önbellekte kalmasını engeller.
-        response.headers["Cache-Control"] = "no-cache"
+        if path.replace("\\", "/").lstrip("/").startswith("vendor/"):
+            # Sürüm dosya adında olduğu için (htmx-2.0.4.min.js) bu dosyalar değişmez; uzun süre önbelleğe alınabilir.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
 
