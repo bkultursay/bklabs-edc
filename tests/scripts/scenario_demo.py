@@ -45,7 +45,7 @@ leak=[]; bad=[]
 for role in demo.ROLES:
     z=client(); z.post('/demo/start',data={'role':role})
     for path,x in routes:
-        r=z.request(x,path.format(project_id=1,case_id=1,section_id=1,var_id=1,user_id=1,site_id=1,visit_id=1,slug='baslarken'),**({} if x=='GET' else {'data':F}))
+        r=z.request(x,path.format(project_id=1,case_id=1,section_id=1,var_id=1,user_id=1,site_id=1,visit_id=1,slug='baslarken',kind='docx'),**({} if x=='GET' else {'data':F}))
         if r.status_code>=500: bad.append((role,path,r.status_code))
         if 'session_token' in ' '.join(r.headers.get_list('set-cookie')) or 'ASILPROJE' in r.text or 'asilvaka' in r.text: leak.append((role,path))
 ok(not leak,f'demodaki hiçbir yanıt asıl oturum çerezi veya asıl veri içermez {leak}'); ok(not bad,f'demoda hiçbir adres 500 vermez {bad}')
@@ -73,13 +73,13 @@ old=demo.Area('a'*32,'admin',time.time()-demo.LIFETIME-5); ok(demo.from_token(de
 
 # --- örnek çalışma
 s=client(); s.post('/demo/start',data={'role':'koordinator'}); spec=demo_seed.load_definition()
-ok(inside(s,lambda db:db.query(models.Case).count())==20 and inside(s,lambda db:db.query(models.Variable).count())==15,'20 vaka, 15 değişken')
+ok(inside(s,lambda db:db.query(models.Case).filter_by(project_id=1).count())==20 and inside(s,lambda db:db.query(models.Variable).join(models.Section).filter(models.Section.project_id==1).count())==15,'20 vaka, 15 değişken'); ok(inside(s,lambda db:db.query(models.Case).filter_by(project_id=3).count())==200,'takip çalışması: 200 vaka')
 def miss(db): return [(v.is_missing) for v in db.query(models.CaseValue).join(models.Case).filter(models.Case.case_code=='demo-a-003',models.CaseValue.is_missing==True)]
 ok(len(inside(s,miss))==2,'demo-a-003: iki "Veri yok"')
 t=re.sub(r'\s+',' ',s.get('/project/1/cases').text); ok('1/2 kilitli' in t and t.count('> Kilitli </span>')==17,'17 kilitli, kısmen kilitli ve açık vakalar listede')
 p=s.get('/project/1/protocol').text; ok('sentetik veriler' in p and '10.1093/eschf/xvag247' in p and 'uydurma' not in p,'protokol sayfasında sentetik veri notu ve atıf')
 ok('uydurma' not in s.get('/tur').text+json.dumps(demo_tour.STEPS,ensure_ascii=False),'"uydurma" sözcüğü geçmez')
-j=s.get('/project/1/analysis/data',params={'mode':'group','group_var_id':7,'target_var_id':8}).json(); ok('error' not in j,'analizde grup karşılaştırması çalışır')
+ok(s.get('/project/3/analysis').status_code==200 and s.get('/project/3/protocol').text.count('sentetik') and 'uydurma' not in s.get('/project/3/protocol').text,'takip çalışmasında analiz açılır (hesaplar: scenario_analysis.py)')
 z=zipfile.ZipFile(io.BytesIO(s.post('/project/1/export',data={'export_mode':'all'}).content)); ok('dataset_long.sav' in z.namelist() and len(z.read('dataset_raw.csv').decode().strip().splitlines())==20,'dışa aktarma çalışır (19 kilitli vaka)')
 r=client(); r.post('/demo/start',data={'role':'arastirmaci'}); t=r.get('/project/1/cases').text; ok('demo-a-001' in t and 'demo-b-001' not in t,'araştırmacı yalnızca kendi merkezini görür')
 
@@ -103,7 +103,7 @@ def ids(db):
 I=demo_tour.IDS; ok(inside(s,ids)==(I['kreatinin'],I['lab'],I['eko'],[I['a001'],I['a002'],I['a004']]),'tur kimlikleri örnek çalışmayla uyuşur')
 
 # --- baştan başlat, rol kurtarma, sınırlar
-s.post('/project/1/cases/create',data={'case_code':'gecici'}); eski=area(s); s.post('/demo/reset'); ok(area(s).id!=eski.id and not os.path.exists(eski.path) and inside(s,lambda db:db.query(models.Case).count())==20 and area(s).role=='koordinator','baştan başlat temiz örnek açar, eskisi silinir')
+s.post('/project/1/cases/create',data={'case_code':'gecici'}); eski=area(s); s.post('/demo/reset'); ok(area(s).id!=eski.id and not os.path.exists(eski.path) and inside(s,lambda db:db.query(models.Case).count())==220 and area(s).role=='koordinator','baştan başlat temiz örnek açar, eskisi silinir')
 s.post('/demo/start',data={'role':'admin'}); kid=inside(s,lambda db:db.query(models.User).filter_by(username='demo-koordinator').first().id); s.post(f'/users/{kid}/deactivate'); s.post('/demo/start',data={'role':'koordinator'}); ok(s.get('/project/1/builder').status_code==200,'pasife alınan demo rolüne yeniden geçilebilir')
 demo.MAX_BYTES=1; r=s.post('/project/1/cases/create',data={'case_code':'x'}); ok(r.status_code==413,'alan büyüklük sınırı'); demo.MAX_BYTES=15*1024*1024
 n=len([f for f in os.listdir(demo._DIR) if f.endswith('.db')])-1; demo.MAX_AREAS=n; x=client(); r=x.post('/demo/start',data={'role':'admin'}); ok('full=1' in r.headers['location'] and 'kullanımda' in x.get('/tur?full=1').text,'yer yoksa ve hepsi kullanılıyorsa bekletir')

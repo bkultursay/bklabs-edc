@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload, Session
 
+import audit
 import database
 import models
 from guards import current_user, managed_project, master_user
@@ -26,7 +27,7 @@ def dashboard(
 ):
     project_loaders = (
         selectinload(models.Project.sections).selectinload(models.Section.variables),
-        selectinload(models.Project.members),
+        selectinload(models.Project.members).joinedload(models.ProjectMember.user).joinedload(models.User.site),
     )
     resets = []
     site_user_counts = {}
@@ -155,6 +156,27 @@ def update_project_members(
         ).delete(synchronize_session=False)
     for uid in to_add:
         db.add(models.ProjectMember(project_id=project_id, user_id=uid))
+    db.commit()
+    return RedirectResponse(url="/dashboard", status_code=303)
+
+
+@router.post("/projects/{project_id}/analysts")
+def update_project_analysts(
+    project_id: int,
+    user_ids: List[int] = Form(default=[]),
+    user: models.User = Depends(master_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
+):
+    """Analiz izni: yalnızca master admin, yalnızca çalışmanın üyesi olan araştırmacılara verir."""
+    for member in project.members:
+        if member.user.role != "researcher":
+            continue
+        wanted = member.user_id in user_ids
+        if bool(member.can_analyze) != wanted:
+            member.can_analyze = wanted
+            audit.record(db, user, project_id, "analysis_granted" if wanted else "analysis_revoked",
+                         detail=f"{member.user.full_name} ({member.user.username})")
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=303)
 

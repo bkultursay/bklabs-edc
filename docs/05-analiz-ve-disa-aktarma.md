@@ -7,40 +7,70 @@ ozet: Yerleşik istatistik ekranı ve verinin ZIP olarak indirilmesi.
 
 ## Analiz & İstatistik
 
-Proje sol menüsündeki **Analiz & İstatistik** sayfasında temel analizleri tarayıcıdan yapabilirsiniz. Sayfanın üstündeki **Sadece Kilitli Vakaları Dahil Et** kutusu işaretliyse yalnızca kilitlenmiş (tamamlanmış) vakalar hesaba girer. Yayına gidecek sonuçlar için bu kutuyu işaretli tutun.
+Proje sol menüsündeki **Analiz & İstatistik** sayfasında kod yazmadan analiz yapabilirsiniz. Soldan değişkenleri seçip **Analiz et** deyin.
 
-Birden çok zaman noktası olan çalışmalarda bu sayfa **yalnızca Başlangıç** verilerini kullanır; kilit koşulu da Başlangıç kilidine bakar.
+- Yalnızca **kilitli** veriler kullanılır ve **tüm merkezler** birlikte analiz edilir.
+- Sonuçlar hiçbir yere kaydedilmez. Saklamak istediğinizi indirin.
+- Sonucun üstünde çalışmadaki vaka sayısı, kaç vakanın neden çıkarıldığı ve kaçının analize girdiği yazar.
 
-!!! note "Eksik veri"
-    Boş ve "Veri yok" işaretli alanlar hesaplamaya alınmaz. Gözlem sayısını (n) her zaman sonuç tablosundan kontrol edin; her değişkende farklı olabilir.
+### Kimler analiz yapabilir?
 
-### Tek Değişken (Descriptives)
+Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar. İzin için master admin **Çalışmalar** listesinde **Analiz izni** düğmesini kullanır. Koordinatör izin veremez. İzni olmayanlar menüde bu bağlantıyı görmez.
 
-Bir değişkeni seçin.
+### Analiz türleri
 
-- **Sayısal değişken:** Gözlem sayısı, ortalama, standart sapma, medyan, çeyrekler arası genişlik (IQR), en küçük ve en büyük değer, çarpıklık, basıklık ve normallik için Shapiro-Wilk testi.
-- **Kategorik (Tek Seçim) değişken:** Her seçeneğin sayısı ve yüzdesi.
-
-### Grup Karşılaştırması
-
-**Grup Değişkeni (Kategorik)** ve **Hedef Değişken** seçin.
-
-| Durum | Uygulanan testler |
+| Sekme | Ne yapar? |
 |---|---|
-| Hedef sayısal, 2 grup | Student t, Welch t ve Mann-Whitney U |
-| Hedef sayısal, 3 ve üzeri grup | Tek yönlü ANOVA (p < 0,05 ise Tukey ikili karşılaştırması) ve Kruskal-Wallis (Bonferroni düzeltmeli Mann-Whitney ikili karşılaştırması) |
-| Hedef kategorik | Pearson ki-kare; 2×2 tabloda ayrıca Fisher kesin testi |
+| **Tablo 1** | Seçilen değişkenlerin özeti; istenirse gruplara göre ve p değeriyle. |
+| **Tek değişken** | Tanımlayıcı istatistikler, histogram, kutu ve violin grafiği veya bar grafik. |
+| **Grup karşılaştırması** | Sayısal sonuçta iki grup için Student t, Welch t ve Mann-Whitney; daha fazla grup için ANOVA (Tukey) ve Kruskal-Wallis (Bonferroni düzeltmeli ikili karşılaştırma). Kategorik sonuçta Pearson ki-kare ve Fisher; 2×2 tabloda odds oranı. |
+| **Eşleştirilmiş test** | Aynı hastanın iki ölçümü: eşleştirilmiş t ve Wilcoxon; kategorik değişkende McNemar. |
+| **Korelasyon** | Pearson, Spearman ve Kendall. İki değişken seçilirse saçılım grafiği çizilir. |
 
-Beklenen hücre sıklığı düşükse ekranda bir **Uyarı** satırı çıkar; bu durumda ki-kare sonucuna güvenmeyin, Fisher testine bakın. Bir test veri yetersizliği ya da tüm değerlerin aynı olması nedeniyle hesaplanamazsa satırda **hesaplanamadı** notu görünür.
+Tarih ve metin alanları analize girmez; listede soluk görünür.
+
+### Değişkeni dönüştürme
+
+Sayısal bir değişken seçince yanında dönüşüm kutusu çıkar.
+
+- **log10, ln, log2:** Hepsi x + 1 üzerinden hesaplanır; böylece CRP veya BNP'deki 0 değerleri sorun çıkarmaz.
+- **Değere göre ikiye böl:** Yazdığınız değer ve üstü ikinci grup olur.
+- **Medyan, tertil, quartil:** Sınırlar tablonun altında yazar.
+
+### Değişken türetme
+
+Bir gruplamayı birden çok tabloda kullanacaksanız **Değişken türet** düğmesiyle bir kez tanımlayın. Yeni değişken bütün sekmelerin listesine eklenir.
+
+| Tür | Örnek |
+|---|---|
+| Medyan, tertil, quartil | LVEF tertilleri: Düşük, Orta, Yüksek |
+| Kendi sınır değerlerim | 30; 40 yazınca <30, 30 – <40 ve ≥40 |
+| Kategorileri birleştir | NYHA I-II ile III-IV |
+| İki ölçüm arasındaki değişim | 3. ay LVEF eksi Başlangıç LVEF, fark veya yüzde |
+| İki tarih arasındaki süre | Kayıttan son görülmeye takip süresi, gün veya ay |
+
+- Pencerede grupların aralığını ve hasta sayısını eklemeden önce görürsünüz.
+- Medyan, tertil ve quartil sınırları o an **kilitli ve dolu olan tüm vakalardan** hesaplanır. Yeni vaka kilitlendikçe sınırlar değişebilir.
+- Türetilen değişkenler kaydedilmez; sayfa yenilenince silinir. Asıl veriyi değiştirmez.
+
+### Tablo 1'de post-hoc ve p (trend)
+
+İkiden çok grup varsa ve genel p 0,05'in altındaysa ikili karşılaştırmalar düzeltilerek yapılır. Hücredeki harf, o grubun hangi gruptan farklı olduğunu gösterir; açıklaması dipnottadır.
+
+**p (trend)** yalnızca sıralı gruplarda hesaplanır. Tertil, quartil ve sınır değerleriyle kurulan gruplar sıralı sayılır. NYHA gibi bir değişkende **Gruplar sıralı** kutusunu işaretleyin.
+
+Tabloyu LVEF gruplarına böldüyseniz LVEF satırında p yerine "—" yazar: gruplar zaten LVEF'e göre kurulduğu için o testin anlamı yoktur.
+
+### Eksik veri
+
+Bütün testlerde yalnızca seçilen değişkenlerin hepsi dolu olan vakalar kullanılır (complete-case). **Tablo 1**'de iki seçenek vardır: her değişken kendi dolu vakalarıyla veya yalnızca tüm değişkenleri dolu vakalarla. "Veri yok" işareti eksik sayılır.
+
+### İndirme ve dil
+
+Tablolar **Word** ve **Excel**, grafikler **PNG** ve **SVG** olarak iner. **Türkçe / English** düğmesi tablo ve grafik dilini değiştirir; değişken adları forma yazıldığı gibi kalır.
 
 !!! tip "Parametrik mi, parametrik olmayan mı?"
-    Shapiro-Wilk sonucu ve örneklem büyüklüğü hangisini seçeceğinize yardımcı olur. Normal dağılmayan küçük örneklemde Mann-Whitney veya Kruskal-Wallis sonucuna bakın. Ekran test seçmenizi sizin yerinize yapmaz.
-
-### Korelasyon Matrisi
-
-En az iki sayısal değişken seçin. Pearson, Spearman ve Kendall korelasyon katsayıları ile p değerleri, ısı haritası ve seçtiğiniz iki değişken için dağılım grafiği gösterilir.
-
-Bu ekran keşif ve ön bakış içindir. Nihai makale analizlerinizi dışa aktardığınız veriyle, kendi istatistik yazılımınızda yapmanız önerilir.
+    Sayfa iki sonucu yan yana verir, sizin yerinize seçmez. Shapiro-Wilk sonucu ve örneklem büyüklüğü karar vermenize yardımcı olur. Tablo 1'de seçim dağılıma göre otomatik yapılabilir.
 
 ## Veriyi dışa aktarma (koordinatör)
 

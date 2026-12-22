@@ -42,7 +42,7 @@ ok(koord.get('/dashboard').status_code==200 and aras.get('/dashboard').status_co
 
 m.post(f'/project/{gizli}/visits/create',data={'name':'3. ay'}); m.post(f'/project/{gizli}/visits/create',data={'name':'6. ay'})
 vis=q(lambda db:db.query(models.Visit).filter_by(project_id=gizli,name='3. ay').first().id); base=q(lambda db:db.query(models.Visit).filter_by(project_id=gizli).order_by(models.Visit.id).first().id)
-ids={'project_id':gizli,'visit_id':vis,'section_id':sec,'var_id':var,'case_id':case,'site_id':sid,'user_id':q(lambda db:db.query(models.User).filter_by(username='aras').first().id),'slug':'baslarken'}
+ids={'project_id':gizli,'visit_id':vis,'section_id':sec,'var_id':var,'case_id':case,'site_id':sid,'user_id':q(lambda db:db.query(models.User).filter_by(username='aras').first().id),'slug':'baslarken','kind':'docx'}
 # Her alanı dolduran ortak form: istek, eksik alan yüzünden değil yetki yüzünden reddedilmeli
 form={'visit_id':str(base),'code':'sizma','cell':[f'{base}:{var}',f'{vis}:{var}'],'shown_visits':[str(vis)],'shown_vars':[str(var)],'title':'SIZMA','name':'SIZMA','label':'SIZMA','var_name':'sizma','var_type':'numeric','display_style':'radio','unit':'','min_val':'','max_val':'','direction':'down','case_code':'sizma',
       'summary':'SIZMA','inclusion':'','exclusion':'','section_id':str(sec),'role':'coordinator','project_id':str(gizli),'site_id':str(sid),'email':'s@x.com','case_ids':str(locked),'var_crea':'9','crea':'9',
@@ -73,7 +73,7 @@ for who,c in (('yetkisiz koordinatör',koord),('yetkisiz araştırmacı',aras)):
     after=snapshot(); ok(after==before,f'{who}: başka projede hiçbir veri değişmiyor {[k for k in after if after[k]!=before[k]]}')
 # projenin ÜYESİ olan araştırmacı yalnızca aşağıdaki adresleri kullanabilir; yeni eklenen her adres varsayılan olarak yönetim sayılır
 MEMBER={'/project/{project_id}/protocol','/project/{project_id}/protocol/image','/project/{project_id}/cases','/project/{project_id}/cases/create','/project/{project_id}/cases/{case_id}',
-        '/project/{project_id}/cases/{case_id}/save','/project/{project_id}/analysis','/project/{project_id}/analysis/data'}
+        '/project/{project_id}/cases/{case_id}/save'}   # analiz: ayrıca izin ister (scenario_analysis.py)
 with database.SessionLocal() as db: db.add(models.ProjectMember(project_id=gizli,user_id=ids['user_id'])); db.commit()
 ok(aras.get(f'/project/{gizli}/cases').status_code==200,'üye araştırmacı çalışmaya girer'); before=snapshot(); leaks=[]
 for path,meth in proj:

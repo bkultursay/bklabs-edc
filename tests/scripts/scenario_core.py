@@ -11,7 +11,7 @@ import tempfile; os.chdir(tempfile.gettempdir())   # çalışma klasöründen ba
 sys.path.insert(0, run)
 import warnings; warnings.filterwarnings('ignore')
 from sqlalchemy import event
-import main, routers.protocol, auth, models, database, stats_engine, i18n
+import main, routers.protocol, auth, models, database, i18n
 from fastapi.testclient import TestClient as T
 fails=[]
 def ok(c,m):
@@ -166,16 +166,10 @@ m=re.search(r'Toplam Vaka</div>\s*<div[^>]*>(\d+)',a.get(f'/project/{pid}/cases'
 cnt[0]=0; r=adm.get('/dashboard'); ok(r.status_code==200 and cnt[0]<=40,f'dashboard {cnt[0]} sorgu')
 tx=a.get('/dashboard').text; ok('>320<' in tx and '>325<' not in tx,'araştırmacı dashboardunda yalnızca kendi görebildiği vaka sayısı (320, 325 değil)')
 tx=adm.get('/dashboard').text; ok('>325<' in tx,'admin toplam 325 görüyor')
-cnt[0]=0; r=adm.get(f'/project/{pid}/analysis/data?mode=univariate&var_id={vc}'); ok(r.status_code==200 and cnt[0]<=15,f'analiz verisi {cnt[0]} sorgu')
+vis1=database.SessionLocal().query(models.Visit).filter_by(project_id=pid).first().id
+cnt[0]=0; r=adm.post(f'/project/{pid}/analysis/run',json={'mode':'describe','space':'','vars':[{'var':vc,'visit':vis1}]}); ok(r.status_code==200 and cnt[0]<=15,f'analiz verisi {cnt[0]} sorgu')
 
-# --- 6) istatistik
-import pandas as pd, numpy as np
-df=pd.DataFrame({'g':['a']*4+['b']*4+['c']*4,'t':[5.0]*12})
-res=stats_engine.analyze_group_comparison(df,'g','t','numeric','G','T')
-ok(isinstance(res,dict) and res.get('warning') and not res['tests'],'3 grup, tüm değerler aynı: istisna yok, uyarı var -> '+str(res.get('warning'))[:70])
-df2=pd.DataFrame({'g':['a']*4+['b']*4,'t':[5.0]*8}); res=stats_engine.analyze_group_comparison(df2,'g','t','numeric','G','T'); ok(isinstance(res,dict),'2 grup sabit değer sorunsuz')
-df3=pd.DataFrame({'g':['a','a','b','b'],'t':['x','x','x','x']}); res=stats_engine.analyze_group_comparison(df3,'g','t','categorical','G','T'); ok(isinstance(res,dict),'tek kategorili ki-kare sorunsuz')
-df4=pd.DataFrame({'g':['a']*5+['b']*5+['c']*5,'t':list(range(15))}); res=stats_engine.analyze_group_comparison(df4,'g','t','numeric','G','T'); ok(len(res['tests'])==2 and res['warning'] is None,'normal veri: iki test, uyarı yok')
+# --- 6) istatistik: scenario_analysis.py
 
 # --- 8) çerez, hız sınırı
 r=client().post('/login',data={'username':'admin','password':'3687765a'},headers={'x-forwarded-proto':'https'}); ok('Secure' in r.headers['set-cookie'] and 'HttpOnly' in r.headers['set-cookie'],'https arkasında çerez Secure')

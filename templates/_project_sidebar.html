@@ -46,11 +46,13 @@
                 </a>
                 {% endif %}
 
+                {% if can_analyze(user, project) %}
                 <a href="/project/{{ project.id }}/analysis"
                     class="w-full flex items-center px-2.5 py-1.5 rounded transition {% if active_nav == 'analysis' %}bg-blue-50/80 text-[#377eb8] font-semibold border border-blue-100{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
                     <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 mr-2 shrink-0"></i>
                     <span>Analiz &amp; İstatistik</span>
                 </a>
+                {% endif %}
             </div>
 
             {% if user.role == 'admin' %}

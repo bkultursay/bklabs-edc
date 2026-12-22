@@ -1,4 +1,28 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 7a: yeni analiz bölümü ve analiz izni)
+
+### Added
+- **Analiz izni** (`project_members.can_analyze`): analizi master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar yapar. İzni yalnızca master admin verir (kontrol panelinde "Analiz izni"); verme ve kaldırma denetim izine yazılır.
+- **Tablo 1**: gruplu veya grupsuz, p değerleriyle; "her değişken kendi dolu vakalarıyla" veya complete-case.
+- **Eşleştirilmiş testler**: eşleştirilmiş t, Wilcoxon, McNemar, McNemar-Bowker.
+- **Değişken türet**: medyan/tertil/quartil, bir veya birden çok sınır değeri, kategori birleştirme, iki ölçüm arasındaki fark veya yüzde değişim, iki tarih arasındaki süre. Bir kez tanımlanır, tüm sekmelerde kullanılır; yalnızca açık sayfada durur, kaydedilmez. Sınırlar o an kilitli olan tüm vakalardan hesaplanır, böylece hasta her analizde aynı gruptadır.
+- **Post-hoc ve p (trend)**: ikiden çok grupta düzeltilmiş ikili karşılaştırmalar Tablo 1'de harfle gösterilir (Tukey; Bonferroni düzeltmeli Mann-Whitney, ki-kare veya Fisher). Sıralı gruplarda eğilim: lineer regresyon, Jonckheere-Terpstra, Cochran-Armitage, linear-by-linear. Hepsi dipnotta adıyla yazar.
+- **Tablo 1 düzeni**: satır sırası, iki seçenekli değişkenler tek satırda, gruplamanın kaynağı olan değişkende p yerine "—".
+- **Değişken dönüşümü**: log10, ln, log2 (hepsi x + 1), bölme değeri, medyan, tertil, quartil. Her değişken için zaman noktası seçilir.
+- **İndirme**: tablolar Word ve Excel, grafikler PNG ve SVG; Türkçe veya İngilizce.
+- **200 vakalık sentetik takip çalışması** (`demo_data/sagkalim.*`, `uret_sagkalim.py`); turda analiz adımı bu çalışmayı açar, admin turuna "Analiz izni" adımı eklendi.
+- Test senaryosu `scenario_analysis.py`: hesaplar R 4.6.0 sonuçlarıyla karşılaştırılır. Yeni bağımlılıklar: `openpyxl`, `python-docx`.
+
+### Changed
+- Analiz artık **yalnızca kilitli** verileri ve **tüm merkezleri** kullanır. Tarayıcıya tek tek hasta değerleri değil özetler gider; istisna iki değişkenli saçılım grafiği ile kutu grafiğinin uç değerleridir (vaka kodu gösterilmez).
+- `stats_engine.py` yerine `analysis_data.py` (veri), `analysis_engine.py` (testler), `analysis_text.py` (TR/EN), `analysis_export.py` (dosyalar); arayüz `static/js/analysis.js`.
+
+### Removed
+- Araştırmacıların izinsiz analiz erişimi ve "Sadece Kilitli Vakaları Dahil Et" kutusu.
+
+### Migration
+- `project_members.can_analyze` sütunu açılışta kendiliğinden eklenir; mevcut araştırmacılarda kapalıdır.
+
 ## [Unreleased] - 2026-12-22 (Yeni giriş sayfası tasarımı)
 
 ### Changed

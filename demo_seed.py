@@ -1,4 +1,8 @@
-"""Örnek çalışmayı demo_data/ klasöründeki dosyalardan kurar. İçeriği değiştirmek için o dosyaları düzenlemek yeterlidir."""
+"""Örnek çalışmaları demo_data/ klasöründeki dosyalardan kurar. İçeriği değiştirmek için o dosyaları düzenlemek yeterlidir.
+
+- calisma.json + vakalar.csv: 20 vakalık örnek çalışma (turlar bunu kullanır), denetim iziyle birlikte kurulur.
+- sagkalim.json + sagkalim.csv: 200 vakalık takip çalışması (analiz sayfası için), denetim izi olmadan toplu yazılır.
+"""
 import csv
 import json
 import os
@@ -18,13 +22,13 @@ MISSING = "YOK"
 ROLE_USERS = {"arastirmaci": "demo-arastirmaci", "koordinator": "demo-koordinator", "admin": "demo-admin"}
 
 
-def load_definition() -> dict:
-    with open(os.path.join(SOURCE_DIR, "calisma.json"), encoding="utf-8") as fh:
+def load_definition(name: str = "calisma.json") -> dict:
+    with open(os.path.join(SOURCE_DIR, name), encoding="utf-8") as fh:
         return json.load(fh)
 
 
-def load_cases() -> list:
-    with open(os.path.join(SOURCE_DIR, "vakalar.csv"), encoding="utf-8", newline="") as fh:
+def load_cases(name: str = "vakalar.csv") -> list:
+    with open(os.path.join(SOURCE_DIR, name), encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
 
 
@@ -53,43 +57,9 @@ def build(db: Session):
     }
     db.flush()
 
-    project = models.Project(
-        title=spec["title"], created_at=now - timedelta(days=60),
-        protocol_summary=spec["protocol"]["summary"] + "\n\n" + spec["citation"]["text"],
-        protocol_inclusion=spec["protocol"]["inclusion"], protocol_exclusion=spec["protocol"]["exclusion"],
-    )
-    db.add(project)
-    db.flush()
-    for u in (coordinator, *entry.values()):
-        db.add(models.ProjectMember(project_id=project.id, user_id=u.id))
-    visits = {}
-    for i, v in enumerate(spec["visits"], start=1):
-        visits[v["code"]] = models.Visit(project_id=project.id, name=v["name"], code=v["code"], order_index=i)
-        db.add(visits[v["code"]])
-    db.flush()
-
-    variables = {}
-    for i, sec in enumerate(spec["sections"], start=1):
-        section = models.Section(project_id=project.id, title=sec["title"], order_index=i)
-        db.add(section)
-        db.flush()
-        for j, v in enumerate(sec["variables"], start=1):
-            choices = None
-            if v["type"] == "single_choice":
-                codes = v.get("codes") or range(len(v["options"]))
-                choices = json.dumps({
-                    "style": v.get("style", "radio"),
-                    "options": [{"code": c, "label": label} for c, label in zip(codes, v["options"])],
-                }, ensure_ascii=False)
-            var = models.Variable(
-                section_id=section.id, var_name=v["name"], label=v["label"], unit=v.get("unit"), var_type=v["type"],
-                min_val=v.get("min"), max_val=v.get("max"), choices_json=choices, order_index=j,
-            )
-            db.add(var)
-            db.flush()
-            for code in v["visits"]:
-                db.add(models.VisitVariable(visit_id=visits[code].id, variable_id=var.id))
-            variables[v["name"]] = (var, v["visits"])
+    team = (coordinator, *entry.values())
+    citation = "\n\n" + spec["citation"]["text"]
+    project, visits, variables = _add_study(db, spec, now - timedelta(days=60), team, extra_summary=citation)
 
     baseline = spec["visits"][0]["code"]
     for n, row in enumerate(rows):
@@ -119,7 +89,79 @@ def build(db: Session):
     db.add(other)
     db.flush()
     db.add(models.Visit(project_id=other.id, name="Başlangıç", code="baslangic", order_index=1))
+    db.flush()
+    _build_follow_up_study(db, now, team, entry, coordinator)
     db.commit()
+
+
+def _add_study(db: Session, spec: dict, created_at: datetime, team, extra_summary: str = ""):
+    """Tanım dosyasındaki çalışmayı, zaman noktalarını, bölümleri ve değişkenleri ekler."""
+    project = models.Project(
+        title=spec["title"], created_at=created_at,
+        protocol_summary=spec["protocol"]["summary"] + extra_summary,
+        protocol_inclusion=spec["protocol"]["inclusion"], protocol_exclusion=spec["protocol"]["exclusion"],
+    )
+    db.add(project)
+    db.flush()
+    for u in team:
+        db.add(models.ProjectMember(project_id=project.id, user_id=u.id))
+    visits = {}
+    for i, v in enumerate(spec["visits"], start=1):
+        visits[v["code"]] = models.Visit(project_id=project.id, name=v["name"], code=v["code"], order_index=i)
+        db.add(visits[v["code"]])
+        db.flush()
+
+    variables = {}
+    for i, sec in enumerate(spec["sections"], start=1):
+        section = models.Section(project_id=project.id, title=sec["title"], order_index=i)
+        db.add(section)
+        db.flush()
+        for j, v in enumerate(sec["variables"], start=1):
+            choices = None
+            if v["type"] == "single_choice":
+                codes = v.get("codes") or range(len(v["options"]))
+                choices = json.dumps({
+                    "style": v.get("style", "radio"),
+                    "options": [{"code": c, "label": label} for c, label in zip(codes, v["options"])],
+                }, ensure_ascii=False)
+            var = models.Variable(
+                section_id=section.id, var_name=v["name"], label=v["label"], unit=v.get("unit"), var_type=v["type"],
+                min_val=v.get("min"), max_val=v.get("max"), choices_json=choices, order_index=j,
+            )
+            db.add(var)
+            db.flush()
+            for code in v["visits"]:
+                db.add(models.VisitVariable(visit_id=visits[code].id, variable_id=var.id))
+            variables[v["name"]] = (var, v["visits"])
+    return project, visits, variables
+
+
+def _build_follow_up_study(db: Session, now: datetime, team, entry: dict, coordinator: models.User):
+    spec = load_definition("sagkalim.json")
+    project, visits, variables = _add_study(db, spec, now - timedelta(days=75), team)
+    baseline = spec["visits"][0]["code"]
+    cells = [(code, visit, name, var) for code, visit in visits.items()
+             for name, (var, where) in variables.items() if code in where]
+    rows = load_cases("sagkalim.csv")
+    cases = []
+    for row in rows:
+        who = entry[row["merkez"]]
+        cases.append(models.Case(project_id=project.id, case_code=row["vaka"], created_by=who.id, site_id=who.site_id,
+                                 center=row["merkez"], created_at=now - timedelta(days=70)))
+    db.add_all(cases)
+    db.flush()
+    values, locks = [], []
+    for case, row in zip(cases, rows):
+        for code, visit, name, var in cells:
+            value = row[name if code == baseline else f"{code}_{name}"].strip()
+            if value:
+                missing = value == MISSING
+                values.append({"case_id": case.id, "visit_id": visit.id, "variable_id": var.id,
+                               "value": None if missing else value, "is_missing": missing})
+        locks += [{"case_id": case.id, "visit_id": visits[code].id, "locked_by": coordinator.id}
+                  for code in row["durum"].split("+") if code]
+    db.bulk_insert_mappings(models.CaseValue, values)
+    db.bulk_insert_mappings(models.VisitLock, locks)
 
 
 def _last_log_id(db: Session) -> int:

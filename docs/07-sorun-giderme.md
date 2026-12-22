@@ -53,7 +53,9 @@ Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli ve
 
 ## Analiz ekranı sonuç göstermiyor
 
-- **Sadece Kilitli Vakaları Dahil Et** kutusu işaretliyse ve hiç kilitli vaka yoksa sonuç çıkmaz; kutuyu kaldırın veya vakaları kilitleyin.
+- Menüde **Analiz & İstatistik** bağlantısı yoksa izniniz yoktur; izni master admin verir.
+- “Bu seçimle analize giren vaka yok” yazıyorsa seçilen zaman noktası henüz kilitlenmemiştir. Yalnızca kilitli veriler kullanılır.
+- “Bu şekilde bölünemiyor” uyarısında aynı değer çok tekrarlanıyordur; quartil yerine medyan seçin veya bölme değerini kendiniz yazın.
 - Bir testin yanında **hesaplanamadı** yazıyorsa veri yetersizdir ya da tüm değerler aynıdır.
 
 ## Sorunu bildirmek

@@ -12,3 +12,5 @@ numpy
 scipy
 markdown
 pyreadstat
+openpyxl
+python-docx

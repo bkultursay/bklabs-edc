@@ -82,9 +82,10 @@ ok(err(m.post(f'{P}/visits/{v3}/delete')) and err(m.post(f'{P}/visits/{v6}/delet
 a=q(lambda db:[(l.event,l.visit_name) for l in db.query(models.AuditLog)]); ok(('case_locked','Başlangıç') in a and ('value_set','3. ay') in a and ('value_missing','6. ay') in a,'denetim izinde zaman noktası yazar'); ok('3. ay' in m.get(P+'/audit').text,'denetim izi ekranında zaman noktası görünür')
 
 table([c for c in cells if c not in ((v3,crea),(v6,crea),(v3,tar))]); ok(plan()[v3]=={crea} and plan()[v6]=={crea},'veri veya "Veri yok" girilmiş işaret kaldırılamaz, boş olan kaldırılır'); table(cells)
-# --- analiz yalnızca başlangıç
-j=m.get(P+'/analysis/data',params={'mode':'univariate','var_id':crea}).json(); ok('1.10' in str(j) or '1.1' in str(j),'analiz çalışır'); ok('1.5' not in str(j) ,'analize 3. ay değeri karışmaz')
-ok(m.get(P+'/analysis/data',params={'mode':'univariate','var_id':crea,'locked_only':'true'}).json().get('total_cases')==1,'"sadece kilitli" başlangıç kilidine bakar')
+# --- analiz: seçilen zaman noktasının yalnızca kilitli değerleri
+def an(v): return m.post(P+'/analysis/run',json={'mode':'describe','space':'','vars':[{'var':crea,'visit':v}]}).json()
+j=an(bl); ok([r[1] for r in j['flow']['rows']][0]==3 and [r[1] for r in j['flow']['rows']][3]==1,f"analiz başlangıçta yalnızca kilitli vakayı alır {j['flow']['rows']}")
+j=an(v3); ok([r[1] for r in j['flow']['rows']][3]==0 and not j['tables'],'kilitli olmayan 3. ay değeri analize girmez')
 
 # --- dışa aktarma
 lock(1,v6); lock(2,v3)

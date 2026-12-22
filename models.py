@@ -115,6 +115,8 @@ class ProjectMember(Base):
     id = Column(Integer, primary_key=True, index=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # Araştırmacıya analiz izni (yalnızca master admin verir); koordinatörün izni rolünden gelir
+    can_analyze = Column(Boolean, default=False, nullable=False, server_default="0")
 
     project = relationship("Project", back_populates="members")
     user = relationship("User", back_populates="memberships")

@@ -24,6 +24,8 @@ EVENTS = {
     "variable_restored": "Değişken geri yüklendi",
     "section_archived": "Bölüm arşivlendi",
     "section_deleted": "Bölüm silindi",
+    "analysis_granted": "Analiz izni verildi",
+    "analysis_revoked": "Analiz izni kaldırıldı",
 }
 
 

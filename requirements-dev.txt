@@ -19,6 +19,10 @@ click==8.5.1
     # via
     #   -c requirements.txt
     #   uvicorn
+et-xmlfile==2.0.0
+    # via
+    #   -c requirements.txt
+    #   openpyxl
 fastapi==0.129.2
     # via
     #   -c requirements.txt
@@ -51,6 +55,10 @@ jinja2==3.1.6
     # via
     #   -c requirements.txt
     #   -r requirements.in
+lxml==6.2.1
+    # via
+    #   -c requirements.txt
+    #   python-docx
 markdown==3.11.4
     # via
     #   -c requirements.txt
@@ -70,6 +78,10 @@ numpy==2.5.5
     #   pandas
     #   pyreadstat
     #   scipy
+openpyxl==3.1.5
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 packaging==26.4
     # via pytest
 pandas==3.1.2
@@ -102,6 +114,10 @@ python-dateutil==4.0.0
     # via
     #   -c requirements.txt
     #   pandas
+python-docx==1.2.0
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 python-multipart==0.0.37
     # via
     #   -c requirements.txt
@@ -126,6 +142,7 @@ typing-extensions==4.16.0
     #   fastapi
     #   pydantic
     #   pydantic-core
+    #   python-docx
     #   sqlalchemy
     #   starlette
     #   typing-inspection

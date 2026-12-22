@@ -41,6 +41,7 @@ def run_migrations():
         ("invite_tokens", "role", "VARCHAR NOT NULL DEFAULT 'researcher'"),
         ("case_values", "is_missing", "BOOLEAN NOT NULL DEFAULT 0"),
         ("audit_log", "visit_name", "VARCHAR"),
+        ("project_members", "can_analyze", "BOOLEAN NOT NULL DEFAULT 0"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in new_columns:

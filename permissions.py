@@ -58,6 +58,19 @@ def has_project_access(user: models.User, project: models.Project, db: Session) 
     return member is not None
 
 
+def can_analyze(user: models.User, project: models.Project, db: Session) -> bool:
+    """Analiz sayfası çalışmanın TÜM merkezlerini kapsar. Master admin, çalışmanın koordinatörü ve master admin'in
+    o çalışma için tek tek izin verdiği araştırmacılar açabilir."""
+    if is_master(user):
+        return True
+    member = (
+        db.query(models.ProjectMember)
+        .filter(models.ProjectMember.project_id == project.id, models.ProjectMember.user_id == user.id)
+        .first()
+    )
+    return member is not None and (user.role == "admin" or bool(member.can_analyze))
+
+
 def visible_cases(user: models.User, project: models.Project, db: Session):
     """Kullanıcının bu projede görebileceği vakalar."""
     query = db.query(models.Case).filter(models.Case.project_id == project.id)

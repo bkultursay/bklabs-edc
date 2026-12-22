@@ -9,13 +9,14 @@ ROLE_CARDS = [
     {"key": "koordinator", "title": "Koordinatör", "text": "Yetkili olduğu çalışmayı yönetir.",
      "learn": ["Form ve zaman noktaları", "Davet, kilitleme, dışa aktarma", "Analiz ve denetim izi"]},
     {"key": "admin", "title": "Admin", "text": "Tüm sistemi yönetir.",
-     "learn": ["Çalışma ve merkez ekleme", "Koordinatör atama, üyelikler", "Hesabı pasife alma"]},
+     "learn": ["Çalışma ve merkez ekleme", "Koordinatör atama, üyelik ve analiz izni", "Hesabı pasife alma"]},
 ]
 
 # Örnek çalışma her zaman boş bir veritabanına aynı sırayla kurulduğu için kimlikler sabittir (testle doğrulanır)
 IDS = {
     "p": 1, "baslangic": 1, "ay3": 2, "eko": 2, "lab": 4, "kreatinin": 10,
     "a001": 1, "a002": 2, "a004": 4,
+    "takip": 3,  # 200 vakalık takip çalışması
 }
 
 _CASES = "/project/{p}/cases"
@@ -50,8 +51,8 @@ STEPS = {
          "text": "Tamamlanan ziyareti kilitlersiniz. Bu hastada Başlangıç kilitli, 3. ay hâlâ açık."},
         {"url": _CASES, "target": "[data-tour=export]", "title": "Dışa aktarma",
          "text": "Yalnızca kilitli veriler iner: SPSS, CSV ve R dosyaları birlikte gelir."},
-        {"url": "/project/{p}/analysis", "target": "[data-tour=analysis]", "title": "Analiz",
-         "text": "Hızlı bakış için temel testler. Yalnızca Başlangıç verisini kullanır."},
+        {"url": "/project/{takip}/analysis", "target": "[data-tour=analysis]", "title": "Analiz",
+         "text": "200 vakalık ikinci örnek çalışma. Değişken ve grup seçip “Analiz et” deyin; tabloyu Word, grafiği PNG olarak indirebilirsiniz."},
         {"url": "/project/{p}/audit", "target": "[data-tour=audit]", "title": "Denetim izi",
          "text": "Kim, neyi, ne zaman değiştirdi: eski ve yeni değer burada durur."},
     ],
@@ -66,6 +67,8 @@ STEPS = {
          "text": "Kayıtlı bir araştırmacıyı koordinatör yapabilir, isterseniz geri alabilirsiniz."},
         {"url": "/dashboard", "target": "[data-tour=members]", "title": "Üyeler",
          "text": "Kimin hangi çalışmaya erişeceğini buradan belirlersiniz."},
+        {"url": "/dashboard", "target": "[data-tour=analysts]", "title": "Analiz izni",
+         "text": "Analiz tüm merkezleri kapsar. Koordinatör dışında kimin analiz yapabileceğine yalnızca admin karar verir."},
         {"url": "/dashboard#users", "target": "[data-tour=deactivate]", "title": "Pasife alma",
          "text": "Ayrılan kişinin erişimi hemen kapanır, girdiği veriler kalır."},
     ],

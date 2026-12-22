@@ -4,6 +4,7 @@ Route'larda Depends ile kullanılır; kontrol geçmezse route gövdesi hiç çal
 
     user: models.User = Depends(current_user)                  # giriş zorunlu
     project: models.Project = Depends(member_project)          # + bu projeye erişimi olmalı
+    project: models.Project = Depends(analysis_project)        # + bu projede analiz izni olmalı
     project: models.Project = Depends(managed_project)         # + bu projeyi yönetebilmeli (master / yetkili koordinatör)
 
 Kuralların kendisi permissions.py içindedir.
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 import auth
 import database
 import models
-from permissions import admin_has_project, has_project_access, is_master
+from permissions import admin_has_project, can_analyze, has_project_access, is_master
 
 
 class AccessDenied(Exception):
@@ -55,6 +56,15 @@ def member_project(
 ) -> models.Project:
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
     if not project or not has_project_access(user, project, db):
+        raise AccessDenied("/dashboard")
+    return project
+
+
+def analysis_project(
+    user: models.User = Depends(current_user), project: models.Project = Depends(member_project),
+    db: Session = Depends(database.get_db),
+) -> models.Project:
+    if not can_analyze(user, project, db):
         raise AccessDenied("/dashboard")
     return project
 

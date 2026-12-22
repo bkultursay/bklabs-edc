@@ -30,7 +30,7 @@ uvicorn main:app --reload
 | `visit_service.py` | Zaman noktaları, işaretleme tablosu, ziyaret kilidi ve doluluk kuralları |
 | `export_service.py` | Dışa aktarma dosyaları (CSV, .sav, sözlük, eksik veri listesi, R betiği) |
 | `demo.py`, `routers/demo_area.py` | Demo alanları: kişiye özel geçici veritabanı, giriş, rol değiştirme, çıkış |
-| `demo_seed.py`, `demo_data/` | Örnek çalışmanın içeriği (`calisma.json`, `vakalar.csv`) ve kurulumu |
+| `demo_seed.py`, `demo_data/` | Örnek çalışmanın içeriği (`calisma.json`, `vakalar.csv`; 200 vakalık analiz örneği `sagkalim.json`, `sagkalim.csv`) ve kurulumu |
 | `demo_tour.py`, `static/js/tour.js` | Rehberli turun metinleri/adımları ve ekrandaki kutucuklar |
 | `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
@@ -43,7 +43,9 @@ uvicorn main:app --reload
 | `routers/visits.py` | Zaman Noktaları sayfası |
 | `routers/cases.py` | Vaka listesi, veri girişi, kilit |
 | `routers/export.py` | Dışa aktarma (.zip) |
-| `routers/analysis.py` | Analiz & İstatistik |
+| `routers/analysis.py` | Analiz & İstatistik (izin: `permissions.can_analyze`) |
+| `analysis_data.py`, `analysis_engine.py` | Kilitli verinin okunması ve dönüşümler; istatistik testleri |
+| `analysis_text.py`, `analysis_export.py` | TR/EN çıktı metinleri; Word ve Excel dosyaları |
 | `routers/audit_log.py` | Denetim izi ekranı (kaydı yazan: `audit.py`) |
 | `routers/help.py` | Yardım sayfaları |
 
@@ -60,6 +62,7 @@ python -m pytest -q -k audit   # yalnızca denetim izi senaryosu
   kilitleme, form tasarımı, analiz, dışa aktarma, yardım sayfaları, denetim izi). Her biri uygulamanın temiz bir kopyasında
   ve geçici veritabanıyla çalışır; gerçek `edc.db` dosyasına dokunulmaz.
 - `scenario_access.py`: tüm adresleri otomatik tarar; yetki kontrolü unutulan yeni bir proje sayfasını yakalar.
+- `scenario_analysis.py`: istatistik sonuçlarını R 4.6.0 değerleriyle karşılaştırır; `demo_data/sagkalim.csv` değişirse referanslar R'da yeniden hesaplanmalıdır.
 - `tests/test_hygiene.py`: dış kaynaklı betik/yazı tipi yok, `main.py`'de route yok, router'lar bağlı, bağımlılıklar sabit, Python sürümü tutarlı.
 - GitHub'a her push'ta `.github/workflows/tests.yml` aynı testleri çalıştırır.
 

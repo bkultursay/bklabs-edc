@@ -1,175 +1,153 @@
-"""Keşifçi veri analizi ve istatistik ekranı."""
+"""Analiz sayfası: seçimleri doğrular, motoru çalıştırır, sonucu ekrana veya dosyaya verir. Hiçbir sonuç saklanmaz."""
 import json
-from typing import Optional
 
-import pandas as pd
-from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
-from sqlalchemy.orm import selectinload, Session
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from sqlalchemy.orm import object_session, Session
 
-import auth
+import analysis_data
+import analysis_engine as engine
+import analysis_export
 import database
 import models
-import stats_engine
 import visit_service
-from guards import current_user, member_project
-from permissions import has_project_access, visible_cases
+from analysis_data import AnalysisError
+from analysis_text import Words
+from guards import analysis_project, current_user
+from permissions import can_analyze
 from web import templates
 
 router = APIRouter()
+# Sol menü: bağlantı yalnızca izni olana gösterilir
+templates.env.globals["can_analyze"] = lambda user, project: can_analyze(user, project, object_session(project))
 
-
-def _parse_choice_map(var):
-    mapping = {}
-    if getattr(var, "choices_json", None):
-        try:
-            parsed = json.loads(var.choices_json)
-            for opt in parsed.get("options", []):
-                mapping[str(opt.get("code"))] = opt.get("label", str(opt.get("code")))
-        except (ValueError, TypeError):
-            pass
-    return mapping
+MAX_BODY = 64 * 1024
+FILES = {
+    "docx": (analysis_export.to_docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "xlsx": (analysis_export.to_xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+}
 
 
 @router.get("/project/{project_id}/analysis", response_class=HTMLResponse)
-def project_analysis_page(
+def analysis_page(
     project_id: int,
     request: Request,
     user: models.User = Depends(current_user),
-    project: models.Project = Depends(member_project),
+    project: models.Project = Depends(analysis_project),
     db: Session = Depends(database.get_db),
 ):
-    numeric_vars = []
-    choice_vars = []
-    all_vars_list = []
-
-    baseline = visit_service.baseline(project)
-    collected = visit_service.schedule(db, project)[baseline.id]  # analiz yalnızca başlangıç verisini kullanır
-    for sec in project.sections:
-        for v in sec.variables:
-            if v.id not in collected:
-                continue
-            item = {
-                "id": v.id,
-                "label": v.label,
-                "var_name": v.var_name,
-                "section": sec.title,
-                "unit": v.unit or "",
-                "var_type": v.var_type,
-            }
-            if v.var_type == "numeric":
-                numeric_vars.append(item)
-                all_vars_list.append(item)
-            elif v.var_type == "single_choice":
-                choice_vars.append(item)
-                all_vars_list.append(item)
-
+    plan = visit_service.schedule(db, project)
+    visits = visit_service.active_visits(project, plan)
     return templates.TemplateResponse(
         "analysis.html",
         {
-            "request": request,
-            "user": user,
-            "baseline_only": baseline.name if len(project.visits) > 1 else None,
-            "project": project,
-            "numeric_vars": numeric_vars,
-            "choice_vars": choice_vars,
-            "all_vars": all_vars_list,
-            "total_cases": visible_cases(user, project, db).count(),
+            "request": request, "user": user, "project": project,
+            "setup": {
+                "project": project.id,
+                "space": request.state.demo.tag if getattr(request.state, "demo", None) else "",
+                "visits": [{"id": v.id, "name": v.name} for v in visits],
+                "variables": analysis_data.catalogue(project, plan),
+            },
         },
     )
 
 
-@router.get("/project/{project_id}/analysis/data")
-def project_analysis_data(
+async def _body(request: Request) -> dict:
+    raw = await request.body()
+    try:
+        data = json.loads(raw) if len(raw) <= MAX_BODY else None
+    except ValueError:
+        data = None
+    return data if isinstance(data, dict) else {}
+
+
+def _report(db: Session, project: models.Project, data: dict) -> tuple:
+    w = Words(str(data.get("lang")))
+    study = analysis_data.Study(db, project, w, data.get("derived"))
+    items = data.get("vars") if isinstance(data.get("vars"), list) else []
+    if len(items) > engine.MAX_TABLE1:
+        raise AnalysisError(f"En çok {engine.MAX_TABLE1} değişken seçilebilir.")
+    picks = [study.pick(x) for x in items]
+    group = study.pick(data["group"]) if data.get("group") else None
+    total = study.load(picks + ([group] if group else []))
+    ordered = bool(data.get("ordered"))
+
+    mode = data.get("mode")
+    if mode == "table1":
+        numeric = data.get("numeric") if data.get("numeric") in ("auto", "mean", "median") else "auto"
+        return engine.table1(picks, group, total, w, bool(data.get("complete")), numeric,
+                             both_levels=bool(data.get("both_levels")), ordered=ordered), w
+    if mode == "describe" and len(picks) == 1:
+        return engine.describe(picks[0], total, w), w
+    if mode == "compare" and len(picks) == 1 and group:
+        return engine.compare(picks[0], group, total, w, ordered), w
+    if mode == "paired" and len(picks) == 2:
+        return engine.paired(picks[0], picks[1], total, w), w
+    if mode == "correlation":
+        return engine.correlation(picks, total, w), w
+    raise AnalysisError("Analiz için gerekli değişkenleri seçin.")
+
+
+def _wrong_space(request: Request, data: dict) -> bool:
+    """Sayfa açıkken başka sekmede demoya girilmiş veya çıkılmışsa öteki veritabanının sonucu gösterilmesin."""
+    area = getattr(request.state, "demo", None)
+    return data.get("space") != (area.tag if area else "")
+
+
+@router.post("/project/{project_id}/analysis/run")
+def run_analysis(
     project_id: int,
     request: Request,
-    mode: str = Query("univariate"),
-    locked_only: bool = Query(False),
-    exclude_missing: bool = Query(False),
-    var_id: Optional[int] = Query(None),
-    group_var_id: Optional[int] = Query(None),
-    target_var_id: Optional[int] = Query(None),
-    corr_var_ids: str = Query(""),
+    project: models.Project = Depends(analysis_project),
+    data: dict = Depends(_body),
     db: Session = Depends(database.get_db),
 ):
-    user = auth.get_current_user(request, db)
-    if not user:
-        return JSONResponse({"error": "Oturum gerekli"}, status_code=401)
+    if _wrong_space(request, data):
+        return JSONResponse({"error": "Bu tarayıcıda demo alanı açıldı veya kapandı. Sayfayı yenileyin."}, status_code=409)
+    try:
+        report, _ = _report(db, project, data)
+    except AnalysisError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return JSONResponse(report.as_dict())
 
-    project = db.query(models.Project).filter(models.Project.id == project_id).first()
-    if not project or not has_project_access(user, project, db):
-        return JSONResponse({"error": "Proje bulunamadı veya erişim izniniz yok"}, status_code=404)
 
-    baseline = visit_service.baseline(project)
-    collected = visit_service.schedule(db, project)[baseline.id]
-    case_query = visible_cases(user, project, db).options(selectinload(models.Case.values))
-    if locked_only:
-        case_query = case_query.filter(models.Case.locks.any(models.VisitLock.visit_id == baseline.id))
-    cases = case_query.order_by(models.Case.id.asc()).all()
-    all_vars = {v.id: v for sec in project.sections for v in sec.variables if v.id in collected}
+@router.post("/project/{project_id}/analysis/derive")
+def preview_derived(
+    project_id: int,
+    request: Request,
+    project: models.Project = Depends(analysis_project),
+    data: dict = Depends(_body),
+    db: Session = Depends(database.get_db),
+):
+    """Türetme penceresi için gruplar, sınırlar ve hasta sayıları. Tanım kaydedilmez."""
+    if _wrong_space(request, data):
+        return JSONResponse({"error": "Bu tarayıcıda demo alanı açıldı veya kapandı. Sayfayı yenileyin."}, status_code=409)
+    try:
+        study = analysis_data.Study(db, project, Words("tr"), data.get("derived"))
+        return JSONResponse(study.preview(str(data.get("id"))))
+    except AnalysisError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
-    records = []
-    for c in cases:
-        row = {"_case_id": c.id, "_case_code": c.case_code}
-        cv_map = {cv.variable_id: cv.value for cv in c.values if cv.visit_id == baseline.id}
-        for vid, v in all_vars.items():
-            raw = cv_map.get(vid, None)
-            if v.var_type == "single_choice" and raw is not None and str(raw).strip() != "":
-                cmap = _parse_choice_map(v)
-                row[f"v_{vid}"] = cmap.get(str(raw), str(raw))
-            else:
-                row[f"v_{vid}"] = raw
-        records.append(row)
 
-    df = pd.DataFrame(records) if records else pd.DataFrame(columns=[f"v_{vid}" for vid in all_vars])
-
-    if mode == "univariate":
-        v = all_vars.get(var_id)
-        if not v:
-            return JSONResponse({"error": "Lütfen analiz edilecek bir değişken seçin."}, status_code=400)
-        col = f"v_{v.id}"
-        if col not in df.columns:
-            df[col] = pd.Series(dtype="object")
-
-        if v.var_type == "numeric":
-            res = stats_engine.analyze_univariate_numeric(df[col], v.label, v.unit or "")
-        else:
-            res = stats_engine.analyze_univariate_categorical(df[col], v.label, exclude_missing=exclude_missing)
-        res["total_cases"] = len(cases)
-        return JSONResponse(res)
-
-    elif mode == "group":
-        gv = all_vars.get(group_var_id)
-        tv = all_vars.get(target_var_id)
-        if not gv or not tv:
-            return JSONResponse({"error": "Grup ve hedef değişken seçilmelidir."}, status_code=400)
-        g_col, t_col = f"v_{gv.id}", f"v_{tv.id}"
-        if g_col not in df.columns or t_col not in df.columns:
-            return JSONResponse({"error": "Seçilen değişkenlerde veri bulunamadı."}, status_code=400)
-
-        t_type = "numeric" if tv.var_type == "numeric" else "categorical"
-        res = stats_engine.analyze_group_comparison(
-            df=df,
-            group_col=g_col,
-            target_col=t_col,
-            target_type=t_type,
-            group_label=gv.label,
-            target_label=tv.label,
-            target_unit=tv.unit or "",
-        )
-        return JSONResponse(res)
-
-    elif mode == "correlation":
-        ids = [int(x.strip()) for x in corr_var_ids.split(",") if x.strip().isdigit()]
-        col_meta = []
-        for vid in ids:
-            v = all_vars.get(vid)
-            if v and v.var_type == "numeric" and f"v_{vid}" in df.columns:
-                col_meta.append({"col": f"v_{vid}", "label": v.label})
-        if len(col_meta) < 2:
-            return JSONResponse({"error": "Korelasyon matrisi için en az 2 sayısal değişken seçin."}, status_code=400)
-
-        res = stats_engine.analyze_correlation_matrix(df, col_meta)
-        return JSONResponse(res)
-
-    return JSONResponse({"error": "Geçersiz analiz modu."}, status_code=400)
+@router.post("/project/{project_id}/analysis/download/{kind}")
+def download_analysis(
+    project_id: int,
+    kind: str,
+    request: Request,
+    project: models.Project = Depends(analysis_project),
+    data: dict = Depends(_body),
+    db: Session = Depends(database.get_db),
+):
+    if kind not in FILES:
+        return JSONResponse({"error": "Bilinmeyen dosya türü."}, status_code=404)
+    if _wrong_space(request, data):
+        return JSONResponse({"error": "Bu tarayıcıda demo alanı açıldı veya kapandı. Sayfayı yenileyin."}, status_code=409)
+    try:
+        report, w = _report(db, project, data)
+        if not report.tables:
+            raise AnalysisError("İndirilecek tablo yok.")
+    except AnalysisError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    convert, mime = FILES[kind]
+    return Response(convert(report, w), media_type=mime,
+                    headers={"Content-Disposition": f'attachment; filename="bklabs-analiz.{kind}"', "Cache-Control": "no-store"})

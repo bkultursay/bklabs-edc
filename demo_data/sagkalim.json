@@ -1,0 +1,276 @@
+{
+  "title": "Demo: 200 Vakalık Takip Çalışması",
+  "visits": [
+    {
+      "name": "Başlangıç",
+      "code": "baslangic"
+    },
+    {
+      "name": "3. ay",
+      "code": "ay3"
+    },
+    {
+      "name": "Son durum",
+      "code": "son"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Demografi",
+      "variables": [
+        {
+          "name": "kayit_tarihi",
+          "label": "Kayıt tarihi",
+          "type": "date",
+          "visits": [
+            "baslangic"
+          ]
+        },
+        {
+          "name": "yas",
+          "label": "Yaş",
+          "type": "numeric",
+          "unit": "yıl",
+          "min": 18,
+          "max": 90,
+          "visits": [
+            "baslangic"
+          ]
+        },
+        {
+          "name": "cinsiyet",
+          "label": "Cinsiyet",
+          "type": "single_choice",
+          "options": [
+            "Erkek",
+            "Kadın"
+          ],
+          "visits": [
+            "baslangic"
+          ]
+        },
+        {
+          "name": "iskemik",
+          "label": "İskemik etiyoloji",
+          "type": "single_choice",
+          "options": [
+            "Hayır",
+            "Evet"
+          ],
+          "visits": [
+            "baslangic"
+          ]
+        },
+        {
+          "name": "dm",
+          "label": "Diyabet",
+          "type": "single_choice",
+          "options": [
+            "Yok",
+            "Var"
+          ],
+          "visits": [
+            "baslangic"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Klinik",
+      "variables": [
+        {
+          "name": "nyha",
+          "label": "NYHA sınıfı",
+          "type": "single_choice",
+          "options": [
+            "I",
+            "II",
+            "III",
+            "IV"
+          ],
+          "visits": [
+            "baslangic",
+            "ay3"
+          ],
+          "codes": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "name": "odem",
+          "label": "Periferik ödem",
+          "type": "single_choice",
+          "options": [
+            "Yok",
+            "Var"
+          ],
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        },
+        {
+          "name": "lvef",
+          "label": "LVEF",
+          "type": "numeric",
+          "unit": "%",
+          "min": 5,
+          "max": 60,
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        },
+        {
+          "name": "sbp",
+          "label": "Sistolik kan basıncı",
+          "type": "numeric",
+          "unit": "mmHg",
+          "min": 70,
+          "max": 200,
+          "visits": [
+            "baslangic"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Laboratuvar",
+      "variables": [
+        {
+          "name": "kreatinin",
+          "label": "Kreatinin",
+          "type": "numeric",
+          "unit": "mg/dL",
+          "min": 0.4,
+          "max": 5,
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        },
+        {
+          "name": "hemoglobin",
+          "label": "Hemoglobin",
+          "type": "numeric",
+          "unit": "g/dL",
+          "min": 6,
+          "max": 20,
+          "visits": [
+            "baslangic"
+          ]
+        },
+        {
+          "name": "nt_probnp",
+          "label": "NT-proBNP",
+          "type": "numeric",
+          "unit": "pg/mL",
+          "min": 0,
+          "max": 35000,
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        },
+        {
+          "name": "crp",
+          "label": "CRP",
+          "type": "numeric",
+          "unit": "mg/L",
+          "min": 0,
+          "max": 200,
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Egzersiz testi",
+      "variables": [
+        {
+          "name": "peak_vo2",
+          "label": "Peak VO₂",
+          "type": "numeric",
+          "unit": "mL/kg/dk",
+          "min": 4,
+          "max": 40,
+          "visits": [
+            "baslangic",
+            "ay3"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Sonlanım",
+      "variables": [
+        {
+          "name": "son_gorulme",
+          "label": "Son görülme tarihi",
+          "type": "date",
+          "visits": [
+            "son"
+          ]
+        },
+        {
+          "name": "olum",
+          "label": "Ölüm",
+          "type": "single_choice",
+          "options": [
+            "Hayır",
+            "Evet"
+          ],
+          "visits": [
+            "son"
+          ]
+        },
+        {
+          "name": "lvad",
+          "label": "LVAD takılması",
+          "type": "single_choice",
+          "options": [
+            "Hayır",
+            "Evet"
+          ],
+          "visits": [
+            "son"
+          ]
+        },
+        {
+          "name": "nakil",
+          "label": "Kalp nakli",
+          "type": "single_choice",
+          "options": [
+            "Hayır",
+            "Evet"
+          ],
+          "visits": [
+            "son"
+          ]
+        },
+        {
+          "name": "kompozit",
+          "label": "Kompozit sonlanım (ölüm, LVAD veya nakil)",
+          "type": "single_choice",
+          "options": [
+            "Hayır",
+            "Evet"
+          ],
+          "visits": [
+            "son"
+          ]
+        }
+      ]
+    }
+  ],
+  "protocol": {
+    "summary": "Bu çalışmadaki 200 vakanın tamamı sentetiktir; hiçbir hasta kaydından veya yayından alınmamıştır. Analiz sayfasını denemek için hazırlanmıştır, sonuçları klinik anlam taşımaz.",
+    "inclusion": "18 yaş ve üzeri\nSistolik kalp yetersizliği",
+    "exclusion": "Başlangıç egzersiz testi yapılamayan hastalar"
+  }
+}
