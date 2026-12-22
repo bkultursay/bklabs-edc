@@ -72,7 +72,16 @@ Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif*
 
 Şifresini unutan bir araştırmacı için **Araştırmacılar & Merkezler** tablosundaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısı üretilmez.
 
-## 6. Protokol ve kriterler sayfası
+## 6. Hesabı pasife alma
+
+Çalışmadan ayrılan bir kişinin erişimini kapatmak için **Araştırmacılar & Merkezler** tablosunda kişinin satırındaki **Pasife Al** düğmesini kullanın.
+
+- Pasif kullanıcı giriş yapamaz; açık oturumları **hemen** kapanır.
+- Vakaları ve [Denetim İzi](/yardim/denetim-izi) kayıtları olduğu gibi korunur. Hesap silinmez.
+- Satırda **Pasif** rozeti görünür; **Etkinleştir** düğmesiyle istediğiniz zaman geri açabilirsiniz. Etkinleştirilen kişi yeniden giriş yapmalıdır.
+- **Master Admin** hesabı ve kendi hesabınız pasife alınamaz. Admin hesaplarını yalnızca Master Admin pasife alabilir.
+
+## 7. Protokol ve kriterler sayfası
 
 Proje sol menüsündeki **Protokol & Kriterler** sayfasını tüm üyeler görür; yalnızca koordinatör **Protokolü Düzenle** düğmesiyle değiştirebilir.
 

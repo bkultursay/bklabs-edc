@@ -38,7 +38,19 @@ def _load_env_file():
 
 _load_env_file()
 
-SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    # Rastgele anahtarla sessizce açılmak her yeniden başlatmada herkesi çıkışa zorlar ve bir yapılandırma
+    # hatasını gizler; bu yüzden anahtar yoksa uygulama başlamaz.
+    raise RuntimeError(
+        "SECRET_KEY tanımlı değil. Oturum çerezlerini imzalamak için uzun, rastgele bir değer gerekir. "
+        "Lokalde: export SECRET_KEY=... (veya proje klasöründeki .env dosyasına SECRET_KEY=... satırı); "
+        "Render'da: Environment sekmesine SECRET_KEY değişkeni ekleyin. "
+        "Örnek değer üretmek için: python -c \"import secrets; print(secrets.token_hex(32))\""
+    )
+if len(SECRET_KEY) < 16:
+    # Çalışan bir kurulumu bozmamak için başlatmayı engellemiyoruz; yalnızca uyarıyoruz.
+    print("UYARI: SECRET_KEY çok kısa (<16 karakter). Uzun ve rastgele bir değer kullanın.", file=sys.stderr)
 serializer = URLSafeSerializer(SECRET_KEY, salt="session-cookie")
 
 
@@ -110,12 +122,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def create_session_token(user_id: int, login_at: float = None) -> str:
+def create_session_token(user_id: int, login_at: float = None, session_version: int = 0) -> str:
     now = time.time()
     return serializer.dumps({
         "user_id": user_id,
         "login_at": login_at if login_at is not None else now,
         "last_active": now,
+        "sv": session_version,
     })
 
 
@@ -143,7 +156,11 @@ def get_current_user(request: Request, db: Session = Depends(get_db)):
     if not data:
         return None
     user_id = data.get("user_id")
-    return db.query(models.User).filter(models.User.id == user_id).first()
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    # Pasif hesap veya sürümü değişmiş (iptal edilmiş) oturum geçersizdir
+    if not user or not user.is_active or int(data.get("sv", 0)) != (user.session_version or 0):
+        return None
+    return user
 
 
 def ensure_admin_exists(db: Session):
@@ -160,9 +177,12 @@ def ensure_admin_exists(db: Session):
             email="admin@klinikedc.local",
             password_hash=hash_password(admin_password),
             full_name="Proje Koordinatörü",
-            role="admin"
+            role="admin",
+            is_master=True,
         )
         db.add(new_admin)
         db.commit()
-
+    elif not admin_user.is_master:
+        admin_user.is_master = True
+        db.commit()
         

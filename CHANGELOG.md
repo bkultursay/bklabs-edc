@@ -1,4 +1,23 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 2a: oturum ve hesap güvenliği)
+
+### Added
+- **Kullanıcıyı pasife alma / etkinleştirme** (`POST /users/{id}/deactivate|activate`, dashboard "Hesap" sütunu). Pasif kullanıcı giriş yapamaz (şifre doğruysa açıklayıcı mesaj; yanlışsa genel hata, hesap durumu sızdırılmaz) ve açık oturumları anında geçersiz olur. Kendi hesabı ve master admin pasife alınamaz; admin hesaplarını yalnızca master admin yönetir. Veriler ve denetim izi korunur.
+- **Sunucu tarafında oturum iptali**: `users.session_version` çereze yazılır; şifre değişimi, şifre sıfırlama, pasife alma ve yeni **"Tüm cihazlardan çıkış yap"** (`POST /profile/logout-all`, Profilim sayfası) sürümü artırır. Şifreyi değiştiren cihaz açık kalır.
+- `users.is_active`, `users.is_master`, `users.session_version` sütunları (otomatik geçiş; mevcut `admin` hesabı master olur).
+- **CSRF savunması**: POST/PUT/PATCH/DELETE isteklerinde `Origin` (yoksa `Referer`) bu siteyle (veya `PUBLIC_BASE_URL`) eşleşmezse veya `Sec-Fetch-Site: cross-site` ise `403`. Giriş formu dahil tüm POST'lar kapsanır.
+- `TRUSTED_PROXY_COUNT` ortam değişkeni: proxy arkasında giriş sınırlayıcı için doğru istemci adresi (varsayılan `0` = eski davranış).
+- Test senaryosu `scenario_security.py` (43 kontrol).
+
+### Changed
+- **`SECRET_KEY` zorunlu**: tanımlı değilse uygulama açıklayıcı hatayla başlamaz (önceden rastgele anahtarla sessizce açılıp her yeniden başlatmada herkesi çıkışa zorluyordu). Kısa anahtar için yalnızca uyarı verilir.
+- Şifre sıfırlandığında kullanıcının eski açık oturumları artık kapanır.
+- Kılavuz: pasife alma, tüm cihazlardan çıkış, "İstek reddedildi" ve "Hesabınız pasif" yönergeleri.
+
+### Notes
+- Render'da `SECRET_KEY` zaten tanımlı olmalıdır; değilse deploy açılmaz.
+- `TRUSTED_PROXY_COUNT` bu sürümde bilerek kapalıdır; Render'ın proxy zincirini doğrulamadan açmayın.
+
 ## [Unreleased] - 2026-12-22 (Aşama 1: güvence ve tekrarlanabilir kurulum)
 
 ### Changed

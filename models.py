@@ -30,6 +30,13 @@ class User(Base):
     center = Column(String, nullable=True)       # Eski metin alanı (geçiş uyumluluğu için)
     site_id = Column(Integer, ForeignKey("sites.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Hesap durumu: pasif kullanıcı giriş yapamaz ve açık oturumları kapanır.
+    is_active = Column(Boolean, default=True, nullable=False, server_default="1")
+    # Master admin: pasife alınamaz; ileride koordinatör hesaplarını yalnızca o yönetir.
+    is_master = Column(Boolean, default=False, nullable=False, server_default="0")
+    # Oturum çerezine yazılır; şifre değişince / pasife alınınca / "tüm cihazlardan çıkış"ta artar,
+    # böylece eski çerezler sunucu tarafında geçersiz olur.
+    session_version = Column(Integer, default=0, nullable=False, server_default="0")
 
     site = relationship("Site", back_populates="users")
     memberships = relationship("ProjectMember", back_populates="user")

@@ -48,6 +48,7 @@ TEXT = {
         "reset_btn": "Şifreyi kaydet",
         # mesajlar
         "err_bad_login": "Kullanıcı adı veya şifre hatalı.",
+        "err_inactive": "Hesabınız pasif durumda. Koordinatörünüzle iletişime geçin.",
         "err_rate_limited": "Çok fazla başarısız deneme. Lütfen yaklaşık {minutes} dakika sonra tekrar deneyin.",
         "err_invite_required": "Bu platform yalnızca davet ile erişilebilir. Geçerli bir davet bağlantısı gereklidir.",
         "err_invite_invalid": "Davet bağlantısı geçersiz, daha önce kullanılmış veya süresi dolmuş.",
@@ -101,6 +102,7 @@ TEXT = {
         "new_password": "New password",
         "reset_btn": "Save password",
         "err_bad_login": "Incorrect username or password.",
+        "err_inactive": "Your account is inactive. Please contact your coordinator.",
         "err_rate_limited": "Too many failed attempts. Please try again in about {minutes} minutes.",
         "err_invite_required": "This platform is accessible by invitation only. A valid invitation link is required.",
         "err_invite_invalid": "The invitation link is invalid, already used or expired.",

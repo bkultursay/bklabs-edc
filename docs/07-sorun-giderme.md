@@ -15,6 +15,14 @@ Test sürümü ücretsiz bir barındırma hizmetinde çalışır. Bir süre kull
 - Art arda çok sayıda yanlış denemeden sonra giriş bir süre engellenir. 15 dakika bekleyin.
 - Şifrenizi unuttuysanız koordinatörünüzden şifre sıfırlama bağlantısı isteyin.
 
+## "Hesabınız pasif durumda" uyarısı alıyorum
+
+Hesabınız koordinatör tarafından pasife alınmış. Şifreniz doğru olsa da giriş yapamazsınız. Koordinatörünüzle iletişime geçin; hesabı yeniden etkinleştirebilir.
+
+## "İstek reddedildi" sayfası görüyorum
+
+Güvenlik nedeniyle yalnızca bu sitenin kendi sayfalarından gönderilen işlemler kabul edilir. Genellikle sayfayı yenileyip işlemi tekrar yapmak yeterlidir. Sorun sürerse tarayıcınızın gizlilik eklentilerinin "Referer" veya "Origin" bilgisini engellemediğini kontrol edin.
+
 ## Davet veya sıfırlama bağlantısı çalışmıyor
 
 Bağlantı daha önce kullanılmış ya da süresi dolmuş olabilir. Davet bağlantıları 7 gün, şifre sıfırlama bağlantıları 24 saat geçerlidir ve yalnızca bir kez kullanılabilir. Koordinatörden yenisini isteyin.

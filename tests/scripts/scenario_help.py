@@ -8,7 +8,7 @@ fails=[]
 def ok(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
     if not c: fails.append(m)
-def client(): return T(main.app, follow_redirects=False, base_url='http://testserver')
+def client(): return T(main.app, follow_redirects=False, base_url='http://testserver', headers={'origin': 'http://testserver'})
 
 anon=client()
 for u in ['/yardim','/yardim/baslarken','/yardim/yok']:

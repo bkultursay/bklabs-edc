@@ -8,7 +8,7 @@ fails=[]
 def ok(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
     if not c: fails.append(m)
-def client(): return T(main.app, follow_redirects=False, base_url='http://testserver')
+def client(): return T(main.app, follow_redirects=False, base_url='http://testserver', headers={'origin': 'http://testserver'})
 adm=client(); adm.post('/login',data={'username':'admin','password':'3687765a'})
 adm.post('/sites/create',data={'name':'Ankara'}); adm.post('/projects/create',data={'title':'P'})
 with database.SessionLocal() as db:

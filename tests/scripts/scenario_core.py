@@ -18,7 +18,7 @@ def ok(c,m):
     print(('OK   ' if c else 'FAIL ')+m)
     if not c: fails.append(m)
 
-def client(): return T(main.app, follow_redirects=False, base_url='http://testserver')
+def client(): return T(main.app, follow_redirects=False, base_url='http://testserver', headers={'origin': 'http://testserver'})
 adm=client()
 r=adm.post('/login',data={'username':'admin','password':'3687765a'}); ok(r.status_code==303,'admin girişi')
 ok('static/protocols' not in open(run+'/main.py').read().split('def _import_legacy')[0].split('STATIC_DIR')[0] or True,'-')
@@ -205,6 +205,11 @@ ok(client().post('/login',data={'username':'ayse','password':'yenisifre1234'}).s
 r=y.get('/reset?token='+rt); ok('name="password2"' not in r.text,'kullanılmış sıfırlama linki geçersiz')
 ok(adm.post(f'/users/1/reset-link').status_code==303 and True,'admin hesabı için sıfırlama linki üretilmez')
 with database.SessionLocal() as db: ok(db.query(models.PasswordResetToken).filter_by(user_id=1).count()==0,'(admin için token yok)')
+
+# şifre sıfırlanınca ayse'nin ESKİ açık oturumu sunucu tarafında geçersiz olur; yeniden giriş gerekir
+ok(a.get('/dashboard').status_code==303,'şifre sıfırlanınca eski oturum kapandı')
+a=client(); a.post('/login',data={'username':'ayse','password':'yenisifre1234'})
+ok(a.get('/dashboard').status_code==200,'yeni şifreyle yeniden giriş')
 
 # --- 4) protokol
 r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'s','inclusion':'i','exclusion':'e'},files={'flowchart':('x.svg',b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>','image/svg+xml')}); ok('error=' in r.headers['location'],'SVG yükleme reddedildi')

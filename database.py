@@ -34,12 +34,18 @@ def run_migrations():
         ("projects", "protocol_image", "BLOB"),
         ("projects", "protocol_image_type", "VARCHAR"),
         ("projects", "protocol_image_version", "INTEGER DEFAULT 0"),
+        ("users", "is_active", "BOOLEAN NOT NULL DEFAULT 1"),
+        ("users", "is_master", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in new_columns:
             existing = [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")]
             if column not in existing:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+        # Yerleşik "admin" hesabı master admindir
+        conn.exec_driver_sql("UPDATE users SET is_master = 1 WHERE username = 'admin'")
 
         # Eski center metinlerini sites tablosuna taşı ve site_id ile eşleştir
         conn.exec_driver_sql(
@@ -87,5 +93,4 @@ def get_db():
         yield db
     finally:
         db.close()
-
         

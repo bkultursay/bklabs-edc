@@ -15,7 +15,8 @@ source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements-dev.txt   # üretim + test bağımlılıkları, hepsi sabit sürüm
 
-export ADMIN_PASSWORD=...  SECRET_KEY=...   # veya .env ile
+export ADMIN_PASSWORD=...  SECRET_KEY=...   # veya .env ile. SECRET_KEY olmadan uygulama BAŞLAMAZ
+# SECRET_KEY üretmek için: python -c "import secrets; print(secrets.token_hex(32))"
 uvicorn main:app --reload
 ```
 
@@ -51,4 +52,13 @@ npx tailwindcss@3 -c tailwind.config.js -i static/src/tw.css -o static/css/app.c
 
 ## Render
 - Build: `pip install -r requirements.txt` — Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- Ortam değişkenleri: `PYTHON_VERSION=3.12`, `SECRET_KEY`, `ADMIN_PASSWORD`, `DEMO_MODE` (demo için `1`).
+- Ortam değişkenleri: `PYTHON_VERSION=3.12`, `SECRET_KEY` (zorunlu), `ADMIN_PASSWORD`, `DEMO_MODE` (demo için `1`).
+- İsteğe bağlı: `PUBLIC_BASE_URL` (özel alan adı, ör. `https://edc.ornek.org`; davet bağlantıları ve CSRF denetimi bunu kullanır),
+  `COOKIE_SECURE=1`, `TRUSTED_PROXY_COUNT` (uygulamanın önündeki güvenilir proxy sayısı; giriş denemesi sınırlayıcının
+  gerçek istemci adresini görmesi için. Varsayılan `0`: `X-Forwarded-For` yok sayılır. Hop sayısını doğrulamadan açmayın.)
+
+## Güvenlik notları
+- CSRF: durum değiştiren istekler (POST vb.) `Origin`/`Referer` başlığı bu siteyle eşleşmezse `403` ile reddedilir.
+  Testlerde istemciye `origin` başlığı eklenir. Özel alan adına geçince `PUBLIC_BASE_URL` tanımlayın.
+- Oturumlar imzalı çerezdir; kullanıcının `session_version` değeri şifre değişimi, pasife alma ve "tüm cihazlardan çıkış"ta
+  artar ve eski çerezleri geçersiz kılar.

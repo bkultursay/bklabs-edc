@@ -13,6 +13,8 @@ Sistemde hastayı doğrudan tanımlayan hiçbir bilgi bulunmamalıdır:
 - Telefon, adres, e-posta
 - Kısa metin alanlarına serbestçe yazılan, kişiyi ele verebilecek ayrıntılar
 
+Girilen her değer [Denetim İzi](/yardim/denetim-izi)'nde de saklanır ve silinemez; bu yüzden yanlışlıkla girilmiş bir kimlik bilgisi sistemden tamamen kaldırılamaz.
+
 Vakayı yalnızca çalışmaya özgü bir kodla tanımlayın. Kodu gerçek kişiyle eşleştiren listeyi sistemin dışında, kurumunuzun güvenli ortamında tutun. Kayıt olurken bu konuda bir onay vermeniz bu nedenle istenir.
 
 !!! warning "Test ortamı"
@@ -23,6 +25,7 @@ Vakayı yalnızca çalışmaya özgü bir kodla tanımlayın. Kodu gerçek kişi
 - Şifrenizi kimseyle paylaşmayın. Koordinatör şifrenizi öğrenmek zorunda değildir; unuttuysanız sıfırlama bağlantısı üretebilir.
 - Başka bir yerde kullandığınız şifreyi tekrar kullanmayın. En az 10 karakter şart; uzun ve tahmin edilmesi zor bir cümle kullanın.
 - Ortak bir bilgisayarda işiniz bitince sol menüden **Çıkış Yap** deyin. Oturum 30 dakika işlemsiz kalınca kapanır, ancak bu süre boyunca ekran açık kalır.
+- Başka bir cihazda oturum açık kaldıysa Profilim sayfasındaki **Tüm cihazlardan çıkış yap** düğmesini kullanın. Şifre değişikliği de diğer cihazlardaki oturumları kapatır.
 - Davet ve şifre sıfırlama bağlantıları tek kullanımlıktır ve kimliğinizi taşır. Koordinatörler bu bağlantıları yalnızca ilgili kişiye iletmelidir.
 
 ## Veri sorumluluğu

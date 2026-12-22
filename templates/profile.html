@@ -160,6 +160,16 @@
                 </div>
             </form>
 
+            <!-- Oturumlar -->
+            <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
+                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">Oturumlar</div>
+                <form action="/profile/logout-all" method="POST" class="p-5 flex flex-wrap items-center justify-between gap-3"
+                    onsubmit="return confirm('Tüm cihazlardaki oturumlar (bu cihaz dahil) kapatılsın mı?');">
+                    <p class="text-slate-500 max-w-md">Başka bir cihazda açık bıraktığınız veya şüphelendiğiniz oturumları kapatmak için kullanın. Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlar zaten kapanır.</p>
+                    <button type="submit" class="px-4 py-1.5 border border-red-200 text-[#e43631] hover:bg-red-50 font-medium rounded transition">Tüm cihazlardan çıkış yap</button>
+                </form>
+            </div>
+
         </div>
     </main>
 

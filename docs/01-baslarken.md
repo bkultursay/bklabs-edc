@@ -36,6 +36,9 @@ Bir kullanıcı adıyla art arda 8 kez yanlış şifre girilirse giriş 15 dakik
 - 30 dakika boyunca hiçbir işlem yapmazsanız oturumunuz kapanır.
 - Oturum, etkin olsanız bile en fazla 12 saat sürer.
 
+- Şifrenizi değiştirirseniz diğer cihazlardaki oturumlarınız kapanır; şifreyi değiştirdiğiniz cihaz açık kalır.
+- Hesabınız koordinatör tarafından **pasife alınırsa** açık oturumunuz hemen kapanır ve giriş yapamazsınız.
+
 !!! tip "Verinizi sık kaydedin"
     Oturum kapanırsa kaydedilmemiş bölüm değişiklikleri kaybolur. Uzun süre ara verecekseniz önce bölümü kaydedin.
 
@@ -50,3 +53,5 @@ Bir kullanıcı adıyla art arda 8 kez yanlış şifre girilirse giriş 15 dakik
 ## Profilim
 
 Sol menüdeki **Profilim** sayfasından ad soyad, e-posta ve telefonunuzu güncelleyebilir, şifrenizi değiştirebilirsiniz. Bağlı olduğunuz merkezi yalnızca koordinatör değiştirebilir.
+
+Profilim sayfasındaki **Tüm cihazlardan çıkış yap** düğmesi, başka bir cihazda açık bıraktığınız oturumlar dahil tüm oturumlarınızı kapatır. Bir cihazı kaybettiyseniz veya hesabınızdan şüphelendiyseniz kullanın.

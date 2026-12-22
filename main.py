@@ -11,7 +11,7 @@ import zipfile
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import List, Optional
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlparse
 
 import pandas as pd
 from fastapi import FastAPI, Request, Form, Depends, Query, HTTPException
@@ -98,7 +98,18 @@ def _public_base_url(request: Request) -> str:
 
 
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """İstemci adresi. Proxy arkasında TRUSTED_PROXY_COUNT (güvenilen proxy sayısı) ayarlanırsa
+    X-Forwarded-For listesinin sondan N'inci elemanı alınır; sahte başlıkla adres değiştirilemez.
+    Varsayılan 0: doğrudan bağlantı adresi (mevcut davranış)."""
+    direct = request.client.host if request.client else "unknown"
+    try:
+        trusted = int(os.environ.get("TRUSTED_PROXY_COUNT", "0") or 0)
+    except ValueError:
+        trusted = 0
+    if trusted <= 0:
+        return direct
+    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    return parts[-trusted] if len(parts) >= trusted else direct
 
 
 # ------------------------------------------------------------------------------
@@ -293,6 +304,40 @@ async def save_protocol(
     return back()
 
 
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _allowed_origin_hosts(request: Request) -> set:
+    hosts = {request.headers.get("host", ""), request.url.netloc}
+    configured = os.environ.get("PUBLIC_BASE_URL", "").strip()
+    if configured:
+        hosts.add(urlparse(configured).netloc)
+    hosts.discard("")
+    return hosts
+
+
+@app.middleware("http")
+async def csrf_origin_middleware(request: Request, call_next):
+    """CSRF savunması: durum değiştiren isteklerde Origin (yoksa Referer) başlığı bu siteyle eşleşmelidir.
+    Başka bir sitenin tarayıcıda sizin adınıza form göndermesi bu başlıklar nedeniyle reddedilir."""
+    if request.method in UNSAFE_METHODS:
+        fetch_site = request.headers.get("sec-fetch-site", "").lower()
+        origin = request.headers.get("origin", "")
+        candidate = origin if origin and origin != "null" else request.headers.get("referer", "")
+        allowed = bool(candidate) and urlparse(candidate).netloc in _allowed_origin_hosts(request)
+        if fetch_site == "cross-site" or not allowed:
+            return HTMLResponse(
+                "<!DOCTYPE html><meta charset='utf-8'><title>İstek reddedildi</title>"
+                "<body style='font-family:sans-serif;max-width:32rem;margin:4rem auto;line-height:1.5'>"
+                "<h1 style='font-size:1.2rem'>İstek reddedildi</h1>"
+                "<p>Bu isteğin kaynağı doğrulanamadı. Sayfayı yenileyip işlemi tekrar deneyin. "
+                "Sorun sürerse tarayıcınızın gizlilik eklentilerini kontrol edin veya koordinatörünüze bildirin.</p>"
+                "<p><a href='/'>Ana sayfaya dön</a></p></body>",
+                status_code=403,
+            )
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def refresh_session_middleware(request: Request, call_next):
     """Geçerli isteklerde last_active süresini yeniler (30 dk hareketsizlik / 12 saat mutlak).
@@ -316,7 +361,9 @@ async def refresh_session_middleware(request: Request, call_next):
     if token and not sets_session_cookie and not request.url.path.startswith("/static"):
         data = auth.decode_session_token(token)
         if data:
-            new_token = auth.create_session_token(data["user_id"], login_at=data["login_at"])
+            new_token = auth.create_session_token(
+                data["user_id"], login_at=data["login_at"], session_version=int(data.get("sv", 0))
+            )
             _set_session_cookie(response, request, new_token)
     return response
 
@@ -452,7 +499,10 @@ def login(
         return _auth_page(request, "login.html", status_code=401, error=i18n.msg(lang, "err_bad_login"))
 
     auth.login_limiter.reset(ip, clean_username)
-    token = auth.create_session_token(user.id)
+    if not user.is_active:
+        # Şifre doğru ama hesap pasif: oturum açılmaz (şifreyi bilen kişiye durum söylenir, tahmin eden kişiye değil)
+        return _auth_page(request, "login.html", status_code=403, error=i18n.msg(lang, "err_inactive"))
+    token = auth.create_session_token(user.id, session_version=user.session_version or 0)
     response = RedirectResponse(url="/dashboard", status_code=303)
     _set_session_cookie(response, request, token)
     return response
@@ -597,6 +647,7 @@ def reset_submit(
         return _auth_page(request, "login.html", status_code=400, error=i18n.msg(lang, "err_reset_invalid"))
 
     reset.user.password_hash = auth.hash_password(password)
+    reset.user.session_version = (reset.user.session_version or 0) + 1  # açık eski oturumlar kapanır
     # Aynı kullanıcı için bekleyen diğer sıfırlama bağlantılarını da geçersiz kıl
     db.query(models.PasswordResetToken).filter(
         models.PasswordResetToken.user_id == reset.user_id, models.PasswordResetToken.used_at.is_(None)
@@ -879,6 +930,39 @@ def update_user_site(
     return RedirectResponse(url="/dashboard#users", status_code=303)
 
 
+def _can_manage_account(actor: models.User, target: models.User) -> bool:
+    """Pasife alma/etkinleştirme yetkisi: master admin master dışındaki herkesi; diğer adminler yalnızca araştırmacıları.
+    Kimse kendi hesabını ve master hesabını değiştiremez."""
+    if actor.role != "admin" or target.id == actor.id or target.is_master:
+        return False
+    if target.role == "admin":
+        return bool(actor.is_master)
+    return True
+
+
+def _set_account_active(user_id: int, active: bool, request: Request, db: Session):
+    actor = auth.get_current_user(request, db)
+    if not actor or actor.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    if target and _can_manage_account(actor, target) and target.is_active != active:
+        target.is_active = active
+        if not active:
+            target.session_version = (target.session_version or 0) + 1  # açık oturumlar anında kapanır
+        db.commit()
+    return RedirectResponse(url="/dashboard#users", status_code=303)
+
+
+@app.post("/users/{user_id}/deactivate")
+def deactivate_user(user_id: int, request: Request, db: Session = Depends(database.get_db)):
+    return _set_account_active(user_id, False, request, db)
+
+
+@app.post("/users/{user_id}/activate")
+def activate_user(user_id: int, request: Request, db: Session = Depends(database.get_db)):
+    return _set_account_active(user_id, True, request, db)
+
+
 @app.post("/invites/create")
 def create_invite(
     request: Request,
@@ -1108,8 +1192,26 @@ def change_password(
         return RedirectResponse(url=f"/profile?error={quote('Yeni şifreler birbiriyle uyuşmuyor.')}", status_code=303)
 
     user.password_hash = auth.hash_password(new_password)
+    user.session_version = (user.session_version or 0) + 1  # diğer cihazlardaki oturumlar kapanır
     db.commit()
-    return RedirectResponse(url="/profile?saved=1", status_code=303)
+    # Bu cihazdaki oturum açık kalsın: yeni sürümle çerez yeniden verilir
+    old = auth.decode_session_token(request.cookies.get("session_token", "")) or {}
+    response = RedirectResponse(url="/profile?saved=1", status_code=303)
+    _set_session_cookie(response, request, auth.create_session_token(
+        user.id, login_at=old.get("login_at"), session_version=user.session_version))
+    return response
+
+
+@app.post("/profile/logout-all")
+def logout_all_devices(request: Request, db: Session = Depends(database.get_db)):
+    """Tüm cihazlardaki oturumları kapatır (bu cihaz dahil)."""
+    user = auth.get_current_user(request, db)
+    if user:
+        user.session_version = (user.session_version or 0) + 1
+        db.commit()
+    response = RedirectResponse(url="/", status_code=303)
+    response.delete_cookie("session_token")
+    return response
 
 
 # ==============================================================================
