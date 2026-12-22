@@ -1,4 +1,19 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 1: güvence ve tekrarlanabilir kurulum)
+
+### Changed
+- **Python 3.12'ye sabitlendi** (`.python-version`). Yerel, GitHub Actions ve Render aynı sürümde çalışır; önceden yerelde 3.8 (destek dışı), Render'da farklı bir sürüm kullanılıyordu.
+- **Bağımlılıklar sabitlendi**: `requirements.in` (doğrudan) → `requirements.txt` (tüm paketler `==` sürümlü, Linux/macOS Intel/Apple Silicon için hazır paket doğrulandı). `requirements-dev.txt` test bağımlılıklarını ekler.
+- **Dış JavaScript kütüphaneleri yerelleştirildi** (`static/vendor/`: htmx 2.0.4, lucide 1.95.0, plotly 2.35.2). Artık `unpkg.com` / `cdn.plot.ly` adreslerine bağımlılık, `lucide@latest` belirsizliği ve CDN kaynaklı tedarik zinciri riski yok. Sürümlü dosya adları için `Cache-Control: public, max-age=31536000, immutable`; CSS ve diğer statik dosyalar `no-cache` kalır.
+
+### Added
+- **Testler depoya alındı** (`tests/`): 3 senaryo betiği (çekirdek/güvenlik, yardım, denetim izi) + depo düzeni testleri, `pytest` ile ~20 sn. GitHub Actions (`.github/workflows/tests.yml`) her push ve pull request'te çalıştırır.
+- `DEVELOPMENT.md`: yerel kurulum, test, bağımlılık güncelleme ve Render notları.
+
+### Notes
+- Yazı tipleri hâlâ Google Fonts'tan yüklenir (yedek yazı tipleri tanımlı); yerelleştirilmesi sonraki adım olabilir.
+- Render'da `PYTHON_VERSION=3.12` ortam değişkeni tanımlanmalıdır.
+
 ## [Unreleased] - 2026-12-21 (Denetim izi)
 
 ### Added
