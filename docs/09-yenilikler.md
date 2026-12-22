@@ -9,6 +9,7 @@ Bu sayfa yalnızca kullanıcıların fark edeceği başlıca değişiklikleri i�
 
 ## Aralık 2026
 
+- **Regresyon, Cox, Kaplan-Meier ve ROC.** Eğri (RCS), etkileşim ve kademeli modeller desteklenir. Her analizin R kodunu alabilir veya hasta verisi içermeyen bir metni yapay zekâ asistanınız için kopyalayabilirsiniz.
 - **Yeni analiz bölümü.** Tablo 1, değişken türetme, eşleştirilmiş testler, post-hoc ve eğilim (p trend) ile Word, Excel, PNG, SVG indirme eklendi. Analizi koordinatör ve master admin'in izin verdiği kişiler yapabilir; yalnızca kilitli veriler kullanılır.
 - **Uygulamalı Tur.** Sol menüden bir rol seçip örnek çalışma üzerinde rehberli tura katılabilirsiniz. Yaptıklarınız gerçek verileri etkilemez.
 - **Tekrarlı ölçüm (zaman noktaları).** Çalışmaya 3. ay, 6. ay, final gibi zaman noktaları eklenebilir; hangi değişkenin ne zaman girileceği tabloda işaretlenir. Her zaman noktası ayrı kilitlenir.

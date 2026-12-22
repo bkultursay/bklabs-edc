@@ -38,7 +38,8 @@
     function here(step) {
         var want = new URL(step.url, location.origin), now = new URL(location.href);
         if (want.pathname !== now.pathname) return false;
-        if (want.pathname === "/dashboard" && (want.hash || "#projects") !== (now.hash || "#projects")) return false;
+        var first = want.pathname === "/dashboard" ? "#projects" : "";    // # ile sekme açan sayfalar: panel ve analiz
+        if ((first || want.hash) && (want.hash || first) !== (now.hash || first)) return false;
         var ok = true;
         want.searchParams.forEach(function (v, k) { if (now.searchParams.get(k) !== v) ok = false; });
         return ok;
@@ -148,6 +149,8 @@
             window.addEventListener("resize", schedule);
         } else {
             box.classList.add("bt-center");
+            // Hedef sonradan gelebilir (analiz sonucu); sayfa yeni içeriği "resize" olayıyla bildirir
+            window.addEventListener("resize", function () { if (document.querySelector(step.target)) render(); }, { once: true });
         }
         show(next);
         place();

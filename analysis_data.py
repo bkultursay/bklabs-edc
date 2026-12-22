@@ -341,7 +341,7 @@ def complete_rows(picks: Sequence[Pick], total: int):
     """Tüm seçimleri kilitli ve dolu olan vakaların sırası ile hasta akışı."""
     locked = [all(p.locked[i] for p in picks) for i in range(total)]
     rows = [i for i in range(total) if locked[i] and all(p.raw[i] is not None for p in picks)]
-    by_var = [(p.name(), sum(1 for i in range(total) if locked[i] and p.raw[i] is None)) for p in picks]
+    by_var = list(dict.fromkeys((p.name(), sum(1 for i in range(total) if locked[i] and p.raw[i] is None)) for p in picks))
     unlocked = total - sum(locked)
     return rows, Flow(total, unlocked, total - unlocked - len(rows), len(rows), [x for x in by_var if x[1]])
 

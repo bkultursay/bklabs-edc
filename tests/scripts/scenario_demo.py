@@ -96,7 +96,8 @@ for role in demo.ROLES:
     x=client(); x.post('/demo/start',data={'role':role}); miss=[]
     for i,st in enumerate(demo_tour.steps_for(role),1):
         g=x.get(st['url'].split('#')[0])
-        if g.status_code!=200 or not has(g.text,st['target']): miss.append((i,st['url'],st['target'],g.status_code))
+        late=st['target']=='[data-tour=r-code]' and "'data-tour': 'r-' + kind" in open(run+'/static/js/analysis.js',encoding='utf-8').read()  # sonuçla birlikte tarayıcıda oluşur
+        if g.status_code!=200 or not (late or has(g.text,st['target'])): miss.append((i,st['url'],st['target'],g.status_code))
     ok(not miss,f'{role} turu: {i} adımın sayfası ve hedefi var {miss}')
 def ids(db):
     V=models.Variable; return (db.query(V).filter_by(var_name='kreatinin').first().id, db.query(V).filter_by(var_name='kreatinin').first().section_id, db.query(V).filter_by(var_name='lvef').first().section_id, [db.query(models.Case).filter_by(case_code=f'demo-a-00{i}').first().id for i in (1,2,4)])

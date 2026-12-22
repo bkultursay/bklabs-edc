@@ -26,6 +26,10 @@ Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği ara
 | **Grup karşılaştırması** | Sayısal sonuçta iki grup için Student t, Welch t ve Mann-Whitney; daha fazla grup için ANOVA (Tukey) ve Kruskal-Wallis (Bonferroni düzeltmeli ikili karşılaştırma). Kategorik sonuçta Pearson ki-kare ve Fisher; 2×2 tabloda odds oranı. |
 | **Eşleştirilmiş test** | Aynı hastanın iki ölçümü: eşleştirilmiş t ve Wilcoxon; kategorik değişkende McNemar. |
 | **Korelasyon** | Pearson, Spearman ve Kendall. İki değişken seçilirse saçılım grafiği çizilir. |
+| **Regresyon** | Sonuca göre lineer, lojistik veya ordinal model. Tek ve çok değişkenli sonuçlar yan yana. |
+| **Cox** | Sağkalım süresi için HR, C-indeksi ve orantılı hazard testi. |
+| **Kaplan-Meier** | Sağkalım eğrisi, risk tablosu, medyan sağkalım ve log-rank. |
+| **ROC** | AUC, eşik değerleri ve belirteçlerin karşılaştırması. |
 
 Tarih ve metin alanları analize girmez; listede soluk görünür.
 
@@ -60,6 +64,58 @@ Bir gruplamayı birden çok tabloda kullanacaksanız **Değişken türet** düğ
 **p (trend)** yalnızca sıralı gruplarda hesaplanır. Tertil, quartil ve sınır değerleriyle kurulan gruplar sıralı sayılır. NYHA gibi bir değişkende **Gruplar sıralı** kutusunu işaretleyin.
 
 Tabloyu LVEF gruplarına böldüyseniz LVEF satırında p yerine "—" yazar: gruplar zaten LVEF'e göre kurulduğu için o testin anlamı yoktur.
+
+### Regresyon
+
+Model türünü siz seçmezsiniz, sonuç değişkeni belirler:
+
+| Sonuç | Model | Etki |
+|---|---|---|
+| Sayısal | Lineer regresyon (GLM, gaussian) | β |
+| İki seçenekli | Lojistik regresyon (GLM, binomial) | OR |
+| Sıralı, üç veya daha fazla seçenek | Ordinal regresyon (orantılı odds) | OR |
+
+Açıklayıcı değişkenleri işaretleyince her birinin altında ayarları çıkar:
+
+- **Doğrusal veya eğri (RCS):** Eğri seçerseniz ilişkinin doğrusal olup olmadığı ayrıca test edilir (non-linearite). Tablodaki etki Q1'den Q3'e geçişin etkisidir.
+- **Etki birimi:** 1 birim, 1 standart sapma veya sizin yazdığınız birim (ör. yaş için 10 yıl).
+- **Referans:** Kategorik değişkende hangi grupla karşılaştırılacağı.
+
+Tek değişkenli sonuçlar her değişkenin kendi dolu vakalarıyla, çok değişkenli sonuçlar tüm değişkenleri dolu vakalarla hesaplanır. Kaç vaka kullanıldığı tabloda yazar.
+
+**Kademeli modeller** kutusunu işaretlerseniz her değişkenin hangi modelde ekleneceğini seçersiniz. Bütün modeller aynı vakalarla kurulur, metrikleri (AIC, BIC, R² veya C-istatistiği) yan yana verilir ve LRT ile karşılaştırılır.
+
+**Etkileşim** kutusu iki değişken arasındaki etkileşimi test eder ve etkiyi her alt grupta ayrı verir.
+
+Sayfa değişkenleri sizin yerinize elemez. Olay sayısı azsa, değişkenler birbirini tekrar ediyorsa veya bir varsayım bozuluyorsa sarı kutuda uyarır.
+
+### Cox ve Kaplan-Meier
+
+Takip süresi **kayıt tarihi** ile **son görülme tarihi** arasındaki gündür. Olay geçiren hastada son görülme tarihi olay tarihi olmalıdır. Süreyi forma hazır girdiyseniz **Hazır süre değişkeni** seçeneğini kullanın.
+
+Kaplan-Meier grafiğinde:
+
+- **Eksen aralığı** işaretlerin kaç ayda bir konacağını, **Eksen sonu** grafiğin nerede biteceğini belirler. Eksen sonu yalnızca grafiği keser; hesaplar tüm takip süresiyle yapılır.
+- Güven aralığı, risk tablosu, sansür işaretleri ve kümülatif olay oranı grafiğin üstündeki kutulardan açılıp kapatılır.
+- İkiden çok grupta ikili log-rank sonuçları Bonferroni ile düzeltilir.
+
+### ROC
+
+Bir veya birden çok sayısal belirteç seçin. Youden eşiği kendiliğinden gelir; kendi eşiğinizi belirtecin altına yazabilirsiniz. Belirteçler DeLong testiyle karşılaştırılır. **Lojistik modelin ROC eğrisini ekle** bölümünden birkaç değişkeni birlikte kullanan bir modelin eğrisini de çizebilirsiniz.
+
+Aynı veriden bulunan eşik iyimserdir; başka bir hasta grubunda doğrulanmalıdır.
+
+### R kodu ve yapay zekâ
+
+Her sonucun üstünde iki düğme vardır:
+
+- **R kodu:** Aynı analizin R betiği. **Tüm Kilitlileri İndir (.zip)** ile inen paketi bir klasöre açın, betiği aynı klasörde çalıştırın.
+- **Yapay zekâ için kopyala:** Değişken adları, özet sonuçlar ve R kodundan oluşan bir metin. Asistana yapıştırıp sonuna isteğinizi yazın (ör. "forest plot'u dergi formatına getir").
+
+İkisi de hasta düzeyinde veri içermez. Asistanın verdiği kod sitede değil, kendi bilgisayarınızda çalışır.
+
+!!! warning "Asistana veri dosyası yüklemeyin"
+    İndirdiğiniz ZIP'teki dosyalar hasta düzeyindedir. Yapay zekâ asistanına yalnızca bu düğmenin hazırladığı metni verin.
 
 ### Eksik veri
 

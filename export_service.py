@@ -173,6 +173,24 @@ def _r_script(project, wide: List[Column], long: List[Column], n_cases: int, mul
     return "\n".join(lines).encode("utf-8")
 
 
+def wide_names(project: models.Project, plan) -> Dict[tuple, str]:
+    """(değişken, zaman noktası) -> dataset_raw.csv içindeki sütun adı. R kodu üreticisi de bunu kullanır."""
+    visits = visit_service.active_visits(project, plan)
+    names, taken = {}, set(META)
+    for sec in project.sections:
+        for v in sec.variables:
+            where = [vis for vis in visits if v.id in plan[vis.id]]
+            only_baseline = [vis.id for vis in where] == [visits[0].id]
+            for vis in where:
+                base = v.var_name if only_baseline else f"{v.var_name}_{vis.code}"
+                name, n = base, 2
+                while name in taken:  # ör. "crea" + "ay3" ile elle açılmış "crea_ay3" çakışırsa
+                    name, n = f"{base}_{n}", n + 1
+                taken.add(name)
+                names[(v.id, vis.id)] = name
+    return names
+
+
 def build_zip(db: Session, project: models.Project, cases: List[models.Case]) -> bytes:
     plan = visit_service.schedule(db, project)
     visits = visit_service.active_visits(project, plan)
@@ -180,7 +198,8 @@ def build_zip(db: Session, project: models.Project, cases: List[models.Case]) ->
     baseline = visits[0]
     users = {u.id: u.full_name for u in db.query(models.User).filter(models.User.id.in_({c.created_by for c in cases}))}
 
-    wide, long, taken = [], [], set(META)
+    names = wide_names(project, plan)
+    wide, long = [], []
     var_visits, dictionary = {}, []
     for sec in project.sections:
         for v in sec.variables:
@@ -191,12 +210,7 @@ def build_zip(db: Session, project: models.Project, cases: List[models.Case]) ->
             only_baseline = [vis.id for vis in where] == [baseline.id]
             own = []
             for vis in where:
-                base = v.var_name if only_baseline else f"{v.var_name}_{vis.code}"
-                name, n = base, 2
-                while name in taken:  # ör. "crea" + "ay3" ile elle açılmış "crea_ay3" çakışırsa
-                    name, n = f"{base}_{n}", n + 1
-                taken.add(name)
-                own.append(Column(name, v, options, vis, suffixed=not only_baseline))
+                own.append(Column(names[(v.id, vis.id)], v, options, vis, suffixed=not only_baseline))
             wide += own
             dictionary.append((sec, v, options, where, own))
 

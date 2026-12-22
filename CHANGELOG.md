@@ -1,4 +1,22 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 7b-c-d: regresyon, Cox, Kaplan-Meier, ROC, R kodu)
+
+### Added
+- **Regresyon**: sonuca göre GLM gaussian, GLM binomial veya orantılı odds (ordinal). RCS (3-5 düğüm, rms yerleşimi), etki birimi, referans grup, tek ve çok değişkenli sonuçlar yan yana.
+- **Kademeli modeller**: en çok 4 adım, hepsi aynı vakalarla; LRT (gaussian'da ayrıca kısmi F), AIC, BIC, R², C-istatistiği, Brier, Nagelkerke.
+- **Etkileşim**: bir değişken çifti; test, alt gruplarda etki ve grafik (regresyon ve Cox).
+- **Cox**: Efron, C-indeksi, cox.zph ve Schoenfeld grafiği. Süre iki tarihten veya hazır değişkenden.
+- **Kaplan-Meier**: medyan, seçilen aylarda sağkalım, ters KM ile medyan takip, log-rank, eğilim, Bonferroni ikili log-rank; eksen aralığı ve sonu, GA, risk tablosu, sansür işareti, kümülatif oran seçenekleri.
+- **ROC**: DeLong GA ve karşılaştırma, Youden ve kullanıcı eşiği, lojistik modelin eğrisi.
+- **Grafikler**: forest, partial effect, variable importance, artık ve Q-Q, Schoenfeld, KM, ROC.
+- **R kodu** ve **Yapay zekâ için kopyala** (`/analysis/code`): bütün sekmelerde; hasta düzeyinde veri içermez, sunucuda R veya dışarıdan kod çalıştırılmaz.
+- **Rehberli tur**: koordinatör ve admin turuna hazır örneklerle altı analiz adımı (`demo_tour.EXAMPLES`). Araştırmacı turu değişmedi.
+- Test senaryosu `scenario_models.py`: sonuçlar R 4.6.0 (survival, rms, MASS, brant, pROC) ile karşılaştırılır.
+
+### Changed
+- Analiz istekleri `analysis_request.py` içinde okunur. Wide sütun adları `export_service.wide_names` ile tek yerden üretilir.
+- `tour.js`: analiz sayfasında da adresteki `#` sekmeyi belirler.
+
 ## [Unreleased] - 2026-12-22 (Aşama 7a: yeni analiz bölümü ve analiz izni)
 
 ### Added

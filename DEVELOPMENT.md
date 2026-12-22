@@ -45,6 +45,9 @@ uvicorn main:app --reload
 | `routers/export.py` | Dışa aktarma (.zip) |
 | `routers/analysis.py` | Analiz & İstatistik (izin: `permissions.can_analyze`) |
 | `analysis_data.py`, `analysis_engine.py` | Kilitli verinin okunması ve dönüşümler; istatistik testleri |
+| `stats_models.py` | Modellerin saf hesabı (numpy/scipy): GLM, ordinal, Cox, RCS, KM, log-rank, DeLong |
+| `analysis_models.py`, `analysis_curves.py` | Regresyon ve Cox raporu; Kaplan-Meier ve ROC raporu |
+| `analysis_request.py`, `analysis_rcode.py` | İsteğin okunup rapora yönlendirilmesi; aynı isteğin R kodu ve yapay zekâ metni |
 | `analysis_text.py`, `analysis_export.py` | TR/EN çıktı metinleri; Word ve Excel dosyaları |
 | `routers/audit_log.py` | Denetim izi ekranı (kaydı yazan: `audit.py`) |
 | `routers/help.py` | Yardım sayfaları |
@@ -62,6 +65,7 @@ python -m pytest -q -k audit   # yalnızca denetim izi senaryosu
   kilitleme, form tasarımı, analiz, dışa aktarma, yardım sayfaları, denetim izi). Her biri uygulamanın temiz bir kopyasında
   ve geçici veritabanıyla çalışır; gerçek `edc.db` dosyasına dokunulmaz.
 - `scenario_access.py`: tüm adresleri otomatik tarar; yetki kontrolü unutulan yeni bir proje sayfasını yakalar.
+- `scenario_models.py`: regresyon, Cox, KM ve ROC sonuçlarını R değerleriyle karşılaştırır. `analysis_rcode.py` değişirse üretilen betikler R'da yeniden çalıştırılmalıdır.
 - `scenario_analysis.py`: istatistik sonuçlarını R 4.6.0 değerleriyle karşılaştırır; `demo_data/sagkalim.csv` değişirse referanslar R'da yeniden hesaplanmalıdır.
 - `tests/test_hygiene.py`: dış kaynaklı betik/yazı tipi yok, `main.py`'de route yok, router'lar bağlı, bağımlılıklar sabit, Python sürümü tutarlı.
 - GitHub'a her push'ta `.github/workflows/tests.yml` aynı testleri çalıştırır.

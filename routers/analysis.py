@@ -6,9 +6,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy.orm import object_session, Session
 
 import analysis_data
-import analysis_engine as engine
 import analysis_export
+import analysis_rcode
+import analysis_request
 import database
+import demo_tour
 import models
 import visit_service
 from analysis_data import AnalysisError
@@ -47,6 +49,7 @@ def analysis_page(
                 "space": request.state.demo.tag if getattr(request.state, "demo", None) else "",
                 "visits": [{"id": v.id, "name": v.name} for v in visits],
                 "variables": analysis_data.catalogue(project, plan),
+                "examples": demo_tour.examples(project, visits) if getattr(request.state, "demo", None) else {},
             },
         },
     )
@@ -63,29 +66,7 @@ async def _body(request: Request) -> dict:
 
 def _report(db: Session, project: models.Project, data: dict) -> tuple:
     w = Words(str(data.get("lang")))
-    study = analysis_data.Study(db, project, w, data.get("derived"))
-    items = data.get("vars") if isinstance(data.get("vars"), list) else []
-    if len(items) > engine.MAX_TABLE1:
-        raise AnalysisError(f"En çok {engine.MAX_TABLE1} değişken seçilebilir.")
-    picks = [study.pick(x) for x in items]
-    group = study.pick(data["group"]) if data.get("group") else None
-    total = study.load(picks + ([group] if group else []))
-    ordered = bool(data.get("ordered"))
-
-    mode = data.get("mode")
-    if mode == "table1":
-        numeric = data.get("numeric") if data.get("numeric") in ("auto", "mean", "median") else "auto"
-        return engine.table1(picks, group, total, w, bool(data.get("complete")), numeric,
-                             both_levels=bool(data.get("both_levels")), ordered=ordered), w
-    if mode == "describe" and len(picks) == 1:
-        return engine.describe(picks[0], total, w), w
-    if mode == "compare" and len(picks) == 1 and group:
-        return engine.compare(picks[0], group, total, w, ordered), w
-    if mode == "paired" and len(picks) == 2:
-        return engine.paired(picks[0], picks[1], total, w), w
-    if mode == "correlation":
-        return engine.correlation(picks, total, w), w
-    raise AnalysisError("Analiz için gerekli değişkenleri seçin.")
+    return analysis_request.run(db, project, data, w), w
 
 
 def _wrong_space(request: Request, data: dict) -> bool:
@@ -125,6 +106,25 @@ def preview_derived(
     try:
         study = analysis_data.Study(db, project, Words("tr"), data.get("derived"))
         return JSONResponse(study.preview(str(data.get("id"))))
+    except AnalysisError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@router.post("/project/{project_id}/analysis/code")
+def analysis_code(
+    project_id: int,
+    request: Request,
+    project: models.Project = Depends(analysis_project),
+    data: dict = Depends(_body),
+    db: Session = Depends(database.get_db),
+):
+    """Ekrandaki analizin R kodu ve yapay zekâ asistanına yapıştırılacak metin (hasta verisi içermez)."""
+    if _wrong_space(request, data):
+        return JSONResponse({"error": "Bu tarayıcıda demo alanı açıldı veya kapandı. Sayfayı yenileyin."}, status_code=409)
+    try:
+        req = analysis_request.Request(db, project, data, Words(str(data.get("lang"))))
+        code, made = analysis_rcode.script(req, analysis_request.report(req))
+        return JSONResponse({"code": code, "prompt": analysis_rcode.prompt(code, made)})
     except AnalysisError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 

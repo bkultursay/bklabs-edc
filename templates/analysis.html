@@ -51,6 +51,12 @@
     .an-error { padding: .7rem .9rem; border: 1px solid #fecaca; border-radius: .4rem; background: #fef2f2; color: #991b1b; font-size: .8rem; line-height: 1.5; }
     .an-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
     .an-plot { height: 23rem; }
+    .an-figs > .full { grid-column: 1 / -1; }
+    .an-acts { display: inline-flex; flex-wrap: wrap; gap: .4rem; } .an-opts { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; font-size: .72rem; color: #334155; }
+    .an-code { width: 100%; height: min(28rem, 55vh); padding: .75rem; border: 1px solid #cbd5e1; border-radius: .35rem; background: #f8fafc; color: #0f172a; font: .72rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; resize: vertical; }
+    .an-code.wrap { white-space: pre-wrap; }
+    .an-dialog.an-wide-dlg { width: min(56rem, calc(100vw - 2rem)); } .an-dlg-foot [role=status] { margin-right: auto; align-self: center; }
+    .an-panel > .an-tight-top { margin-top: .5rem; }
     .an-tight > * + * { margin-top: .5rem; }
     .an-link { color: #2b6594; font-weight: 500; cursor: pointer; } .an-link:hover { text-decoration: underline; }
     .an-derived { padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0; } .an-derived > .an-btn { width: 100%; }
@@ -84,17 +90,21 @@
                 <button type="button" role="tab" class="an-tab" data-mode="compare" aria-controls="an-panel">Grup karşılaştırması</button>
                 <button type="button" role="tab" class="an-tab" data-mode="paired" aria-controls="an-panel">Eşleştirilmiş test</button>
                 <button type="button" role="tab" class="an-tab" data-mode="correlation" aria-controls="an-panel">Korelasyon</button>
+                <button type="button" role="tab" class="an-tab" data-mode="regression" aria-controls="an-panel">Regresyon</button>
+                <button type="button" role="tab" class="an-tab" data-mode="cox" aria-controls="an-panel">Cox</button>
+                <button type="button" role="tab" class="an-tab" data-mode="km" aria-controls="an-panel">Kaplan-Meier</button>
+                <button type="button" role="tab" class="an-tab" data-mode="roc" aria-controls="an-panel">ROC</button>
             </div>
 
             <div class="an-grid">
                 <form id="an-panel" class="an-panel" role="tabpanel"></form>
-                <div id="an-out" class="an-out" aria-live="polite"></div>
+                <div id="an-out" class="an-out" data-tour="analysis-result" aria-live="polite"></div>
             </div>
         </div>
     </main>
 
     <script type="application/json" id="an-setup">{{ setup|tojson }}</script>
-    <script src="/static/js/analysis.js?v=20261222e"></script>
+    <script src="/static/js/analysis.js?v=20261223c"></script>
     <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
 {% endblock %}
