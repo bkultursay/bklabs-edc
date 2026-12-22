@@ -52,6 +52,8 @@ class InviteToken(Base):
     site_id = Column(Integer, ForeignKey("sites.id"), nullable=False)
     email = Column(String, nullable=True)  # Opsiyonel bilgi notu
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # Davetle kayıt olacak kişinin rolü: "researcher" (varsayılan) veya "admin" (koordinatör)
+    role = Column(String, default="researcher", nullable=False, server_default="researcher")
     expires_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime, nullable=True)
     used_by = Column(Integer, ForeignKey("users.id"), nullable=True)

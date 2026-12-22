@@ -266,6 +266,8 @@ async def save_protocol(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
     if not project:
@@ -377,8 +379,45 @@ def _get_user_initials(full_name: str) -> str:
     return initials
 
 
+def _is_master(user: models.User) -> bool:
+    return user.role == "admin" and bool(user.is_master)
+
+
+def _is_member(user: models.User, project_id: int, db: Session) -> bool:
+    return (
+        db.query(models.ProjectMember)
+        .filter(models.ProjectMember.project_id == project_id, models.ProjectMember.user_id == user.id)
+        .first()
+        is not None
+    )
+
+
+def _admin_has_project(user: models.User, project_id: int, db: Session) -> bool:
+    """Yönetici (master veya koordinatör) işlemleri için proje yetkisi.
+    Master tüm projeleri yönetir; koordinatör yalnızca üyesi olduğu (yetki verilen) projeleri."""
+    if user.role != "admin":
+        return False
+    return bool(user.is_master) or _is_member(user, project_id, db)
+
+
+def _my_project_ids(user: models.User, db: Session) -> List[int]:
+    return [pid for (pid,) in db.query(models.ProjectMember.project_id).filter(models.ProjectMember.user_id == user.id).all()]
+
+
+def _managed_users_query(actor: models.User, db: Session):
+    """Aktörün listede görebileceği ve yönetebileceği kullanıcılar.
+    Master: herkes. Koordinatör: yalnızca yetkili olduğu projelerdeki araştırmacılar."""
+    query = db.query(models.User)
+    if _is_master(actor):
+        return query
+    shared = db.query(models.ProjectMember.user_id).filter(
+        models.ProjectMember.project_id.in_(_my_project_ids(actor, db) or [-1])
+    )
+    return query.filter(models.User.role == "researcher", models.User.id.in_(shared))
+
+
 def _has_project_access(user: models.User, project: models.Project, db: Session) -> bool:
-    if user.role == "admin":
+    if _is_master(user):
         return True
     member = (
         db.query(models.ProjectMember)
@@ -580,7 +619,7 @@ def register_with_invite(
         phone=phone.strip() or None,
         username=clean_username,
         password_hash=auth.hash_password(password),
-        role="researcher",
+        role=("admin" if invite.role == "admin" else "researcher"),
         site_id=invite.site_id,
         center=site.name if site else None,
     )
@@ -690,32 +729,40 @@ def dashboard(
     site_case_counts = {}
 
     if user.role == "admin":
-        projects = (
-            db.query(models.Project).options(*project_loaders)
-            .order_by(models.Project.created_at.desc()).all()
-        )
+        project_query = db.query(models.Project).options(*project_loaders)
+        if not user.is_master:
+            project_query = project_query.filter(models.Project.id.in_(_my_project_ids(user, db) or [-1]))
+        projects = project_query.order_by(models.Project.created_at.desc()).all()
+        project_ids = [p.id for p in projects]
         all_users = (
-            db.query(models.User).options(joinedload(models.User.site))
+            _managed_users_query(user, db).options(joinedload(models.User.site))
             .order_by(models.User.created_at.desc()).all()
         )
+        managed_ids = [u.id for u in all_users]
         sites = db.query(models.Site).order_by(models.Site.name.asc()).all()
         invites = (
             db.query(models.InviteToken)
             .options(joinedload(models.InviteToken.project), joinedload(models.InviteToken.site))
+            .filter(models.InviteToken.project_id.in_(project_ids or [-1]))
             .order_by(models.InviteToken.created_at.desc()).limit(30).all()
         )
         resets = (
             db.query(models.PasswordResetToken)
             .options(joinedload(models.PasswordResetToken.user))
-            .filter(models.PasswordResetToken.used_at.is_(None), models.PasswordResetToken.expires_at > datetime.utcnow())
+            .filter(
+                models.PasswordResetToken.used_at.is_(None),
+                models.PasswordResetToken.expires_at > datetime.utcnow(),
+                models.PasswordResetToken.user_id.in_(managed_ids or [-1]),
+            )
             .order_by(models.PasswordResetToken.created_at.desc()).all()
         )
-        site_user_counts = dict(
-            db.query(models.User.site_id, func.count(models.User.id)).group_by(models.User.site_id).all()
-        )
-        site_case_counts = dict(
-            db.query(models.Case.site_id, func.count(models.Case.id)).group_by(models.Case.site_id).all()
-        )
+        site_user_counts = {}
+        for u in all_users:
+            site_user_counts[u.site_id] = site_user_counts.get(u.site_id, 0) + 1
+        site_case_query = db.query(models.Case.site_id, func.count(models.Case.id))
+        if not user.is_master:
+            site_case_query = site_case_query.filter(models.Case.project_id.in_(project_ids or [-1]))
+        site_case_counts = dict(site_case_query.group_by(models.Case.site_id).all())
     else:
         projects = (
             db.query(models.Project).options(*project_loaders)
@@ -733,7 +780,7 @@ def dashboard(
         db.query(models.Case.project_id, func.count(models.Case.id)).group_by(models.Case.project_id).all()
     )
     if user.role == "admin":
-        case_counts = total_counts
+        case_counts = total_counts  # projeler zaten yetkiye göre süzüldü
     else:
         case_counts = {p.id: _visible_cases(user, p, db).count() for p in projects}
     project_has_cases = {p.id: total_counts.get(p.id, 0) > 0 for p in projects}
@@ -770,7 +817,7 @@ def create_project(
     db: Session = Depends(database.get_db)
 ):
     user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
+    if not user or not _is_master(user):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     new_project = models.Project(
@@ -800,11 +847,24 @@ def update_project_members(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
-    db.query(models.ProjectMember).filter(models.ProjectMember.project_id == project_id).delete()
-    for uid in user_ids:
+    # Aktörün yönetebildiği kullanıcılar dışındaki üyelikler korunur (ör. koordinatör, master'ın verdiği
+    # koordinatör yetkilerini veya başka projelerin kişilerini silemez).
+    candidates = {u.id: u for u in _managed_users_query(user, db).filter(models.User.is_master == False).all()}  # noqa: E712
+    if not _is_master(user):
+        candidates = {i: u for i, u in candidates.items() if u.role == "researcher"}
+    current = {m.user_id for m in db.query(models.ProjectMember).filter(models.ProjectMember.project_id == project_id).all()}
+    wanted = {uid for uid in user_ids if uid in candidates}
+    to_remove = (current & set(candidates)) - wanted
+    to_add = wanted - current
+    if to_remove:
+        db.query(models.ProjectMember).filter(
+            models.ProjectMember.project_id == project_id, models.ProjectMember.user_id.in_(to_remove)
+        ).delete(synchronize_session=False)
+    for uid in to_add:
         db.add(models.ProjectMember(project_id=project_id, user_id=uid))
-
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=303)
 
@@ -813,6 +873,8 @@ def update_project_members(
 def toggle_cross_center(project_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
@@ -853,7 +915,7 @@ def rename_site(
     db: Session = Depends(database.get_db),
 ):
     user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
+    if not user or not _is_master(user):  # merkezler tüm projelerde ortaktır; adını/silmeyi yalnızca master yapar
         return RedirectResponse(url="/dashboard", status_code=303)
 
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
@@ -883,7 +945,7 @@ def delete_site(
     db: Session = Depends(database.get_db),
 ):
     user = auth.get_current_user(request, db)
-    if not user or user.role != "admin":
+    if not user or not _is_master(user):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
@@ -916,8 +978,8 @@ def update_user_site(
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    target = db.query(models.User).filter(models.User.id == user_id).first()
-    if target:
+    target = _managed_users_query(user, db).filter(models.User.id == user_id).first()
+    if target and target.role == "researcher":
         sid = int(site_id) if site_id and site_id.isdigit() else None
         site = db.query(models.Site).filter(models.Site.id == sid).first() if sid else None
         target.site_id = site.id if site else None
@@ -930,14 +992,15 @@ def update_user_site(
     return RedirectResponse(url="/dashboard#users", status_code=303)
 
 
-def _can_manage_account(actor: models.User, target: models.User) -> bool:
-    """Pasife alma/etkinleştirme yetkisi: master admin master dışındaki herkesi; diğer adminler yalnızca araştırmacıları.
+def _can_manage_account(actor: models.User, target: models.User, db: Session) -> bool:
+    """Pasife alma, etkinleştirme, şifre sıfırlama bağlantısı ve rol değişikliği için yetki.
+    Master: master dışındaki herkes. Koordinatör: yalnızca yetkili olduğu projelerdeki araştırmacılar.
     Kimse kendi hesabını ve master hesabını değiştiremez."""
     if actor.role != "admin" or target.id == actor.id or target.is_master:
         return False
-    if target.role == "admin":
-        return bool(actor.is_master)
-    return True
+    if _is_master(actor):
+        return True
+    return target.role == "researcher" and _managed_users_query(actor, db).filter(models.User.id == target.id).first() is not None
 
 
 def _set_account_active(user_id: int, active: bool, request: Request, db: Session):
@@ -945,7 +1008,7 @@ def _set_account_active(user_id: int, active: bool, request: Request, db: Sessio
     if not actor or actor.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
     target = db.query(models.User).filter(models.User.id == user_id).first()
-    if target and _can_manage_account(actor, target) and target.is_active != active:
+    if target and _can_manage_account(actor, target, db) and target.is_active != active:
         target.is_active = active
         if not active:
             target.session_version = (target.session_version or 0) + 1  # açık oturumlar anında kapanır
@@ -969,11 +1032,16 @@ def create_invite(
     project_id: int = Form(...),
     site_id: int = Form(...),
     email: str = Form(""),
+    role: str = Form("researcher"),
     db: Session = Depends(database.get_db),
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
+    # Koordinatör daveti yalnızca master admin tarafından verilebilir
+    invite_role = "admin" if (role == "coordinator" and _is_master(user)) else "researcher"
 
     if not db.query(models.Project).filter(models.Project.id == project_id).first() or \
             not db.query(models.Site).filter(models.Site.id == site_id).first():
@@ -985,11 +1053,33 @@ def create_invite(
         site_id=site_id,
         email=email.strip().lower() or None,
         created_by=user.id,
+        role=invite_role,
         expires_at=datetime.utcnow() + timedelta(days=7),
     )
     db.add(invite)
     db.commit()
     return RedirectResponse(url="/dashboard#invites", status_code=303)
+
+
+@app.post("/users/{user_id}/role")
+def change_user_role(
+    user_id: int,
+    request: Request,
+    role: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    """Araştırmacıyı koordinatör yapma / koordinatörü araştırmacıya çevirme (yalnızca master admin)."""
+    actor = auth.get_current_user(request, db)
+    if not actor or not _is_master(actor):
+        return RedirectResponse(url="/dashboard", status_code=303)
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    new_role = "admin" if role == "coordinator" else "researcher" if role == "researcher" else None
+    if target and new_role and not target.is_master and target.id != actor.id and target.role != new_role:
+        target.role = new_role
+        # Yetki düzeyi değiştiği için açık oturumlar kapatılır; kullanıcı yeniden giriş yapar
+        target.session_version = (target.session_version or 0) + 1
+        db.commit()
+    return RedirectResponse(url="/dashboard#users", status_code=303)
 
 
 @app.post("/users/{user_id}/reset-link")
@@ -999,7 +1089,7 @@ def create_reset_link(user_id: int, request: Request, db: Session = Depends(data
         return RedirectResponse(url="/dashboard", status_code=303)
 
     target = db.query(models.User).filter(models.User.id == user_id).first()
-    if target and target.role != "admin":
+    if target and _can_manage_account(user, target, db):
         # Bekleyen eski bağlantıların yerine yenisi geçer
         db.query(models.PasswordResetToken).filter(
             models.PasswordResetToken.user_id == target.id, models.PasswordResetToken.used_at.is_(None)
@@ -1050,7 +1140,7 @@ def view_audit(
     user = auth.get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    if user.role != "admin":
+    if user.role != "admin" or not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
     if not project:
@@ -1314,6 +1404,8 @@ def form_builder(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     project = db.query(models.Project).filter(models.Project.id == project_id).first()
     if not project:
@@ -1385,6 +1477,8 @@ def create_section(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     max_order = db.query(models.Section).filter(models.Section.project_id == project_id).count()
     new_sec = models.Section(project_id=project_id, title=title.strip(), order_index=max_order + 1)
@@ -1405,6 +1499,8 @@ def move_section(
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     sections = db.query(models.Section).filter(models.Section.project_id == project_id).order_by(models.Section.order_index).all()
@@ -1455,6 +1551,8 @@ def delete_section(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     sec = db.query(models.Section).filter(models.Section.id == section_id, models.Section.project_id == project_id).first()
     if sec:
@@ -1493,6 +1591,8 @@ def create_variable(
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     section = (
@@ -1552,6 +1652,8 @@ def edit_variable(
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     var = (
@@ -1624,6 +1726,8 @@ def move_variable(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     var = (
         db.query(models.Variable)
@@ -1657,6 +1761,8 @@ def delete_variable(
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     var = (
         db.query(models.Variable)
@@ -1683,6 +1789,8 @@ def restore_variable(
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     var = (
@@ -2177,7 +2285,7 @@ def toggle_case_lock(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
-    if user.role != "admin":
+    if user.role != "admin" or not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     case = db.query(models.Case).filter(models.Case.id == case_id, models.Case.project_id == project_id).first()
@@ -2222,6 +2330,8 @@ def export_project_zip(
 ):
     user = auth.get_current_user(request, db)
     if not user or user.role != "admin":
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not _admin_has_project(user, project_id, db):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     project = db.query(models.Project).filter(models.Project.id == project_id).first()

@@ -54,7 +54,7 @@
         <div class="p-4 border-t border-slate-100 text-xs">
             <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
             <div class="text-[11px] text-slate-400 mb-3">
-                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}Araştırmacı{% endif %}
+                {% if user.is_master %}Master Admin{% elif user.role == 'admin' %}Koordinatör{% else %}Araştırmacı{% endif %}
             </div>
             <form action="/logout" method="POST"><button type="submit" class="block w-full text-center py-1.5 px-3 border border-slate-200 rounded text-slate-600 hover:text-[#e43631] hover:border-red-200 transition cursor-pointer bg-transparent">Çıkış Yap</button></form>
         </div>

@@ -1,4 +1,23 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 2b: rol hiyerarşisi)
+
+### Added
+- **Üç düzey yetki**: Master Admin (`is_master`, yerleşik `admin`), Koordinatör (`role='admin'`, master değil) ve Araştırmacı. Koordinatörün yönetim yetkisi **yalnızca üyesi olduğu (master'ın yetki verdiği) projelerle** sınırlıdır: form tasarımı, protokol, davet, vaka kilidi, dışa aktarma, denetim izi, merkez görünümü anahtarı ve üye yönetimi.
+- **Davette rol seçimi** (`invite_tokens.role`, otomatik geçiş): yalnızca master "Koordinatör" daveti verebilir; koordinatörün oluşturduğu davetler her zaman araştırmacıdır.
+- **Rol değiştirme** (`POST /users/{id}/role`, yalnızca master): araştırmacıyı koordinatör yapma / geri çevirme; oturum sürümü artırılır (yeniden giriş).
+- Test senaryosu `scenario_roles.py` (47 kontrol); `scenario_security.py` yeni kurala uyarlandı.
+
+### Changed
+- **Yeni proje oluşturma yalnızca master admin'de** (`/projects/create`).
+- **Merkezler**: koordinatör merkez ekleyebilir; yeniden adlandırma ve silme yalnızca master.
+- **Kullanıcı listesi kapsamı**: koordinatör yalnızca kendi projelerindeki araştırmacıları görür; atama, şifre sıfırlama bağlantısı ve pasife alma yalnızca bu kişiler için geçerlidir. Master herkesi yönetir (koordinatör hesapları dahil, şifre sıfırlama bağlantısı üretebilir).
+- Proje üyeleri ekranı: koordinatör yalnızca yönetebildiği araştırmacıların üyeliğini değiştirir; koordinatör yetkilerini yalnızca master verir/alır. Davet listesi, bekleyen sıfırlamalar ve merkez sayıları da yetkili projelerle sınırlandı.
+- Ekranlarda rol etiketleri: "Master Admin" / "Koordinatör" / "Araştırmacı".
+- Kılavuz: roller, koordinatör ekleme ve yetki kapsamı.
+
+### Notes
+- Mevcut hesaplar etkilenmez: `admin` master olarak kalır; daha önce oluşturulmuş başka `admin` rollü hesaplar artık yalnızca üye oldukları projeleri yönetir (gerekirse master **Üyeler** ekranından yetki vermeli).
+
 ## [Unreleased] - 2026-12-22 (Aşama 2a: oturum ve hesap güvenliği)
 
 ### Added

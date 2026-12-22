@@ -79,7 +79,7 @@
         <div class="p-4 border-t border-slate-100 text-xs">
             <div class="font-semibold text-slate-800 truncate">{{ user.full_name }}</div>
             <div class="text-[11px] text-slate-400 mb-3">
-                {% if user.role == 'admin' %}Koordinatör (Admin){% else %}{{ user.site.name if user.site else 'Araştırmacı' }}{% endif %}
+                {% if user.is_master %}Master Admin{% elif user.role == 'admin' %}Koordinatör{% else %}{{ user.site.name if user.site else 'Araştırmacı' }}{% endif %}
             </div>
             <a href="/profile" class="block w-full text-center py-1.5 px-3 mb-1.5 border border-slate-200 rounded text-slate-600 hover:border-[#377eb8] hover:text-[#377eb8] transition">
                 Profilim
@@ -104,7 +104,7 @@
                         <input type="text" id="project-search" oninput="filterProjects()" placeholder="Çalışma ara..."
                             class="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-52">
                     </div>
-                    {% if user.role == 'admin' %}
+                    {% if user.is_master %}
                     <button type="button" onclick="openModal('modal-new-project')"
                         class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
                         <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
@@ -118,8 +118,10 @@
             <div class="bg-white border border-slate-200 rounded-lg p-8 text-center">
                 <p class="text-sm font-medium text-slate-700">Henüz tanımlı bir çalışma bulunmuyor.</p>
                 <p class="text-xs text-slate-400 mt-1">
-                    {% if user.role == 'admin' %}
+                    {% if user.is_master %}
                     Sağ üstteki "+ Yeni Proje" butonuna tıklayarak ilk çalışmanızı oluşturabilirsiniz.
+                    {% elif user.role == 'admin' %}
+                    Henüz size atanmış bir çalışma yok. Master admin sizi bir çalışmanın üyesi yaptığında burada görünecektir.
                     {% else %}
                     Hesabınız aktif. Proje koordinatörünüz size çalışma yetkisi tanımladığında projeleriniz burada görünecektir.
                     {% endif %}
@@ -243,6 +245,7 @@
                             <span class="font-medium text-slate-800 truncate">{{ s.name }}</span>
                             <span class="text-[11px] text-slate-400 shrink-0">({{ site_user_counts.get(s.id, 0) }} üye, {{ site_case_counts.get(s.id, 0) }} vaka)</span>
                         </div>
+                        {% if user.is_master %}
                         <div class="flex items-center gap-1.5">
                             <form action="/sites/{{ s.id }}/rename" method="POST" class="flex items-center gap-1.5">
                                 <input type="text" name="name" value="{{ s.name }}" required
@@ -258,6 +261,7 @@
                                 </button>
                             </form>
                         </div>
+                        {% endif %}
                     </li>
                     {% endfor %}
                 </ul>
@@ -308,13 +312,20 @@
                             </td>
                             <td class="py-2.5 px-4 text-center">
                                 {% if u.role == 'admin' %}
-                                <span class="px-2 py-0.5 rounded bg-red-50 text-[#e43631] text-[11px] font-medium whitespace-nowrap">{{ 'Master Admin' if u.is_master else 'Admin' }}</span>
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-[#e43631] text-[11px] font-medium whitespace-nowrap">{{ 'Master Admin' if u.is_master else 'Koordinatör' }}</span>
                                 {% else %}
                                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Araştırmacı</span>
                                 {% endif %}
+                                {% if user.is_master and not u.is_master and u.id != user.id %}
+                                <form action="/users/{{ u.id }}/role" method="POST" class="mt-1"
+                                    data-name="{{ u.full_name }}" onsubmit="return confirm(this.dataset.name + ' {{ 'araştırmacıya çevrilsin mi? Yönetim yetkilerini kaybeder ve oturumu kapanır.' if u.role == 'admin' else 'koordinatör yapılsın mı? Üye olduğu projelerde yönetim yetkisi kazanır ve oturumu kapanır.' }}');">
+                                    <input type="hidden" name="role" value="{{ 'researcher' if u.role == 'admin' else 'coordinator' }}">
+                                    <button type="submit" class="text-[11px] text-[#377eb8] hover:underline">{{ 'Araştırmacı yap' if u.role == 'admin' else 'Koordinatör yap' }}</button>
+                                </form>
+                                {% endif %}
                             </td>
                             <td class="py-2.5 px-4 text-right">
-                                {% if u.role != 'admin' %}
+                                {% if not u.is_master %}
                                 <form action="/users/{{ u.id }}/reset-link" method="POST"
                                     onsubmit="return confirm('Bu kullanıcı için 24 saat geçerli, tek kullanımlık bir şifre sıfırlama bağlantısı oluşturulsun mu?');">
                                     <button type="submit" class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">Sıfırlama bağlantısı</button>
@@ -387,6 +398,15 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% if user.is_master %}
+                <div>
+                    <label class="block font-medium text-slate-600 mb-1">Rol</label>
+                    <select name="role" class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[150px]">
+                        <option value="researcher">Araştırmacı</option>
+                        <option value="coordinator">Koordinatör</option>
+                    </select>
+                </div>
+                {% endif %}
                 <div>
                     <label class="block font-medium text-slate-600 mb-1">E-posta Notu <span class="text-slate-400 font-normal">(Opsiyonel)</span></label>
                     <input type="email" name="email" placeholder="ornek@kurum.edu.tr"
@@ -456,8 +476,8 @@
         {% endif %}
     </main>
 
-    <!-- MODAL 1: YENİ PROJE OLUŞTURMA (SADECE ADMIN) -->
-    {% if user.role == 'admin' %}
+    <!-- MODAL 1: YENİ PROJE OLUŞTURMA (SADECE MASTER ADMIN) -->
+    {% if user.is_master %}
     <div id="modal-new-project" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
         <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
@@ -497,6 +517,9 @@
         </div>
     </div>
 
+    {% endif %}
+
+    {% if user.role == 'admin' %}
     <!-- MODAL 2: PROJE ÜYE YETKİLENDİRME -->
     <div id="modal-members" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
         <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
@@ -510,17 +533,17 @@
             <form id="form-members" method="POST" class="p-5 text-xs">
                 <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded mb-4">
                     {% for u in all_users %}
-                        {% if u.role != 'admin' %}
+                        {% if not u.is_master %}
                         <label class="flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 cursor-pointer">
                             <div>
-                                <div class="font-medium text-slate-800">{{ u.full_name }}</div>
+                                <div class="font-medium text-slate-800">{{ u.full_name }}{% if u.role == 'admin' %} <span class="ml-1 px-1.5 py-0.5 rounded bg-red-50 text-[#e43631] text-[10px] font-medium">Koordinatör</span>{% endif %}</div>
                                 <div class="text-[11px] text-slate-400">{{ u.username }} &middot; {{ u.site.name if u.site else 'Merkez Atanmadı' }}</div>
                             </div>
                             <input type="checkbox" name="user_ids" value="{{ u.id }}" class="member-checkbox rounded text-[#377eb8]" data-user-id="{{ u.id }}">
                         </label>
                         {% endif %}
                     {% endfor %}
-                    {% if all_users|length <= 1 %}
+                    {% if all_users|rejectattr('is_master')|list|length == 0 %}
                     <div class="p-4 text-center text-slate-400">Henüz kayıt olmuş bir araştırmacı bulunmuyor.</div>
                     {% endif %}
                 </div>

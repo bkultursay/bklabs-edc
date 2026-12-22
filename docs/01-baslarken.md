@@ -14,7 +14,8 @@ BKLabs, çok merkezli klinik araştırmalarda form tabanlı veri girişi ve teme
 
 | Rol | Neler yapabilir |
 |---|---|
-| Koordinatör (Admin) | Çalışma, merkez ve formları kurar; davet bağlantısı ve şifre sıfırlama bağlantısı üretir; vakaları kilitler ve açar; verileri dışa aktarır. |
+| Master Admin | Tüm çalışmaları görür; çalışma oluşturur; koordinatörleri atar ve yetkilendirir; merkezleri yeniden adlandırır veya siler; her hesabı yönetir. Sistemde tek master hesabı vardır (`admin`). |
+| Koordinatör | Yalnızca **master tarafından yetki verilen çalışmalarda**: formları kurar, araştırmacı davet eder, vakaları kilitler/açar, verileri dışa aktarır, Denetim İzi'ni görür. Merkez ekleyebilir. Yalnızca kendi çalışmalarındaki araştırmacıları görür ve yönetir. |
 | Araştırmacı | Bağlı olduğu merkezin vakalarını girer ve düzenler, vaka listesini görür, analiz yapar. |
 
 ## Davetle hesap oluşturma

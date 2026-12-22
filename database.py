@@ -37,6 +37,7 @@ def run_migrations():
         ("users", "is_active", "BOOLEAN NOT NULL DEFAULT 1"),
         ("users", "is_master", "BOOLEAN NOT NULL DEFAULT 0"),
         ("users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
+        ("invite_tokens", "role", "VARCHAR NOT NULL DEFAULT 'researcher'"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in new_columns:

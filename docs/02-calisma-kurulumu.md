@@ -1,11 +1,18 @@
 ---
 baslik: Çalışma kurulumu
 kimler: Yönetici
-guncelleme: 2026-12-21
+guncelleme: 2026-12-22
 ozet: Merkez, çalışma, form, davet ve protokol sayfasını hazırlama.
 ---
 
-Bu sayfadaki adımlar koordinatör (Admin) hesabıyla yapılır. Önerilen sıra: merkezler, çalışma, form, davetler.
+Bu sayfadaki adımlar master admin veya koordinatör hesabıyla yapılır. Önerilen sıra: merkezler, çalışma, form, davetler.
+
+**Kim neyi yapar?** Çalışmayı yalnızca **Master Admin** oluşturur. Koordinatör, kendisine yetki verilen çalışmalarda form, davet, kilit, dışa aktarma ve Denetim İzi işlemlerini yapar; başka çalışmaları görmez. **Merkezler** tüm çalışmalarda ortaktır: koordinatör merkez ekleyebilir, merkezi yeniden adlandırma ve silme yalnızca Master Admin'dedir.
+
+### Koordinatör ekleme (Master Admin)
+
+- **Davetle:** Davet bağlantısı oluştururken **Rol** alanından *Koordinatör*'ü seçin. Kişi bağlantıyla kayıt olunca o çalışmanın koordinatörü olur. Başka çalışmalara **Üyeler** düğmesiyle yetki verirsiniz.
+- **Mevcut kullanıcıyı yükseltme:** **Araştırmacılar & Merkezler** tablosunda kişinin satırındaki **Koordinatör yap** bağlantısını kullanın. Geri almak için **Araştırmacı yap**. Rol değişince kişinin açık oturumu kapanır; yeniden giriş yapar.
 
 ## 1. Merkezleri ekleyin
 
@@ -70,7 +77,7 @@ Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif*
 
 ## 5. Şifre sıfırlama bağlantısı
 
-Şifresini unutan bir araştırmacı için **Araştırmacılar & Merkezler** tablosundaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısı üretilmez.
+Şifresini unutan bir araştırmacı için **Araştırmacılar & Merkezler** tablosundaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısını yalnızca Master Admin üretir. Koordinatör, yalnızca kendi çalışmalarındaki araştırmacılar için üretebilir.
 
 ## 6. Hesabı pasife alma
 
@@ -79,7 +86,7 @@ Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif*
 - Pasif kullanıcı giriş yapamaz; açık oturumları **hemen** kapanır.
 - Vakaları ve [Denetim İzi](/yardim/denetim-izi) kayıtları olduğu gibi korunur. Hesap silinmez.
 - Satırda **Pasif** rozeti görünür; **Etkinleştir** düğmesiyle istediğiniz zaman geri açabilirsiniz. Etkinleştirilen kişi yeniden giriş yapmalıdır.
-- **Master Admin** hesabı ve kendi hesabınız pasife alınamaz. Admin hesaplarını yalnızca Master Admin pasife alabilir.
+- **Master Admin** hesabı ve kendi hesabınız pasife alınamaz. Koordinatör hesaplarını yalnızca Master Admin pasife alabilir; koordinatör yalnızca kendi çalışmalarındaki araştırmacıları pasife alabilir.
 
 ## 7. Protokol ve kriterler sayfası
 

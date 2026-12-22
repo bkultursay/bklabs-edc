@@ -9,7 +9,8 @@ Bu sayfa yalnızca kullanıcıların fark edeceği başlıca değişiklikleri i�
 
 ## Aralık 2026
 
-- **Hesap yönetimi güçlendi.** Koordinatörler ayrılan kullanıcıları pasife alabilir; pasif hesabın açık oturumları hemen kapanır. Şifre değişince diğer cihazlardaki oturumlar kapanır ve Profilim sayfasından tüm cihazlardan çıkış yapılabilir.
+- **Roller netleşti.** Master Admin çalışmaları oluşturur ve koordinatörleri yetkilendirir; koordinatörler yalnızca yetki verilen çalışmaları ve o çalışmalardaki araştırmacıları yönetir. Davet bağlantısında rol seçilebilir.
+- **Hesap yönetimi güçlendi.** Yöneticiler ayrılan kullanıcıları pasife alabilir; pasif hesabın açık oturumları hemen kapanır. Şifre değişince diğer cihazlardaki oturumlar kapanır ve Profilim sayfasından tüm cihazlardan çıkış yapılabilir.
 - **Denetim İzi eklendi.** Koordinatörler, veride kimin neyi ne zaman değiştirdiğini (eski ve yeni değerle) proje menüsünden görebilir.
 - **Yardım Merkezi eklendi.** Sol menüdeki **Yardım** bağlantısından kullanım kılavuzuna ulaşabilirsiniz.
 - **Yeni giriş sayfası.** Tam ekran görünüm ve tek seferlik giriş animasyonu eklendi; giriş sayfası Türkçe ve İngilizce kullanılabiliyor.

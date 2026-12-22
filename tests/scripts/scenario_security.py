@@ -76,6 +76,7 @@ ok(bora.get('/dashboard').status_code==303,'eski (pasife alma öncesi) çerez et
 with database.SessionLocal() as db:
     db.add(models.User(username='koord',email='k@x.com',password_hash=auth.hash_password('koordsifre123'),full_name='Koord',role='admin')); db.add(models.User(username='koord2',email='k2@x.com',password_hash=auth.hash_password('koordsifre123'),full_name='Koord2',role='admin')); db.commit()
     kid=db.query(models.User).filter_by(username='koord').first().id; k2=db.query(models.User).filter_by(username='koord2').first().id
+    db.add(models.ProjectMember(project_id=pid,user_id=kid)); db.commit()  # koordinatör projede yetkili
 kc,_=login('koord','koordsifre123')
 kc.post(f'/users/{k2}/deactivate'); kc.post(f'/users/{uid["admin"]}/deactivate'); kc.post(f'/users/{uid["bora"]}/deactivate')
 with database.SessionLocal() as db:
