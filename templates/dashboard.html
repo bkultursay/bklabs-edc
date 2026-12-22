@@ -49,6 +49,10 @@
                     <i data-lucide="life-buoy" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
                     <span>Yardım</span>
                 </a>
+                <a href="/tur" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50">
+                    <i data-lucide="map" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                    <span>Uygulamalı Tur</span>
+                </a>
                 </div>
             </nav>
         </div>
@@ -83,7 +87,7 @@
                             class="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-52">
                     </div>
                     {% if user.is_master %}
-                    <button type="button" onclick="openModal('modal-new-project')"
+                    <button type="button" data-tour="new-project" onclick="openModal('modal-new-project')"
                         class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
                         <i data-lucide="plus" class="w-4 h-4 mr-1 inline-block"></i>
                         <span>Yeni Proje</span>
@@ -104,9 +108,12 @@
                     Hesabınız aktif. Proje koordinatörünüz size çalışma yetkisi tanımladığında projeleriniz burada görünecektir.
                     {% endif %}
                 </p>
+                {% if not request.state.demo %}
+                <a href="/tur" class="inline-block mt-4 px-3.5 py-1.5 border border-[#377eb8] text-[#377eb8] text-xs font-medium rounded hover:bg-blue-50 transition">Örnek çalışma üzerinde deneyin</a>
+                {% endif %}
             </div>
             {% else %}
-            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+            <div data-tour="projects" class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
@@ -157,7 +164,7 @@
                             </td>
                             <td class="py-3 px-4 text-right space-x-1">
                                 {% if user.role == 'admin' %}
-                                <button type="button" data-id="{{ p.id }}" data-title="{{ p.title }}" onclick="openMembersModal(this.dataset.id, this.dataset.title)"
+                                <button type="button" {% if loop.first %}data-tour="members" {% endif %}data-id="{{ p.id }}" data-title="{{ p.title }}" onclick="openMembersModal(this.dataset.id, this.dataset.title)"
                                     class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">
                                     Üyeler ({{ p.members|length }})
                                 </button>
@@ -189,7 +196,7 @@
                 </div>
 
                 <!-- Yeni Merkez Ekleme Formu -->
-                <form action="/sites/create" method="POST" class="flex items-center gap-2 text-xs">
+                <form data-tour="add-site" action="/sites/create" method="POST" class="flex items-center gap-2 text-xs">
                     <input type="text" name="name" placeholder="Yeni merkez adı..." required
                         class="px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-56">
                     <button type="submit" class="px-3.5 py-1.5 btn-primary text-white font-medium rounded shadow-sm transition">
@@ -251,12 +258,11 @@
             </div>
 
             <!-- Araştırmacılar Tablosu -->
-            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+            <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto shadow-sm">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                             <th class="py-2.5 px-4">İsim Soyisim</th>
-                            <th class="py-2.5 px-4">Kullanıcı Adı</th>
                             <th class="py-2.5 px-4">E-posta / Tel</th>
                             <th class="py-2.5 px-4">Merkez</th>
                             <th class="py-2.5 px-4 text-center">Rol</th>
@@ -267,8 +273,7 @@
                     <tbody class="divide-y divide-slate-100">
                         {% for u in all_users %}
                         <tr class="hover:bg-slate-50/70 {% if not u.is_active %}bg-slate-50 text-slate-400{% endif %}">
-                            <td class="py-2.5 px-4 font-medium {% if u.is_active %}text-slate-800{% else %}text-slate-500{% endif %}">{{ u.full_name }}{% if not u.is_active %} <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Pasif</span>{% endif %}</td>
-                            <td class="py-2.5 px-4 text-slate-600 font-mono">{{ u.username }}</td>
+                            <td class="py-2.5 px-4 font-medium {% if u.is_active %}text-slate-800{% else %}text-slate-500{% endif %}">{{ u.full_name }}{% if not u.is_active %} <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Pasif</span>{% endif %}<div class="font-mono text-[11px] font-normal text-slate-500">{{ u.username }}</div></td>
                             <td class="py-2.5 px-4 text-slate-500">
                                 <div>{{ u.email }}</div>
                                 {% if u.phone %}<div class="text-[11px] text-slate-400">{{ u.phone }}</div>{% endif %}
@@ -276,7 +281,7 @@
                             <td class="py-2.5 px-4">
                                 {% if u.role != 'admin' %}
                                 <form action="/users/{{ u.id }}/site" method="POST" class="flex items-center space-x-1.5">
-                                    <select name="site_id" class="w-44 px-2 py-1 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
+                                    <select name="site_id" class="w-36 px-2 py-1 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
                                         <option value="">Atanmadı</option>
                                         {% for s in sites %}
                                         <option value="{{ s.id }}" {% if u.site_id == s.id %}selected{% endif %}>{{ s.name }}</option>
@@ -295,7 +300,7 @@
                                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Araştırmacı</span>
                                 {% endif %}
                                 {% if user.is_master and not u.is_master and u.id != user.id %}
-                                <form action="/users/{{ u.id }}/role" method="POST" class="mt-1"
+                                <form {% if u.role != "admin" %}data-tour="promote" {% endif %}action="/users/{{ u.id }}/role" method="POST" class="mt-1"
                                     data-name="{{ u.full_name }}" onsubmit="return confirm(this.dataset.name + ' {{ 'araştırmacıya çevrilsin mi? Yönetim yetkilerini kaybeder ve oturumu kapanır.' if u.role == 'admin' else 'koordinatör yapılsın mı? Üye olduğu projelerde yönetim yetkisi kazanır ve oturumu kapanır.' }}');">
                                     <input type="hidden" name="role" value="{{ 'researcher' if u.role == 'admin' else 'coordinator' }}">
                                     <button type="submit" class="text-[11px] text-[#377eb8] hover:underline">{{ 'Araştırmacı yap' if u.role == 'admin' else 'Koordinatör yap' }}</button>
@@ -306,16 +311,16 @@
                                 {% if not u.is_master %}
                                 <form action="/users/{{ u.id }}/reset-link" method="POST"
                                     onsubmit="return confirm('Bu kullanıcı için 24 saat geçerli, tek kullanımlık bir şifre sıfırlama bağlantısı oluşturulsun mu?');">
-                                    <button type="submit" class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition">Sıfırlama bağlantısı</button>
+                                    <button type="submit" class="px-2.5 py-1 border border-slate-200 rounded text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">Sıfırlama bağlantısı</button>
                                 </form>
                                 {% else %}<span class="text-slate-300">—</span>{% endif %}
                             </td>
                             <td class="py-2.5 px-4 text-right">
                                 {% if u.id != user.id and not u.is_master and (u.role != 'admin' or user.is_master) %}
                                 {% if u.is_active %}
-                                <form action="/users/{{ u.id }}/deactivate" method="POST"
-                                    onsubmit="return confirm('{{ u.full_name }} pasife alınsın mı? Hesap giriş yapamaz ve açık oturumları hemen kapanır. Vakaları ve denetim izi kayıtları korunur; istediğiniz zaman yeniden etkinleştirebilirsiniz.');">
-                                    <button type="submit" class="px-2.5 py-1 border border-red-200 rounded text-[#e43631] hover:bg-red-50 transition">Pasife Al</button>
+                                <form {% if u.role != "admin" %}data-tour="deactivate" {% endif %}action="/users/{{ u.id }}/deactivate" method="POST" data-name="{{ u.full_name }}"
+                                    onsubmit="return confirm(this.dataset.name + ' pasife alınsın mı? Hesap giriş yapamaz ve açık oturumları hemen kapanır. Vakaları ve denetim izi kayıtları korunur; istediğiniz zaman yeniden etkinleştirebilirsiniz.');">
+                                    <button type="submit" class="px-2.5 py-1 border border-red-200 rounded text-[#e43631] hover:bg-red-50 transition whitespace-nowrap">Pasife Al</button>
                                 </form>
                                 {% else %}
                                 <form action="/users/{{ u.id }}/activate" method="POST">
@@ -359,7 +364,7 @@
                 <p class="text-xs text-slate-500">Seçilen proje ve merkez için 7 gün geçerli, tek kullanımlık kayıt linki oluşturun.</p>
             </div>
 
-            <form action="/invites/create" method="POST" class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-wrap items-end gap-3 text-xs">
+            <form data-tour="invite" action="/invites/create" method="POST" class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-wrap items-end gap-3 text-xs">
                 <div>
                     <label class="block font-medium text-slate-600 mb-1">Proje</label>
                     <select name="project_id" required class="px-3 py-1.5 border border-slate-300 rounded bg-white min-w-[200px]">
@@ -550,8 +555,8 @@
                 if (el) el.classList.toggle('hidden', v !== view);
                 if (nav) {
                     nav.className = (v === view)
-                        ? "w-full flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold"
-                        : "w-full flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
+                        ? "w-full text-left flex items-center justify-between px-3 py-2 rounded bg-slate-100 text-[#377eb8] font-semibold"
+                        : "w-full text-left flex items-center justify-between px-3 py-2 rounded text-slate-600 hover:bg-slate-50";
                 }
             });
         }

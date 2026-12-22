@@ -1,0 +1,127 @@
+"""Örnek çalışmayı demo_data/ klasöründeki dosyalardan kurar. İçeriği değiştirmek için o dosyaları düzenlemek yeterlidir."""
+import csv
+import json
+import os
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+import auth
+import case_service
+import models
+from web import RESOURCE_DIR
+
+SOURCE_DIR = os.path.join(RESOURCE_DIR, "demo_data")
+MISSING = "YOK"
+
+# Rol anahtarı -> demo veritabanındaki kullanıcı adı
+ROLE_USERS = {"arastirmaci": "demo-arastirmaci", "koordinator": "demo-koordinator", "admin": "demo-admin"}
+
+
+def load_definition() -> dict:
+    with open(os.path.join(SOURCE_DIR, "calisma.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_cases() -> list:
+    with open(os.path.join(SOURCE_DIR, "vakalar.csv"), encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def build(db: Session):
+    spec, rows = load_definition(), load_cases()
+    now = datetime.utcnow()
+
+    sites = {name: models.Site(name=name) for name in spec["sites"]}
+    db.add_all(sites.values())
+    db.flush()
+    first, second = list(sites.values())[:2]
+
+    def user(username, full_name, role="researcher", master=False, site=None):
+        u = models.User(
+            username=username, email=f"{username}@ornek.invalid", full_name=full_name, role=role, is_master=master,
+            password_hash=auth.DUMMY_HASH, site_id=site.id if site else None, center=site.name if site else None,
+        )
+        db.add(u)
+        return u
+
+    user(ROLE_USERS["admin"], "Demo Admin", "admin", master=True)
+    coordinator = user(ROLE_USERS["koordinator"], "Demo Koordinatör", "admin")
+    entry = {
+        first.name: user(ROLE_USERS["arastirmaci"], "Demo Araştırmacı", site=first),
+        second.name: user("demo-arastirmaci-b", f"{second.name} Araştırmacısı", site=second),
+    }
+    db.flush()
+
+    project = models.Project(
+        title=spec["title"], created_at=now - timedelta(days=60),
+        protocol_summary=spec["protocol"]["summary"] + "\n\n" + spec["citation"]["text"],
+        protocol_inclusion=spec["protocol"]["inclusion"], protocol_exclusion=spec["protocol"]["exclusion"],
+    )
+    db.add(project)
+    db.flush()
+    for u in (coordinator, *entry.values()):
+        db.add(models.ProjectMember(project_id=project.id, user_id=u.id))
+    visits = {}
+    for i, v in enumerate(spec["visits"], start=1):
+        visits[v["code"]] = models.Visit(project_id=project.id, name=v["name"], code=v["code"], order_index=i)
+        db.add(visits[v["code"]])
+    db.flush()
+
+    variables = {}
+    for i, sec in enumerate(spec["sections"], start=1):
+        section = models.Section(project_id=project.id, title=sec["title"], order_index=i)
+        db.add(section)
+        db.flush()
+        for j, v in enumerate(sec["variables"], start=1):
+            choices = None
+            if v["type"] == "single_choice":
+                codes = v.get("codes") or range(len(v["options"]))
+                choices = json.dumps({
+                    "style": v.get("style", "radio"),
+                    "options": [{"code": c, "label": label} for c, label in zip(codes, v["options"])],
+                }, ensure_ascii=False)
+            var = models.Variable(
+                section_id=section.id, var_name=v["name"], label=v["label"], unit=v.get("unit"), var_type=v["type"],
+                min_val=v.get("min"), max_val=v.get("max"), choices_json=choices, order_index=j,
+            )
+            db.add(var)
+            db.flush()
+            for code in v["visits"]:
+                db.add(models.VisitVariable(visit_id=visits[code].id, variable_id=var.id))
+            variables[v["name"]] = (var, v["visits"])
+
+    baseline = spec["visits"][0]["code"]
+    for n, row in enumerate(rows):
+        who = entry[row["merkez"]]
+        when = now - timedelta(days=50 - 2 * n, hours=n % 7)
+        first_log = _last_log_id(db)
+        case = case_service.create_case(db, who, project.id, row["vaka"])
+        case.created_at = when
+        for code, visit in visits.items():
+            prefix = "" if code == baseline else f"{code}_"
+            raw = {var.id: row[prefix + name].strip() for name, (var, where) in variables.items() if code in where}
+            missing = {i for i, value in raw.items() if value == MISSING}
+            result = case_service.save_values(
+                db, who, case, visit, [var for var, where in variables.values() if code in where],
+                raw_values=raw, range_confirmed=set(raw), missing=missing,
+            )
+            if result.errors:
+                raise ValueError(f"demo_data/vakalar.csv, {row['vaka']}, {visit.name}: {result.errors}")
+            if code in row["durum"].split("+"):
+                db.add(models.VisitLock(case_id=case.id, visit_id=visit.id, locked_by=coordinator.id, locked_at=when))
+                case_service.audit.record(db, coordinator, project.id, "case_locked", case=case, visit=visit)
+        db.flush()
+        db.query(models.AuditLog).filter(models.AuditLog.id > first_log).update({"created_at": when})
+
+    # Admin ile koordinatörün gördüğü liste farklı olsun diye koordinatöre verilmemiş boş bir çalışma
+    other = models.Project(title="Demo: Boş Çalışma", created_at=now - timedelta(days=90))
+    db.add(other)
+    db.flush()
+    db.add(models.Visit(project_id=other.id, name="Başlangıç", code="baslangic", order_index=1))
+    db.commit()
+
+
+def _last_log_id(db: Session) -> int:
+    row = db.query(models.AuditLog.id).order_by(models.AuditLog.id.desc()).first()
+    return row[0] if row else 0

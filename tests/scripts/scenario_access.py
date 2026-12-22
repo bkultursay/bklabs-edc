@@ -51,7 +51,7 @@ routes=[(r.path,meth) for r in main.app.routes if isinstance(r,APIRoute) for met
 def call(c,path,meth):
     url=path.format(**ids)
     return c.get(url,params={'variables':str(var),'var':str(var)}) if meth=='GET' else c.request(meth,url,data={**form,'direction':'right' if '/sections/' in path else 'down'})
-PUBLIC={'/','/login','/register','/reset','/logout'}
+PUBLIC={'/','/login','/register','/reset','/logout','/tur'}   # /tur: DEMO_MODE açıkken herkese açık (bkz. scenario_demo.py)
 before=snapshot()
 leaks=[]; n422=[]
 for path,meth in routes:

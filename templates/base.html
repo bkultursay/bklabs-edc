@@ -12,7 +12,7 @@
     <link rel="preload" href="/static/vendor/fonts/inter-5.3.2-latin-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/static/vendor/fonts/inter-5.3.2-latin-600.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/vendor/fonts/fonts-20261222.css">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261223">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261225">
     <style>
         html { font-size: 19px; }
         body {
@@ -26,6 +26,29 @@
         .btn-primary:hover { background-color: #2b6594; }
     </style>
     {% block head_extra %}{% endblock %}
+    <!-- Bu sayfa hangi alana ait: demo alanı ya da asıl sistem ("")? Aynı tarayıcının başka sekmesinde alan değiştiyse
+         bu sayfadaki form yanlış veritabanına gitmesin diye gönderilmeden sayfa yenilenir. -->
+    <script>
+        (function () {
+            var page = {{ (request.state.demo.tag if request.state.demo else '')|tojson }};
+            function stale() {
+                var m = document.cookie.match(/(?:^|; )bk_space=([^;]*)/);
+                return (m ? m[1] : "") !== page;
+            }
+            function stop() {
+                alert(page ? "Demo alanından çıkıldı veya başka bir demo açıldı. Bu işlem kaydedilmedi; sayfa yenilenecek."
+                           : "Bu tarayıcıda demo alanı açıldı. Bu işlem kaydedilmedi. Kendi hesabınıza dönmek için demo şeridindeki “Çık” düğmesini kullanın.");
+                window.onbeforeunload = null;
+                location.assign("/dashboard");
+            }
+            document.addEventListener("submit", function (e) {
+                if (stale()) { e.preventDefault(); e.stopImmediatePropagation(); stop(); }
+            }, true);
+            var send = HTMLFormElement.prototype.submit;
+            HTMLFormElement.prototype.submit = function () { if (stale()) stop(); else send.call(this); };
+        })();
+    </script>
 </head>
 {% block body %}{% endblock %}
+{% if request.state.demo %}{% include "_demo_bar.html" %}{% endif %}
 </html>

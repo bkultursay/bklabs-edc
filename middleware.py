@@ -3,10 +3,11 @@ import os
 from urllib.parse import urlparse
 
 from fastapi import Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 import auth
-from web import is_https, set_session_cookie
+import demo
+from web import is_https, set_session_cookie, templates
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -39,6 +40,57 @@ async def csrf_origin_middleware(request: Request, call_next):
                 status_code=403,
             )
     return await call_next(request)
+
+
+# Hesap ve şifre işlemleri: asıl oturum çerezini ürettikleri veya değiştirdikleri için demo alanında kapalıdır
+DEMO_CLOSED = ("/login", "/register", "/reset", "/profile/password", "/profile/logout-all")
+SPACE_COOKIE = "bk_space"
+
+
+def drop_demo_cookies(response):
+    response.delete_cookie(demo.COOKIE)
+    response.delete_cookie(SPACE_COOKIE)
+
+
+def _demo_notice(request: Request, status_code: int, kind: str):
+    return templates.TemplateResponse("demo_notice.html", {"request": request, "kind": kind}, status_code=status_code)
+
+
+async def demo_middleware(request: Request, call_next):
+    """Demo çerezi varsa isteği o kişinin demo alanına yönlendirir.
+
+    - Alan artık yoksa istek HİÇ işlenmez: demo sayfasından gelen bir kayıt asıl veritabanına yazılamaz.
+    - Demoda üretilen hiçbir yanıt asıl oturum çerezini (session_token) değiştiremez; demo veritabanındaki kullanıcı
+      numaraları asıl veritabanında başka bir kişiye (ör. master admin) karşılık gelebilir.
+    """
+    token = request.cookies.get(demo.COOKIE)
+    path = request.url.path
+    if not token or path.startswith("/static/"):
+        return await call_next(request)
+
+    area = demo.from_token(token)
+    if area is None:
+        response = _demo_notice(request, 410, "expired")
+        drop_demo_cookies(response)
+        return response
+
+    request.state.demo = area
+    request.state.demo_session_factory = demo.session_factory(area)
+    if path == "/logout":
+        response = RedirectResponse(url="/", status_code=303)  # demodan çıkış; asıl oturum olduğu gibi kalır
+        drop_demo_cookies(response)
+        return response
+    if path in DEMO_CLOSED:
+        return _demo_notice(request, 403, "closed")
+    if request.method in UNSAFE_METHODS and not path.startswith("/demo/") and demo.is_full(area):
+        return _demo_notice(request, 413, "full")
+
+    response = await call_next(request)
+    kept = [(k, v) for k, v in response.raw_headers
+            if not (k.lower() == b"set-cookie" and v.startswith(b"session_token="))]
+    if len(kept) != len(response.raw_headers):
+        response.raw_headers[:] = kept
+    return response
 
 
 async def refresh_session_middleware(request: Request, call_next):

@@ -1,0 +1,43 @@
+{
+  "title": "Demo: İleri Kalp Yetersizliği Kohortu",
+  "sites": ["Merkez A", "Merkez B"],
+  "visits": [{"name": "Başlangıç", "code": "baslangic"}, {"name": "3. ay", "code": "ay3"}],
+  "sections": [
+    {"title": "Demografi", "variables": [
+      {"name": "yas", "label": "Yaş", "type": "numeric", "unit": "yıl", "min": 18, "max": 90, "visits": ["baslangic"]},
+      {"name": "cinsiyet", "label": "Cinsiyet", "type": "single_choice", "options": ["Erkek", "Kadın"], "visits": ["baslangic"]},
+      {"name": "ht", "label": "Hipertansiyon", "type": "single_choice", "options": ["Yok", "Var"], "visits": ["baslangic"]},
+      {"name": "dm", "label": "Diyabet", "type": "single_choice", "options": ["Yok", "Var"], "visits": ["baslangic"]},
+      {"name": "iskemik", "label": "İskemik etiyoloji", "type": "single_choice", "options": ["Hayır", "Evet"], "visits": ["baslangic"]}
+    ]},
+    {"title": "Ekokardiyografi", "variables": [
+      {"name": "lvef", "label": "LVEF", "type": "numeric", "unit": "%", "min": 5, "max": 60, "visits": ["baslangic", "ay3"]},
+      {"name": "mr", "label": "Mitral yetersizliği derecesi", "type": "single_choice", "style": "dropdown", "codes": [1, 2, 3], "options": ["Hafif", "Orta", "Ciddi"], "visits": ["baslangic", "ay3"]}
+    ]},
+    {"title": "Kateterizasyon", "variables": [
+      {"name": "pamp", "label": "Ortalama pulmoner arter basıncı", "type": "numeric", "unit": "mmHg", "min": 5, "max": 80, "visits": ["baslangic"]},
+      {"name": "ci", "label": "Kardiyak indeks", "type": "numeric", "unit": "L/dk/m²", "min": 0.5, "max": 5, "visits": ["baslangic"]}
+    ]},
+    {"title": "Laboratuvar", "variables": [
+      {"name": "kreatinin", "label": "Kreatinin", "type": "numeric", "unit": "mg/dL", "min": 0.4, "max": 3, "visits": ["baslangic", "ay3"]},
+      {"name": "hemoglobin", "label": "Hemoglobin", "type": "numeric", "unit": "g/dL", "min": 6, "max": 20, "visits": ["baslangic", "ay3"]}
+    ]},
+    {"title": "Egzersiz testi", "variables": [
+      {"name": "peak_vo2", "label": "Peak VO₂", "type": "numeric", "unit": "mL/kg/dk", "min": 4, "max": 40, "visits": ["baslangic", "ay3"]},
+      {"name": "test_tarihi", "label": "Test tarihi", "type": "date", "visits": ["baslangic"]}
+    ]},
+    {"title": "Takip", "variables": [
+      {"name": "ky_yatis", "label": "KY nedeniyle hastane yatışı", "type": "single_choice", "options": ["Hayır", "Evet"], "visits": ["ay3"]},
+      {"name": "kisa_not", "label": "Kısa not", "type": "text", "visits": ["ay3"]}
+    ]}
+  ],
+  "protocol": {
+    "summary": "Bu örnek çalışmadaki sentetik veriler, aşağıdaki çalışmanın yayımlanmış özet istatistiklerinden türetilmiştir; gerçek hasta kaydı içermez. 3. ay takip verileri gösterim amacıyla eklenmiştir.",
+    "inclusion": "18 yaş ve üzeri\nİleri evre sistolik kalp yetersizliği (LVEF %25 ve altı)\nSağ kalp kateterizasyonu ve kardiyopulmoner egzersiz testi planlanmış olması",
+    "exclusion": "Ciddi kronik akciğer hastalığı\nEksik kateterizasyon veya egzersiz testi verisi"
+  },
+  "citation": {
+    "text": "Kultursay, Barkin, et al. “Left ventricular transmural pressure and ventilatory inefficiency during exercise in advanced heart failure.” ESC Heart Failure, vol. 13, no. 5 (2026): xvag247. doi:10.1093/eschf/xvag247",
+    "url": "https://doi.org/10.1093/eschf/xvag247"
+  }
+}

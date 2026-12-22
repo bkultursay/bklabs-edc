@@ -6,9 +6,10 @@ from fastapi import FastAPI
 
 import auth
 import database
+import demo
 import models
 from guards import AccessDenied, redirect_denied
-from middleware import csrf_origin_middleware, refresh_session_middleware
+from middleware import csrf_origin_middleware, demo_middleware, refresh_session_middleware
 from routers import (
     accounts,
     analysis,
@@ -16,6 +17,7 @@ from routers import (
     builder,
     cases,
     dashboard,
+    demo_area,
     export,
     help,
     login,
@@ -31,17 +33,19 @@ database.run_migrations()
 with database.SessionLocal() as db:
     auth.ensure_admin_exists(db)
 protocol.import_legacy_protocols()
+demo.clear_all()
 
 app = FastAPI(title="BKLabs Clinical EDC")
 app.mount("/static", SafeStaticFiles(directory=STATIC_DIR), name="static")
 
 # Son eklenen ara katman en dışta çalışır; sırayı değiştirmeyin (403 yanıtı da güvenlik başlıklarını alır)
+app.middleware("http")(demo_middleware)
 app.middleware("http")(csrf_origin_middleware)
 app.middleware("http")(refresh_session_middleware)
 
 app.add_exception_handler(AccessDenied, redirect_denied)  # guards.py: yetkisiz istek -> yönlendirme
 
 for module in (
-    login, dashboard, accounts, profile, help, protocol, audit_log, builder, visits, cases, export, analysis,
+    login, demo_area, dashboard, accounts, profile, help, protocol, audit_log, builder, visits, cases, export, analysis,
 ):
     app.include_router(module.router)

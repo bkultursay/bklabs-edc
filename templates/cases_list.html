@@ -23,7 +23,7 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="openModal('modal-new-case')"
+                    <button type="button" data-tour="new-case" onclick="openModal('modal-new-case')"
                         class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
                         <i data-lucide="plus" class="w-4 h-4 mr-1"></i>
                         <span>Yeni Vaka Ekle</span>
@@ -119,7 +119,7 @@
                 </div>
 
                 {% if user.role == 'admin' and any_locked %}
-                <div class="flex items-center gap-2">
+                <div data-tour="export" class="flex items-center gap-2">
                     <button type="button" onclick="submitExport('selected')"
                         class="px-2.5 py-1 border border-slate-300 bg-white rounded text-slate-700 hover:bg-slate-50 font-medium">
                         Seçili Kilitlileri İndir (.zip)
@@ -161,7 +161,7 @@
             <form id="export-form" action="/project/{{ project.id }}/export" method="POST">
                 <input type="hidden" id="export-mode-input" name="export_mode" value="selected">
 
-                <div class="bg-white border border-slate-200 rounded-lg overflow-x-auto shadow-sm">
+                <div data-tour="matrix" class="bg-white border border-slate-200 rounded-lg overflow-x-auto shadow-sm">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium">

@@ -1,5 +1,6 @@
 import os
 import sys
+from fastapi import Request
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
@@ -119,8 +120,9 @@ def _migrate_visits(conn):
         )
 
 
-def get_db():
-    db = SessionLocal()
+def get_db(request: Request):
+    """İsteğin veritabanı oturumu: demo alanındaysa o alanın kopyası, değilse asıl veritabanı (bkz. demo_middleware)."""
+    db = getattr(request.state, "demo_session_factory", SessionLocal)()
     try:
         yield db
     finally:

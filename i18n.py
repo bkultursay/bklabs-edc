@@ -15,6 +15,8 @@ TEXT = {
         "illustration_alt": "Dağınık gözlemlerin prizmadan geçip düzenli araştırma verisine dönüşmesi",
         "lang_switch_label": "Dil",
         "demo_banner": "Test ortamı: gerçek hasta verisi girmeyin. Girilen veriler silinebilir.",
+        "demo_try": "Demoyu dene",
+        "demo_try_note": "Hesap gerekmez. Size ait geçici bir örnek çalışma açılır.",
         # giriş
         "title_login": "BKLabs | Giriş",
         "login_title": "BKLabs'a giriş yapın",
@@ -73,6 +75,8 @@ TEXT = {
         "illustration_alt": "A prism transforming scattered observations into structured research data",
         "lang_switch_label": "Language",
         "demo_banner": "Test environment: do not enter real patient data. Entered data may be deleted.",
+        "demo_try": "Try the demo",
+        "demo_try_note": "No account needed. Opens your own temporary sample study (in Turkish).",
         "title_login": "BKLabs | Sign in",
         "login_title": "Sign in to BKLabs",
         "login_sub": "Researcher access",

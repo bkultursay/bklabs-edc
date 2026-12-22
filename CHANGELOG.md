@@ -1,4 +1,20 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-22 (Aşama 6: demo alanı ve Uygulamalı Tur)
+
+### Security
+- **Betik enjeksiyonu (XSS) kapatıldı**: "Pasife Al" onayında kullanıcı adı doğrudan sayfa koduna yazılıyordu; adına kod yazarak kayıt olan biri admin'in tarayıcısında kod çalıştırabilirdi (Aşama 2a'dan beri). Yeni depo testi aynı kalıbın tekrarını engeller.
+
+### Added
+- **Demo alanı**: giriş sayfasında "Demoyu dene" (`DEMO_MODE=1`), sol menüde "Uygulamalı Tur". Her ziyaretçiye örnek çalışmanın kendine ait geçici kopyası açılır; Araştırmacı, Koordinatör ve Admin rolleri arasında geçilebilir. Asıl veritabanı ve asıl oturum etkilenmez.
+- **Örnek çalışma** (`demo_data/`): 15 değişken, Başlangıç ve 3. ay, 20 sentetik vaka; kaynak yayına atıf (doi:10.1093/eschf/xvag247).
+- **Rehberli turlar** (`demo_tour.py`, `static/js/tour.js`): üç rol için 7, 8 ve 6 adım; İleri, Geri, Kapat.
+- `FEEDBACK_URL` ile "Görüş bildir" bağlantısı.
+- Aynı tarayıcıda başka sekmede demo açılır veya kapanırsa eski sayfadaki form gönderilmez (yanlış yere kayıt önlenir).
+- Test senaryosu `scenario_demo.py`.
+
+### Fixed
+- Araştırmacılar tablosunda "Pasife Al" düğmesi dar ekranda kesiliyordu.
+
 ## [Unreleased] - 2026-12-22 (Aşama 5d: zaman noktasına doğrudan değişken ekleme)
 
 ### Added

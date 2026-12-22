@@ -54,6 +54,10 @@
                     <i data-lucide="life-buoy" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
                     <span>Yardım</span>
                 </a>
+                <a href="/tur" class="w-full flex items-center px-3 py-2 rounded text-slate-600 hover:bg-slate-50" onclick="return confirmLeaveIfDirty(this.href)">
+                    <i data-lucide="map" class="w-4 h-4 mr-2 inline-block shrink-0"></i>
+                    <span>Uygulamalı Tur</span>
+                </a>
                 </div>
 </nav>
         </div>
@@ -74,7 +78,7 @@
             <!-- Üst Bilgi Barı ve Kilit Kontrolü -->
 
             {% if visit_locked %}
-            <div class="mb-4 px-4 py-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-2.5 text-xs text-[#e43631]">
+            <div data-tour="locked" class="mb-4 px-4 py-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-2.5 text-xs text-[#e43631]">
                 <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
                 <div>
                     <span class="font-semibold">Kilitli Kayıt</span> — {% if visits_nav|length > 1 %}Bu vakanın "{{ visit.name }}" verileri kilitlenmiştir{% else %}Bu vaka kilitlenmiştir{% endif %}; düzenleme yapılamaz.
@@ -112,7 +116,7 @@
                 </div>
 
                 {% if user.role == 'admin' %}
-                <form action="/project/{{ project.id }}/cases/{{ case.id }}/toggle-lock" method="POST"
+                <form data-tour="lock" action="/project/{{ project.id }}/cases/{{ case.id }}/toggle-lock" method="POST"
                     onsubmit="return confirmLeaveIfDirty(null) && confirmLock({{ 0 if visit_locked else total_vars - total_filled }})">
                     <input type="hidden" name="visit_id" value="{{ visit.id }}">
                     <input type="hidden" name="current_section_id" value="{{ active_section.id if active_section else '' }}">
@@ -135,7 +139,7 @@
 
             {% if visits_nav|length > 1 %}
             <!-- Zaman noktaları -->
-            <nav aria-label="Zaman noktaları" class="flex flex-wrap gap-2 mb-5 text-xs">
+            <nav data-tour="visits" aria-label="Zaman noktaları" class="flex flex-wrap gap-2 mb-5 text-xs">
                 {% for n in visits_nav %}
                 <a href="/project/{{ project.id }}/cases/{{ case.id }}?visit_id={{ n.visit.id }}"
                     onclick="return confirmLeaveIfDirty(this.href)" {% if n.visit.id == visit.id %}aria-current="page"{% endif %}
@@ -279,7 +283,7 @@
                             {% endif %}
 
                             {% if not is_readonly or is_na %}
-                            <label class="inline-flex items-center gap-1.5 mt-2 text-[11px] text-slate-500 {% if not is_readonly %}cursor-pointer{% endif %}">
+                            <label data-tour="missing" class="inline-flex items-center gap-1.5 mt-2 text-[11px] text-slate-500 {% if not is_readonly %}cursor-pointer{% endif %}">
                                 <input type="checkbox" name="na_{{ v.id }}" value="1" onchange="toggleMissing(this)"
                                     {% if is_na %}checked{% endif %} {% if is_readonly %}disabled{% endif %}
                                     class="rounded border-slate-300 text-[#377eb8]">

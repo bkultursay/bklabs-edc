@@ -9,6 +9,7 @@ Bu sayfa yalnızca kullanıcıların fark edeceği başlıca değişiklikleri i�
 
 ## Aralık 2026
 
+- **Uygulamalı Tur.** Sol menüden bir rol seçip örnek çalışma üzerinde rehberli tura katılabilirsiniz. Yaptıklarınız gerçek verileri etkilemez.
 - **Tekrarlı ölçüm (zaman noktaları).** Çalışmaya 3. ay, 6. ay, final gibi zaman noktaları eklenebilir; hangi değişkenin ne zaman girileceği tabloda işaretlenir. Her zaman noktası ayrı kilitlenir.
 - **"Veri yok" işareti.** Bir bilginin gerçekten olmadığını belirtebilirsiniz; alan artık unutulmuş görünmez.
 - **Yeni dışa aktarma.** SPSS (.sav) dosyası, long tablo ve eksik veri listesi eklendi.

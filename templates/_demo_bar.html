@@ -1,0 +1,45 @@
+{# Demo alanında her sayfanın üstünde duran şerit ve rehberli tur (base.html ekler) #}
+{% set area = request.state.demo %}
+<style>
+    body { padding-top: 40px; }
+    .demo-bar { position: fixed; inset: 0 0 auto 0; height: 40px; z-index: 46; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: #16283b; color: #e2e8f0; font-size: 13px; white-space: nowrap; }
+    .demo-bar strong { color: #fff; font-weight: 600; }
+    .demo-bar .demo-warn { color: #fcd34d; overflow: hidden; text-overflow: ellipsis; }
+    .demo-bar .demo-actions { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+    .demo-bar a, .demo-bar button { color: #cfe3f5; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: none; }
+    .demo-bar a:hover, .demo-bar button:hover { color: #fff; text-decoration: underline; }
+    .demo-bar :focus-visible, .bt-box :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    @media (max-width: 899px) { .demo-bar .demo-warn { display: none; } .demo-bar { gap: 10px; padding: 0 10px; font-size: 12px; } .demo-bar .demo-actions { gap: 10px; } }
+
+    .bt-ring { position: fixed; z-index: 44; pointer-events: none; border-radius: 10px; border: 2px solid #377eb8; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .38); animation: bt-in .25s ease-out; }
+    .bt-box { position: fixed; z-index: 47; width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 16px 18px; background: #fff; color: #334155; border-radius: 12px; box-shadow: 0 18px 50px -12px rgba(15, 23, 42, .45); animation: bt-in .25s ease-out; }
+    .bt-box.bt-center { left: 50%; top: 50%; width: 420px; padding: 24px; transform: translate(-50%, -50%); box-shadow: 0 0 0 9999px rgba(15, 23, 42, .38); animation: none; }
+    .bt-box.bt-pill { left: auto; right: 20px; bottom: 20px; width: auto; padding: 10px 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .bt-title { font-size: 16px; font-weight: 600; color: #0f172a; margin: 4px 0 6px; }
+    .bt-text { font-size: 14px; line-height: 1.55; margin: 0 0 8px; }
+    .bt-note { font-size: 12px; color: #64748b; margin: 0; }
+    .bt-link { color: #2f6fa8; text-decoration: underline; }
+    .bt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bt-end { justify-content: flex-end; margin-top: 12px; }
+    .bt-btn { font-size: 13px; font-weight: 500; padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; cursor: pointer; }
+    .bt-btn:hover { background: #f1f5f9; }
+    .bt-btn.bt-main { background: #377eb8; border-color: #377eb8; color: #fff; }
+    .bt-btn.bt-main:hover { background: #2b6594; }
+    .bt-btn.bt-quiet { border: 0; padding: 2px 4px; color: #64748b; }
+    .bt-calm .bt-ring, .bt-calm .bt-box { animation: none; }
+    @keyframes bt-in { from { opacity: 0; } }
+</style>
+<div class="demo-bar" role="region" aria-label="Demo alanı">
+    <span>Demo alanı: <strong>{{ area.role_label }}</strong></span>
+    <span class="demo-warn">Gerçek hasta verisi girmeyin</span>
+    <div class="demo-actions">
+        <a href="/tur">Rolü değiştir</a>
+        {% if feedback_url %}<a href="{{ feedback_url }}" target="_blank" rel="noopener">Görüş bildir</a>{% endif %}
+        <form action="/demo/reset" method="POST" onsubmit="return confirm('Yaptığınız değişiklikler silinip örnek çalışma baştan kurulacak. Devam edilsin mi?');"><button type="submit">Baştan başlat</button></form>
+        <form action="/demo/exit" method="POST"><button type="submit">Çık</button></form>
+    </div>
+</div>
+{% if not no_tour %}
+<script type="application/json" id="tour-config">{{ {'area': area.tag, 'role': area.role, 'roleLabel': area.role_label, 'steps': tour_steps(area.role), 'feedback': feedback_url}|tojson }}</script>
+<script src="/static/js/tour.js?v=20261222"></script>
+{% endif %}

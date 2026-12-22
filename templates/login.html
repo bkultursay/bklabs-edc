@@ -17,6 +17,11 @@
     </button>
 </form>
 
+{% if demo_mode %}
+<a href="/tur" class="mt-3 block w-full py-2.5 px-4 text-center text-[0.945rem] font-semibold rounded-md border border-[#2f6fa8] text-[#2f6fa8] bg-white hover:bg-blue-50 transition">{{ t.demo_try }}</a>
+<p class="mt-2 text-center text-[0.8125rem] text-slate-600">{{ t.demo_try_note }}</p>
+{% endif %}
+
 <div class="mt-6 pt-4 border-t border-slate-200/80 space-y-1.5 text-[0.8125rem] leading-relaxed text-slate-600">
     <p><strong class="font-semibold text-slate-800">{{ t.invite_only_title }}</strong> {{ t.invite_only_body }}</p>
     <p><strong class="font-semibold text-slate-800">{{ t.forgot_title }}</strong> {{ t.forgot_body }}</p>

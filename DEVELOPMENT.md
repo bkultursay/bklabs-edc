@@ -29,6 +29,9 @@ uvicorn main:app --reload
 | `case_service.py` | Vaka oluşturma, değer doğrulama ve kaydetme kuralları |
 | `visit_service.py` | Zaman noktaları, işaretleme tablosu, ziyaret kilidi ve doluluk kuralları |
 | `export_service.py` | Dışa aktarma dosyaları (CSV, .sav, sözlük, eksik veri listesi, R betiği) |
+| `demo.py`, `routers/demo_area.py` | Demo alanları: kişiye özel geçici veritabanı, giriş, rol değiştirme, çıkış |
+| `demo_seed.py`, `demo_data/` | Örnek çalışmanın içeriği (`calisma.json`, `vakalar.csv`) ve kurulumu |
+| `demo_tour.py`, `static/js/tour.js` | Rehberli turun metinleri/adımları ve ekrandaki kutucuklar |
 | `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
 | `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
@@ -78,6 +81,15 @@ indirip dosya adını ve şablonlardaki bağlantıyı değiştirin. (`tests/test
 ```bash
 npx tailwindcss@3 -c tailwind.config.js -i static/src/tw.css -o static/css/app.css --minify
 ```
+
+## Demo alanı
+- Her ziyaretçi, imzalı `demo_token` çerezine bağlı ayrı bir SQLite dosyası kullanır (sunucunun geçici klasöründe). `middleware.demo_middleware`
+  isteği oraya yönlendirir; asıl veritabanı ve `session_token` demoda hiç kullanılmaz. Bu kural `scenario_demo.py` ile korunur.
+- Örnek çalışmayı değiştirmek için `demo_data/` dosyalarını düzenleyin. Değişken/vaka sırası değişirse `demo_tour.IDS` de güncellenmelidir
+  (test uyarır). Tur metinleri `demo_tour.py` içindedir.
+- `demo_data/`ya **gerçek hasta kaydı koymayın**; depo herkese açıktır.
+- `DEMO_MODE=1`: hesabı olmayanlar da giriş sayfasındaki "Demoyu dene" ile girebilir. Kapalıyken yalnızca hesabı olanlar sol menüden girer.
+- `FEEDBACK_URL` (isteğe bağlı, `https://...`): "Görüş bildir" bağlantısı; tanımlı değilse görünmez.
 
 ## Render
 - Build: `pip install -r requirements.txt` — Start: `uvicorn main:app --host 0.0.0.0 --port $PORT`

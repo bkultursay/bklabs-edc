@@ -1,7 +1,7 @@
 ---
 baslik: Başlarken
 kimler: Herkes
-guncelleme: 2026-12-21
+guncelleme: 2026-12-22
 ozet: Davetle hesap oluşturma, giriş, oturum süresi ve şifre sıfırlama.
 ---
 
@@ -17,6 +17,15 @@ BKLabs, çok merkezli klinik araştırmalarda form tabanlı veri girişi ve teme
 | Master Admin | Tüm çalışmaları görür; çalışma oluşturur; koordinatörleri atar ve yetkilendirir; merkezleri yeniden adlandırır veya siler; her hesabı yönetir. Sistemde tek master hesabı vardır (`admin`). |
 | Koordinatör | Yalnızca **master tarafından yetki verilen çalışmalarda**: formları kurar, araştırmacı davet eder, vakaları kilitler/açar, verileri dışa aktarır, Denetim İzi'ni görür. Merkez ekleyebilir. Yalnızca kendi çalışmalarındaki araştırmacıları görür ve yönetir. |
 | Araştırmacı | Bağlı olduğu merkezin vakalarını girer ve düzenler, vaka listesini görür, analiz yapar. |
+
+## Uygulamalı Tur
+
+Uygulamayı en hızlı öğrenme yolu sol menüdeki **Uygulamalı Tur**dur. Araştırmacı, Koordinatör veya Admin rolünü seçersiniz; örnek bir çalışmanın **size ait geçici kopyası** açılır ve kısa bir tur sizi önemli ekranlarda gezdirir.
+
+- Demo alanında istediğinizi değiştirebilirsiniz; kendi hesabınız ve gerçek veriler etkilenmez.
+- Üst şeritten rolü değiştirebilir, **Baştan başlat** ile örneği temizleyebilir, **Çık** ile kendi hesabınıza dönebilirsiniz.
+- Demo alanı geçicidir: en geç 24 saat sonra veya sunucu yeniden başlayınca silinir. Gerçek hasta verisi girmeyin.
+- Örnekteki sentetik veriler yayımlanmış bir çalışmanın özet istatistiklerinden türetilmiştir; gerçek hasta kaydı içermez.
 
 ## Davetle hesap oluşturma
 

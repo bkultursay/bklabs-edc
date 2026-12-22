@@ -149,6 +149,11 @@ def decode_session_token(token: str):
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)):
+    area = getattr(request.state, "demo", None)
+    if area is not None:
+        # Demo alanında asıl oturum çerezine hiç bakılmaz; kullanıcıyı seçilen demo rolü belirler
+        import demo
+        return demo.current_user(area, db)
     token = request.cookies.get("session_token")
     if not token:
         return None

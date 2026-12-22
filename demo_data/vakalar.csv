@@ -1,0 +1,21 @@
+vaka,merkez,durum,yas,cinsiyet,ht,dm,iskemik,lvef,mr,pamp,ci,kreatinin,hemoglobin,peak_vo2,test_tarihi,ay3_lvef,ay3_mr,ay3_kreatinin,ay3_hemoglobin,ay3_peak_vo2,ay3_ky_yatis,ay3_kisa_not
+demo-a-001,Merkez A,baslangic+ay3,45,0,1,1,0,23,2,37,0.9,1.1,15.7,9.4,2026-03-07,25,2,1.2,15.6,11.5,1,Dekompansasyon nedeniyle kısa süreli yatış
+demo-a-002,Merkez A,baslangic,39,0,0,0,0,17,1,32,1.6,1.0,17.7,14.8,2026-04-12,22,1,1.0,,,,
+demo-a-003,Merkez A,baslangic,30,0,1,0,1,23,1,YOK,YOK,1.2,15.3,16.0,2026-05-01,27,1,1.3,16.0,17.1,0,Efor kapasitesi arttı
+demo-a-004,Merkez A,,36,1,1,0,1,,,,,,,,,,,,,,,
+demo-a-005,Merkez A,baslangic+ay3,56,0,1,0,1,25,2,29,1.3,1.3,12.9,8.6,2026-02-26,28,2,1.4,12.8,9.2,0,Tedavi uyumu iyi
+demo-a-006,Merkez A,baslangic+ay3,43,0,0,1,0,20,1,16,2.4,1.0,12.6,16.6,2026-03-20,21,1,1.0,13.2,18.8,0,Kontrolde yakınması yok
+demo-a-007,Merkez A,baslangic+ay3,53,0,0,1,0,17,2,41,1.7,1.4,11.9,11.8,2026-06-28,20,2,1.4,11.8,13.0,1,Dekompansasyon nedeniyle kısa süreli yatış
+demo-a-008,Merkez A,baslangic+ay3,48,0,0,0,1,20,1,14,2.2,0.8,11.5,19.6,2026-06-26,19,1,0.8,12.0,21.2,0,Tedavi değişikliği yapılmadı
+demo-a-009,Merkez A,baslangic+ay3,67,1,0,0,1,20,1,27,1.7,1.0,14.2,12.9,2026-05-24,24,1,1.1,15.1,14.6,0,Tedavi uyumu iyi
+demo-a-010,Merkez A,baslangic+ay3,46,0,1,0,0,25,1,22,1.9,0.9,12.3,18.3,2026-06-11,30,1,0.9,13.6,20.3,0,Kontrolde yakınması yok
+demo-a-011,Merkez A,baslangic+ay3,49,0,0,0,1,20,2,34,1.6,1.5,13.4,13.7,2026-03-15,22,2,1.6,13.8,15.1,0,Efor kapasitesi arttı
+demo-a-012,Merkez A,baslangic+ay3,55,0,0,0,0,25,2,31,1.8,0.9,15.0,11.2,2026-02-05,25,1,0.9,15.1,12.8,1,Yatış sonrası diüretik dozu artırıldı
+demo-b-001,Merkez B,baslangic+ay3,51,0,0,0,1,20,2,25,1.1,3.4,16.7,7.8,2026-05-02,22,2,3.1,17.4,9.9,0,Tedavi uyumu iyi
+demo-b-002,Merkez B,baslangic+ay3,59,0,1,0,0,22,3,43,1.4,1.2,14.4,10.6,2026-05-31,25,3,1.3,15.0,12.4,1,Yatış sonrası diüretik dozu artırıldı
+demo-b-003,Merkez B,baslangic+ay3,58,0,0,1,0,24,2,38,2.0,0.8,13.2,13.3,2026-04-07,23,2,0.9,14.2,14.3,0,Efor kapasitesi arttı
+demo-b-004,Merkez B,baslangic+ay3,72,0,1,0,0,14,3,46,2.3,0.9,13.9,17.4,2026-04-27,17,2,1.0,14.2,18.2,0,Tedavi değişikliği yapılmadı
+demo-b-005,Merkez B,baslangic+ay3,64,0,1,1,1,25,2,40,1.4,0.7,13.7,10.0,2026-05-19,26,2,0.7,14.9,9.9,1,Dekompansasyon nedeniyle kısa süreli yatış
+demo-b-006,Merkez B,baslangic+ay3,61,0,0,1,0,25,3,52,2.1,1.1,10.9,14.2,2026-03-05,26,2,1.0,10.7,16.4,0,Kontrolde yakınması yok
+demo-b-007,Merkez B,baslangic+ay3,52,0,0,1,0,22,3,48,2.0,1.0,16.1,15.4,2026-04-20,27,3,1.0,16.4,16.7,0,Efor kapasitesi arttı
+demo-b-008,Merkez B,baslangic+ay3,41,1,0,0,1,18,1,20,2.6,0.8,14.7,22.1,2026-03-30,23,1,0.8,15.7,23.6,0,Tedavi değişikliği yapılmadı

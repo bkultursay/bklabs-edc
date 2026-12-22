@@ -38,6 +38,12 @@ DOCS_DIR = os.path.join(RESOURCE_DIR, "docs")
 DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 
 
+FEEDBACK_URL = os.environ.get("FEEDBACK_URL", "").strip()
+if not FEEDBACK_URL.startswith("https://"):
+    FEEDBACK_URL = ""
+templates.env.globals["feedback_url"] = FEEDBACK_URL
+
+
 def is_https(request: Request) -> bool:
     forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     return (

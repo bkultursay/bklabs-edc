@@ -68,3 +68,14 @@ def test_routers_do_not_import_each_other():
     bad = [f.name for f in (ROOT / "routers").glob("*.py")
            if re.search(r"^(from|import) (routers|main)\b", f.read_text(encoding="utf-8"), re.M)]
     assert not bad, f"Router'lar birbirini içe aktarmamalı (ortak kodu web.py/permissions.py'ye alın): {bad}"
+
+
+def test_no_text_interpolated_into_inline_javascript():
+    """onclick/onsubmit içine {{ ad }} yazmak XSS açığıdır (tırnak kaçışı HTML çözülünce geri gelir). data-* kullanın."""
+    allowed = re.compile(r"\{\{\s*([\w.]+\.id|0 if visit_locked else total_vars - total_filled|'[^{}]*' if u\.role == 'admin' else '[^{}]*')\s*\}\}")
+    bad = []
+    for f in (ROOT / "templates").glob("*.html"):
+        for m in re.finditer(r"\son\w+=\"([^\"]*)\"", f.read_text(encoding="utf-8")):
+            if "{{" in allowed.sub("", m.group(1)):
+                bad.append(f"{f.name}: {m.group(1)[:90]}")
+    assert not bad, "\n".join(bad)

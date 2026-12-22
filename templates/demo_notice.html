@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Demo alanı{% endblock %}
+{% set no_tour = true %}
+{% block body %}
+<body class="min-h-screen text-slate-800">
+    <main class="max-w-lg mx-auto px-6 py-16">
+        <div class="bg-white border border-slate-200 rounded-lg p-7 shadow-sm">
+            {% if kind == 'expired' %}
+            <h1 class="text-lg font-semibold text-slate-900">Demo alanınızın süresi doldu</h1>
+            <p class="text-sm text-slate-600 mt-2">Demo alanları geçicidir ve sunucu uykuya geçince silinir. Son işleminiz kaydedilmedi. Temiz bir örnekle yeniden başlayabilirsiniz.</p>
+            <a href="/tur" class="inline-block mt-5 px-4 py-2 btn-primary text-white text-xs font-medium rounded">Yeniden başla</a>
+            {% elif kind == 'full' %}
+            <h1 class="text-lg font-semibold text-slate-900">Demo alanı doldu</h1>
+            <p class="text-sm text-slate-600 mt-2">Bu demo alanına daha fazla veri eklenemiyor. Üst şeritteki “Baştan başlat” ile temiz bir örnek açabilirsiniz.</p>
+            {% else %}
+            <h1 class="text-lg font-semibold text-slate-900">Bu işlem demo alanında kapalı</h1>
+            <p class="text-sm text-slate-600 mt-2">Giriş, kayıt ve şifre işlemleri demo alanında yapılamaz. Kendi hesabınıza dönmek için üst şeritteki “Çık” düğmesini kullanın.</p>
+            <a href="/dashboard" class="inline-block mt-5 px-4 py-2 btn-primary text-white text-xs font-medium rounded">Örnek çalışmaya dön</a>
+            {% endif %}
+        </div>
+    </main>
+</body>
+{% endblock %}
