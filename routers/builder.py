@@ -41,7 +41,7 @@ def _parse_number(raw: Optional[str], label: str) -> Optional[float]:
     return number
 
 
-def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, codes, labels) -> dict:
+def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, codes, labels) -> dict:
     """Değişken formunu doğrular; hata varsa FormError fırlatır."""
     clean_label = " ".join((label or "").split())
     if not clean_label:
@@ -68,7 +68,6 @@ def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, disp
 
     choices_json = None
     if var_type == "single_choice":
-        style = display_style if display_style in ("radio", "dropdown") else "radio"
         options, seen = [], set()
         for code, option_label in zip(codes, labels):
             code = str(code).strip()
@@ -87,7 +86,7 @@ def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, disp
             options.append({"code": code_int, "label": option_label})
         if len(options) < 2:
             raise FormError("Tek seçimli değişken için en az 2 seçenek (kod ve etiket) tanımlayın.")
-        choices_json = json.dumps({"style": style, "options": options}, ensure_ascii=False)
+        choices_json = json.dumps({"options": options}, ensure_ascii=False)
 
     return {
         "label": clean_label, "var_name": name, "var_type": var_type, "unit": clean_unit,
@@ -286,7 +285,6 @@ def create_variable(
     unit: Optional[str] = Form(None),
     min_val: Optional[str] = Form(None),
     max_val: Optional[str] = Form(None),
-    display_style: str = Form("radio"),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
     visit_id: Optional[int] = Form(None),
@@ -315,7 +313,7 @@ def create_variable(
         return back("Seçilen zaman noktası bulunamadı. Sayfayı yenileyip tekrar deneyin.")
 
     try:
-        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, choice_codes, choice_labels)
+        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, choice_codes, choice_labels)
     except FormError as exc:
         return back(str(exc))
 
@@ -354,7 +352,6 @@ def edit_variable(
     unit: Optional[str] = Form(None),
     min_val: Optional[str] = Form(None),
     max_val: Optional[str] = Form(None),
-    display_style: str = Form("radio"),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
     project: models.Project = Depends(managed_project),
@@ -370,7 +367,7 @@ def edit_variable(
         )
 
     try:
-        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, display_style, choice_codes, choice_labels)
+        data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, choice_codes, choice_labels)
     except FormError as exc:
         return back(str(exc))
 

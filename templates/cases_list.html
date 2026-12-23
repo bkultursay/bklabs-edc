@@ -1,302 +1,104 @@
 {% extends "base.html" %}
-{% block title %}Vaka Matrisi - {{ project.title }}{% endblock %}
+{% block title %}Vakalar - {{ project.title }}{% endblock %}
 {% block body %}
-<body class="min-h-screen flex text-slate-800">
-
-    <!-- SOL SABİT MENÜ (HİBRİT PROJE BAĞLAMI) -->
+<body class="ui-shell">
     {% set active_nav = 'cases' %}
-{% include '_project_sidebar.html' %}
+    {% include '_menu.html' %}
+    {% set can_export = user.role == 'admin' and any_locked %}
 
-
-    <!-- SAĞ ANA ÇALIŞMA ALANI -->
-    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
-        <div class="max-w-6xl mx-auto space-y-4">
-
-            <!-- Üst Başlık ve Yeni Vaka / Export -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">
-                        {% if selected_site %}{{ selected_site.name }}{% else %}Tüm Merkezler{% endif %}
-                        <span class="text-slate-400 font-normal text-sm">/ Vaka Matrisi</span>
-                    </h2>
-                    <p class="text-xs text-slate-500">{{ project.title }} &middot; PID {{ project.id }}</p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <button type="button" data-tour="new-case" onclick="openModal('modal-new-case')"
-                        class="inline-flex items-center px-3.5 py-1.5 btn-primary text-white text-xs font-medium rounded shadow-sm transition">
-                        <i data-lucide="plus" class="w-4 h-4 mr-1"></i>
-                        <span>Yeni Vaka Ekle</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Hata Bildirimi -->
-            {% if error %}
-            <div class="px-3.5 py-2.5 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
-                {{ error }}
-            </div>
-            {% endif %}
-
-            <!-- Merkez Filtresi & İletişim Özeti Şeridi -->
-            <div class="bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="space-y-1">
-                    {% if selected_site and site_contacts %}
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Merkez Sorumluları</div>
-                    <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-600">
-                        {% for c in site_contacts %}
-                        <span>
-                            <strong class="text-slate-800">{{ c.full_name }}</strong>
-                            {% if c.phone %} &middot; <span class="font-mono text-[11px]">{{ c.phone }}</span>{% endif %}
-                            {% if c.email %} &middot; <span class="text-[#377eb8]">{{ c.email }}</span>{% endif %}
-                        </span>
-                        {% endfor %}
-                    </div>
-                    {% elif selected_site %}
-                    <span class="text-slate-400">Bu merkeze henüz atanmış bir araştırmacı bulunmuyor.</span>
-                    {% else %}
-                    <span class="text-slate-500">Toplam <strong>{{ stats.total_cases }}</strong> vaka görüntüleniyor. İletişim bilgisi için bir merkez seçebilirsiniz.</span>
-                    {% endif %}
-                </div>
-
-                {% if user.role == 'admin' or project.allow_peer_view %}
-                <form method="GET" action="/project/{{ project.id }}/cases" class="flex items-center gap-2 shrink-0">
-                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-                    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-                    {% if multi_visit and selected_visit %}<input type="hidden" name="visit_id" value="{{ selected_visit.id }}">{% endif %}
-                    <label for="site-filter" class="text-slate-500 font-medium">Merkez:</label>
-                    <select id="site-filter" name="site_id" onchange="this.form.submit()"
-                        class="px-2.5 py-1.5 border border-slate-300 rounded bg-white text-xs focus:outline-none focus:border-[#377eb8] min-w-[180px]">
-                        <option value="">Tüm Merkezler</option>
-                        {% for s in sites %}
-                        <option value="{{ s.id }}" {% if selected_site_id == s.id %}selected{% endif %}>{{ s.name }}</option>
-                        {% endfor %}
-                    </select>
-                </form>
+    <main id="main-content" class="ui-main ui-page" style="gap: 20px">
+        <header class="ui-row">
+            <h1 class="ui-h1">Vakalar</h1>
+            <div class="ui-set">
+                {% if can_export %}
+                <button type="submit" form="export-form" data-tour="export" id="export-button" class="ui-btn">Kilitlileri indir</button>
                 {% endif %}
+                <button type="button" data-tour="new-case" class="ui-btn ui-btn-main" onclick="toggleNewCase(true)">Yeni vaka</button>
             </div>
+        </header>
+        {% include '_new_case.html' %}
 
-            <!-- Özet İstatistik Kartları -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-sm">
-                    <div class="text-[11px] text-slate-400">Toplam Vaka</div>
-                    <div class="text-lg font-bold text-slate-900 mt-0.5">{{ stats.total_cases }}</div>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-sm">
-                    <div class="text-[11px] text-slate-400">Kilitli (Tamamlanmış)</div>
-                    <div class="text-lg font-bold text-emerald-700 mt-0.5">{{ stats.locked_cases }}</div>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-sm">
-                    <div class="text-[11px] text-slate-400">Genel Doluluk</div>
-                    <div class="text-lg font-bold text-[#377eb8] mt-0.5">%{{ stats.overall_percent }}</div>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-lg p-3.5 shadow-sm">
-                    <div class="text-[11px] text-slate-400">En Eksik Bölüm</div>
-                    <div class="text-xs font-semibold text-slate-800 mt-1 truncate" title="{{ stats.lowest_section_name }}">
-                        {{ stats.lowest_section_name }}
-                        {% if stats.lowest_section_pct is not none %}
-                        <span class="text-[#e43631]">(%{{ stats.lowest_section_pct }})</span>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Durum & Kilit Göstergesi (Legend) -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
-                <div class="flex flex-wrap items-center gap-4">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Tamamlandı
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Kısmen Dolu
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block"></span> Boş
-                    </span>
-                    <span class="inline-flex items-center gap-1">
-                        <i data-lucide="lock" class="w-3 h-3 text-[#e43631]"></i> Kilitli Kayıt
-                    </span>
-                </div>
-
-                {% if user.role == 'admin' and any_locked %}
-                <div data-tour="export" class="flex items-center gap-2">
-                    <button type="button" onclick="submitExport('selected')"
-                        class="px-2.5 py-1 border border-slate-300 bg-white rounded text-slate-700 hover:bg-slate-50 font-medium">
-                        Seçili Kilitlileri İndir (.zip)
-                    </button>
-                    <button type="button" onclick="submitExport('all')"
-                        class="px-2.5 py-1 border border-[#377eb8] text-[#377eb8] bg-white rounded hover:bg-blue-50 font-medium">
-                        Tüm Kilitlileri İndir (.zip)
-                    </button>
-                </div>
-                {% endif %}
-            </div>
-
-            <!-- Arama ve durum filtresi -->
-            <form method="GET" action="/project/{{ project.id }}/cases" class="flex flex-wrap items-center gap-2 text-xs">
-                {% if selected_site_id %}<input type="hidden" name="site_id" value="{{ selected_site_id }}">{% endif %}
-                <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara..." aria-label="Vaka kodu ara"
-                    class="px-3 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8] w-56">
-                {% if multi_visit %}
-                <select name="visit_id" onchange="this.form.submit()" aria-label="Zaman noktası"
-                    class="px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                    <option value="">Tüm zaman noktaları</option>
-                    {% for v in visits %}<option value="{{ v.id }}" {% if selected_visit and selected_visit.id == v.id %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
-                </select>
-                {% endif %}
-                <select name="status" onchange="this.form.submit()" aria-label="Durum filtresi"
-                    class="px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                    <option value="">Tüm durumlar</option>
-                    <option value="open" {% if status == 'open' %}selected{% endif %}>Açık</option>
-                    <option value="locked" {% if status == 'locked' %}selected{% endif %}>Kilitli</option>
-                </select>
-                <button type="submit" class="px-3 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:bg-slate-50 font-medium">Ara</button>
-                {% if q or status %}
-                <a href="/project/{{ project.id }}/cases{% if selected_site_id %}?site_id={{ selected_site_id }}{% endif %}" class="text-[#377eb8] hover:underline">Filtreyi temizle</a>
-                {% endif %}
-                <span class="ml-auto text-slate-500">{{ filtered_total }} vaka</span>
-            </form>
-
-            <!-- Vaka Matrisi Tablosu -->
-            <form id="export-form" action="/project/{{ project.id }}/export" method="POST">
-                <input type="hidden" id="export-mode-input" name="export_mode" value="selected">
-
-                <div data-tour="matrix" class="bg-white border border-slate-200 rounded-lg overflow-x-auto shadow-sm">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium">
-                                {% if user.role == 'admin' %}
-                                <th class="py-2.5 px-3 w-8 text-center">
-                                    <input type="checkbox" onclick="toggleAllLocked(this)" class="rounded text-[#377eb8]" title="Tüm kilitlileri seç">
-                                </th>
-                                {% endif %}
-                                <th class="py-2.5 px-4 whitespace-nowrap">Vaka Kodu</th>
-                                <th class="py-2.5 px-3 whitespace-nowrap">Merkez</th>
-                                {% for col in columns %}
-                                <th class="py-2.5 px-3 text-center whitespace-nowrap">{{ col.title }}</th>
-                                {% endfor %}
-                                <th class="py-2.5 px-4 text-right whitespace-nowrap">Durum</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for item in cases_data %}
-                            {% set c = item.case %}
-                            <tr class="hover:bg-slate-50/70 transition">
-                                {% if user.role == 'admin' %}
-                                <td class="py-2.5 px-3 text-center">
-                                    {% if item.exportable %}
-                                    <input type="checkbox" name="case_ids" value="{{ c.id }}" class="locked-checkbox rounded text-[#377eb8]">
-                                    {% else %}
-                                    <span class="text-slate-300">—</span>
-                                    {% endif %}
-                                </td>
-                                {% endif %}
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    <a href="/project/{{ project.id }}/cases/{{ c.id }}" class="font-mono font-semibold text-[#377eb8] hover:underline">
-                                        {{ c.case_code }}
-                                    </a>
-                                    <div class="text-[10px] text-slate-400">{{ item.creator_name }}</div>
-                                </td>
-                                <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                                    {{ c.site.name if c.site else (c.center or '—') }}
-                                </td>
-                                {% for cell in item.cells %}
-                                <td class="py-2.5 px-3 text-center">
-                                    <a href="/project/{{ project.id }}/cases/{{ c.id }}?{{ cell.qs }}"
-                                        title="{{ cell.title }}: {{ cell.filled }}/{{ cell.total }}{% if cell.locked %} (kilitli){% endif %}"
-                                        class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded hover:bg-slate-100 transition">
-                                        {% if cell.status == 'complete' %}
-                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                        {% elif cell.status == 'partial' %}
-                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                                        {% else %}
-                                        <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
-                                        {% endif %}
-                                        <span class="text-[10px] text-slate-400 font-mono">{{ cell.filled }}/{{ cell.total }}</span>
-                                        {% if cell.locked %}<i data-lucide="lock" class="w-3 h-3 text-[#e43631]"></i>{% endif %}
-                                    </a>
-                                </td>
-                                {% endfor %}
-                                <td class="py-2.5 px-4 text-right whitespace-nowrap">
-                                    {% if item.lock_state == 'locked' %}
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-[#e43631] border border-red-200 text-[11px] font-medium">
-                                        <i data-lucide="lock" class="w-3 h-3"></i> Kilitli
-                                    </span>
-                                    {% elif item.lock_state == 'partial' %}
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-medium">
-                                        <i data-lucide="lock" class="w-3 h-3"></i> {{ item.locked_count }}/{{ visits|length }} kilitli
-                                    </span>
-                                    {% else %}
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">
-                                        Açık
-                                    </span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr>
-                                <td colspan="20" class="py-10 text-center text-slate-400">
-                                    {% if q or status %}Aramanızla eşleşen vaka yok.{% else %}Henüz vaka kaydı bulunmuyor. Sağ üstten <strong>"+ Yeni Vaka Ekle"</strong> ile başlayabilirsiniz.{% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </form>
-
-            {% if pages > 1 %}
-            {% set qs = '&site_id=' ~ (selected_site_id or '') ~ '&q=' ~ (q|urlencode) ~ '&status=' ~ (status or '') ~ ('&visit_id=' ~ selected_visit.id if multi_visit and selected_visit else '') %}
-            <nav class="flex items-center justify-between text-xs text-slate-600" aria-label="Sayfalama">
-                <span>Sayfa {{ page }} / {{ pages }} &middot; sayfa başına {{ per_page }} vaka</span>
-                <div class="flex items-center gap-2">
-                    {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Önceki</a>{% endif %}
-                    {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Sonraki</a>{% endif %}
-                </div>
+        <div class="ui-row">
+            <nav class="ui-set" style="gap: 4px" aria-label="Duruma göre süz">
+                {% for key, text, dot in [(none, 'Tümü', none), ('incomplete', 'Eksik', 'partial'), ('waiting', 'Kilit bekleyen', 'complete'), ('locked', 'Kilitli', 'complete')] %}
+                <a href="{{ url(status=key) }}" class="ui-filter"{% if status == key %} aria-current="true"{% endif %}>{% if dot %}<span class="dot dot-{{ dot }}" aria-hidden="true"></span>{% endif %}{% if key == 'locked' %}<i data-lucide="lock"></i>{% endif %}{{ text }}<span class="n">{{ counts[key] }}</span></a>
+                {% endfor %}
             </nav>
-            {% endif %}
+            <form method="GET" action="/project/{{ project.id }}/cases" class="ui-set">
+                {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+                {% if multi_visit and selected_visit %}<input type="hidden" name="visit_id" value="{{ selected_visit.id }}">{% endif %}
+                <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara" aria-label="Vaka kodu ara" class="ui-input" style="width: 180px">
+                {% if sites|length > 1 %}
+                <select name="site_id" onchange="this.form.submit()" aria-label="Merkez" class="ui-input" style="max-width: 240px">
+                    <option value="">Tüm merkezler</option>
+                    {% for s in sites %}<option value="{{ s.id }}" {% if selected_site and selected_site.id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                </select>
+                {% endif %}
+            </form>
         </div>
+
+        {% if selected_site %}
+        <p class="ui-muted" style="margin: 0; font-size: 15px">
+            {% if site_contacts %}{{ selected_site.name }} ekibi:
+            {% for c in site_contacts %}{{ c.full_name }}{% if c.phone or c.email %} ({{ [c.phone, c.email]|select|join(', ') }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}
+            {% else %}{{ selected_site.name }} merkezinde bu çalışmanın kayıtlı üyesi yok.{% endif %}
+        </p>
+        {% endif %}
+
+        {% if multi_visit and selected_visit %}
+        <div class="ui-row" style="justify-content: flex-start"><span><strong style="font-weight: 600">{{ selected_visit.name }}</strong> bölümleri</span><a href="{{ url(visit_id=none) }}" class="ui-link">Tüm zaman noktaları</a></div>
+        {% endif %}
+
+        {% if rows %}
+        <form id="export-form" action="/project/{{ project.id }}/export" method="POST" onsubmit="this.export_mode.value = this.querySelector('[name=case_ids]:checked') ? 'selected' : 'all'">
+            <input type="hidden" name="export_mode" value="all">
+            <div data-tour="matrix" style="overflow-x: auto">
+                <table class="ui-table">
+                    <thead><tr>
+                        {% if can_export %}<th scope="col" style="width: 34px"><input type="checkbox" class="ui-check" aria-label="Bu sayfadaki kilitlileri seç" onclick="document.querySelectorAll('[name=case_ids]').forEach(c => c.checked = this.checked); showSelection()"></th>{% endif %}
+                        <th scope="col">Vaka</th>
+                        {% if all_sites %}<th scope="col">Merkez</th>{% endif %}
+                        {% for col in columns %}<th scope="col">{% if selected_visit %}{{ col.title }}{% else %}<a href="{{ url(visit_id=col.key) }}" title="{{ col.title }} bölümlerini göster">{{ col.title }}</a>{% endif %}</th>{% endfor %}
+                        {% if selected_visit %}<th scope="col">Durum</th>{% endif %}
+                        <th scope="col">Giren</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for r in rows %}
+                        {% set c = r.case %}
+                        <tr>
+                            {% if can_export %}<td>{% if r.exportable %}<input type="checkbox" name="case_ids" value="{{ c.id }}" class="ui-check" aria-label="{{ c.case_code }} seç" onchange="showSelection()">{% endif %}</td>{% endif %}
+                            <th scope="row"><a href="/project/{{ project.id }}/cases/{{ c.id }}">{{ c.case_code }}</a></th>
+                            {% if all_sites %}<td>{{ c.site.name if c.site else (c.center or '—') }}</td>{% endif %}
+                            {% for cell in r.cells %}
+                            <td><a href="/project/{{ project.id }}/cases/{{ c.id }}?{{ cell.qs }}" title="{{ cell.title }}: {{ cell.filled }}/{{ cell.total }}{% if cell.locked %} (kilitli){% endif %}" class="ui-cell ui-cell-{{ cell.status }}"><span class="dot dot-{{ cell.status }}" aria-hidden="true"></span>{{ cell.filled }} / {{ cell.total }}{% if cell.locked %}<i data-lucide="lock"></i>{% elif not selected_visit and cell.status == 'complete' %}<span class="ui-wait">Kilit bekliyor</span>{% endif %}</a></td>
+                            {% endfor %}
+                            {% if selected_visit %}<td>{% if r.locked %}<span class="ui-cell"><i data-lucide="lock"></i>Kilitli</span>{% elif r.waiting %}<span class="ui-wait">Kilit bekliyor</span>{% else %}<span class="ui-muted">Eksik</span>{% endif %}</td>{% endif %}
+                            <td class="ui-muted">{{ c.creator.full_name if c.creator else 'Bilinmiyor' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+        {% else %}
+        <p class="ui-empty">{% if q or status or selected_site %}Bu süzgeçlere uyan vaka yok. <a href="/project/{{ project.id }}/cases" class="ui-link">Süzgeçleri kaldır</a>{% else %}Henüz vaka yok. İlk vakayı sağ üstteki “Yeni vaka” düğmesiyle açın.{% endif %}</p>
+        {% endif %}
+
+        {% if pages > 1 %}
+        <nav class="ui-row" aria-label="Sayfalama">
+            <span class="ui-muted">Sayfa {{ page }} / {{ pages }}, toplam {{ total }} vaka</span>
+            <div class="ui-set">
+                {% if page > 1 %}<a href="{{ url(page=page - 1) }}" class="ui-btn">Önceki</a>{% endif %}
+                {% if page < pages %}<a href="{{ url(page=page + 1) }}" class="ui-btn">Sonraki</a>{% endif %}
+            </div>
+        </nav>
+        {% endif %}
     </main>
 
-    <!-- MODAL: YENİ VAKA EKLE -->
-    <div id="modal-new-case" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
-                <h3 class="text-sm font-semibold text-slate-900">Yeni Vaka Ekle</h3>
-                <button type="button" onclick="closeModal('modal-new-case')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
-            </div>
-            <form action="/project/{{ project.id }}/cases/create" method="POST" class="p-5 space-y-4 text-xs">
-                <div>
-                    <label class="block font-medium text-slate-700 mb-1">Vaka Kodu (Protokol ID)</label>
-                    <input type="text" name="case_code" placeholder="Örn: ist-001-{{ user_initials }}" required
-                        class="w-full px-3 py-2 font-mono text-sm border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                    <p class="text-[11px] text-slate-400 mt-1">Anonimleştirilmiş kısa bir kod kullanın. Hasta adı veya TC kimlik no girmeyin.</p>
-                </div>
-                <div class="pt-3 border-t border-slate-100 flex justify-end space-x-2">
-                    <button type="button" onclick="closeModal('modal-new-case')" class="px-3 py-1.5 border border-slate-200 rounded text-slate-600 hover:bg-slate-50">İptal</button>
-                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded">Oluştur ve Forma Git</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <script>
-        function openModal(id) {
-            const el = document.getElementById(id);
-            el.classList.remove('hidden');
-            el.classList.add('flex');
-        }
-        function closeModal(id) {
-            const el = document.getElementById(id);
-            el.classList.add('hidden');
-            el.classList.remove('flex');
-        }
-        function toggleAllLocked(master) {
-            document.querySelectorAll('.locked-checkbox').forEach(cb => cb.checked = master.checked);
-        }
-        function submitExport(mode) {
-            document.getElementById('export-mode-input').value = mode;
-            document.getElementById('export-form').submit();
+        function showSelection() {
+            const n = document.querySelectorAll('[name=case_ids]:checked').length;
+            document.getElementById('export-button').textContent = n ? `Seçilen ${n} vakayı indir` : 'Kilitlileri indir';
         }
         lucide.createIcons();
     </script>

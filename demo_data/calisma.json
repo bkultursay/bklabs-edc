@@ -12,7 +12,7 @@
     ]},
     {"title": "Ekokardiyografi", "variables": [
       {"name": "lvef", "label": "LVEF", "type": "numeric", "unit": "%", "min": 5, "max": 60, "visits": ["baslangic", "ay3"]},
-      {"name": "mr", "label": "Mitral yetersizliği derecesi", "type": "single_choice", "style": "dropdown", "codes": [1, 2, 3], "options": ["Hafif", "Orta", "Ciddi"], "visits": ["baslangic", "ay3"]}
+      {"name": "mr", "label": "Mitral yetersizliği derecesi", "type": "single_choice", "codes": [1, 2, 3], "options": ["Hafif", "Orta", "Ciddi"], "visits": ["baslangic", "ay3"]}
     ]},
     {"title": "Kateterizasyon", "variables": [
       {"name": "pamp", "label": "Ortalama pulmoner arter basıncı", "type": "numeric", "unit": "mmHg", "min": 5, "max": 80, "visits": ["baslangic"]},

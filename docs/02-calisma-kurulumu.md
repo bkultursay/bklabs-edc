@@ -1,7 +1,7 @@
 ---
 baslik: Çalışma kurulumu
 kimler: Yönetici
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 ozet: Merkez, çalışma, form, davet ve protokol sayfasını hazırlama.
 ---
 
@@ -12,11 +12,11 @@ Bu sayfadaki adımlar master admin veya koordinatör hesabıyla yapılır. Öner
 ### Koordinatör ekleme (Master Admin)
 
 - **Davetle:** Davet bağlantısı oluştururken **Rol** alanından *Koordinatör*'ü seçin. Kişi bağlantıyla kayıt olunca o çalışmanın koordinatörü olur. Başka çalışmalara **Üyeler** düğmesiyle yetki verirsiniz.
-- **Mevcut kullanıcıyı yükseltme:** **Araştırmacılar & Merkezler** tablosunda kişinin satırındaki **Koordinatör yap** bağlantısını kullanın. Geri almak için **Araştırmacı yap**. Rol değişince kişinin açık oturumu kapanır; yeniden giriş yapar.
+- **Mevcut kullanıcıyı yükseltme:** **Üyeler ve merkezler** sayfasındaki tabloda kişinin satırındaki **Koordinatör yap** bağlantısını kullanın. Geri almak için **Araştırmacı yap**. Rol değişince kişinin açık oturumu kapanır; yeniden giriş yapar.
 
 ## 1. Merkezleri ekleyin
 
-**Araştırmacılar & Merkezler** bölümünde ("Çalışmalar" panelinin sol menüsü):
+Sol menüdeki **Üyeler ve merkezler** sayfasında:
 
 - Yeni merkez için adı yazıp **+ Merkez Ekle** düğmesine basın. Aynı isimde iki merkez olamaz.
 - Merkez adını değiştirmek için **Adı Güncelle**, silmek için **Sil** düğmesini kullanın. Merkeze bağlı üye veya vaka varsa silinemez; önce onları başka merkeze taşıyın.
@@ -24,7 +24,7 @@ Bu sayfadaki adımlar master admin veya koordinatör hesabıyla yapılır. Öner
 
 ## 2. Çalışmayı oluşturun
 
-**Çalışmalar** bölümünde **Yeni Proje** düğmesine basın.
+**Tüm çalışmalar** sayfasında **Yeni Proje** düğmesine basın.
 
 - **Proje Adı:** Çalışmanın adı.
 - **Merkezler Arası Görünüm:** Varsayılan olarak kapalıdır; araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açılırsa araştırmacılar tüm merkezlerin vakalarını **salt okunur** görür. Bu ayarı daha sonra çalışma listesindeki **Merkez Görünümü** düğmesine basarak değiştirebilirsiniz.
@@ -33,7 +33,7 @@ Bu sayfadaki adımlar master admin veya koordinatör hesabıyla yapılır. Öner
 
 ## 3. Formu tasarlayın
 
-Çalışma satırındaki **Form Tasarla** düğmesi (ya da proje sol menüsünde **Form Tasarımı**) form tasarımcısını açar. Form, **bölümlerden** (sekmeler) ve her bölümün içindeki **değişkenlerden** oluşur.
+Çalışma satırındaki **Form Tasarla** düğmesi (ya da sol menüde **Form tasarımı**) form tasarımcısını açar. Form, **bölümlerden** (sekmeler) ve her bölümün içindeki **değişkenlerden** oluşur.
 
 ### Bölüm ekleme
 
@@ -50,8 +50,7 @@ Bir bölümü seçip sol paneldeki alanları doldurun:
 | Değişken Tipi | Sayısal, Tek Seçim, Tarih, Kısa Metin. |
 | Birim | İsteğe bağlı (mmHg, mg/dL gibi). Yalnızca sayısal değişkenlerde anlamlıdır. |
 | Min / Max Uyarı Sınırı | İsteğe bağlı. Sınır dışı değer girilince uyarı çıkar; araştırmacı değeri kontrol ettiğini onaylayarak yine de kaydedebilir. |
-| Görünüm Tipi | Tek seçimde radyo düğmeleri veya açılır liste. |
-| Seçenekler | **Kod = Etiket** biçiminde en az iki seçenek. Kodlar benzersiz tam sayılar olmalıdır (örneğin 0 = Yok, 1 = Var). |
+| Seçenekler | **Kod = Etiket** biçiminde en az iki seçenek. Kodlar benzersiz tam sayılar olmalıdır (örneğin 0 = Yok, 1 = Var). Dört seçeneğe kadar yan yana düğmeler, beş ve üstünde açılır liste görünür. |
 
 **Değişkeni Ekle** ile kaydedin. Değişkenin sırasını satırdaki **↑ ↓** okları, ayarlarını **Düzenle** düğmesi değiştirir. **Formu Önizle** düğmesi formun araştırmacıya nasıl görüneceğini gösterir.
 
@@ -66,7 +65,7 @@ Bir bölümü seçip sol paneldeki alanları doldurun:
 
 ### Zaman noktaları (tekrarlı ölçüm)
 
-Aynı hastadan belirli zamanlarda tekrar veri topluyorsanız proje sol menüsündeki **Zaman Noktaları** sayfasını kullanın. Tek seferlik veri toplayan çalışmalarda bu sayfaya hiç dokunmanız gerekmez.
+Aynı hastadan belirli zamanlarda tekrar veri topluyorsanız sol menüdeki **Zaman noktaları** sayfasını kullanın. Tek seferlik veri toplayan çalışmalarda bu sayfaya hiç dokunmanız gerekmez.
 
 1. Her çalışma **Başlangıç** ile gelir. "3. ay", "6. ay", "Final" gibi zaman noktalarını ekleyin. Tarih veya gün girilmez, gecikme hesaplanmaz.
 2. **Kısa kod** isteğe bağlıdır ve dışa aktarılan sütun adlarının sonuna eklenir: `ay3` yazarsanız `kreatinin_ay3` olur.
@@ -90,11 +89,11 @@ Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif*
 
 ## 5. Şifre sıfırlama bağlantısı
 
-Şifresini unutan bir araştırmacı için **Araştırmacılar & Merkezler** tablosundaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısını yalnızca Master Admin üretir. Koordinatör, yalnızca kendi çalışmalarındaki araştırmacılar için üretebilir.
+Şifresini unutan bir araştırmacı için **Üyeler ve merkezler** sayfasındaki tablodaki **Sıfırlama bağlantısı** düğmesine basın. Oluşan bağlantı 24 saat geçerli ve tek kullanımlıktır; **Bekleyen Şifre Sıfırlama Bağlantıları** listesinden **Linki Kopyala** ile kopyalayıp kişiye iletin. Yeni bir bağlantı oluşturulursa eskisi geçersiz olur. Koordinatör hesapları için sıfırlama bağlantısını yalnızca Master Admin üretir. Koordinatör, yalnızca kendi çalışmalarındaki araştırmacılar için üretebilir.
 
 ## 6. Hesabı pasife alma
 
-Çalışmadan ayrılan bir kişinin erişimini kapatmak için **Araştırmacılar & Merkezler** tablosunda kişinin satırındaki **Pasife Al** düğmesini kullanın.
+Çalışmadan ayrılan bir kişinin erişimini kapatmak için **Üyeler ve merkezler** sayfasındaki tabloda kişinin satırındaki **Pasife Al** düğmesini kullanın.
 
 - Pasif kullanıcı giriş yapamaz; açık oturumları **hemen** kapanır.
 - Vakaları ve [Denetim İzi](/yardim/denetim-izi) kayıtları olduğu gibi korunur. Hesap silinmez.
@@ -103,7 +102,7 @@ Bağlantı **7 gün** geçerli ve tek kullanımlıktır. Listede durumu **Aktif*
 
 ## 7. Protokol ve kriterler sayfası
 
-Proje sol menüsündeki **Protokol & Kriterler** sayfasını tüm üyeler görür; yalnızca koordinatör **Protokolü Düzenle** düğmesiyle değiştirebilir.
+Sol menüdeki **Protokol ve kriterler** sayfasını (araştırmacıda **Protokol**) tüm üyeler görür; yalnızca koordinatör **Protokolü Düzenle** düğmesiyle değiştirebilir.
 
 - **Çalışma Özeti:** Amaç, tasarım ve veri girişi için kısa hatırlatmalar.
 - **Dahil Edilme / Dışlama Kriterleri:** Her satıra bir madde yazın.

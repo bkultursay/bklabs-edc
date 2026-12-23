@@ -1,7 +1,7 @@
 ---
 baslik: Sorun giderme
 kimler: Herkes
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 ozet: Sık karşılaşılan sorunlar ve çözümleri.
 ---
 
@@ -29,7 +29,7 @@ Bağlantı daha önce kullanılmış ya da süresi dolmuş olabilir. Davet bağl
 
 ## Aniden giriş sayfasına döndüm
 
-Oturum 30 dakika işlemsiz kalınca veya girişten 12 saat sonra kapanır. Yeniden giriş yapın. Kaydedilmemiş bölüm değişiklikleri kaybolmuş olabilir.
+Oturum 30 dakika işlemsiz kalınca veya girişten 12 saat sonra kapanır. Yeniden giriş yapın. Kaydedilmemiş değişiklikler kaybolmuş olabilir.
 
 ## Bir vakayı düzenleyemiyorum
 
@@ -41,19 +41,23 @@ Oturum 30 dakika işlemsiz kalınca veya girişten 12 saat sonra kapanır. Yenid
 
 ## Değer kaydedilmiyor, "beklenen aralığın dışında" uyarısı çıkıyor
 
-Girdiğiniz değer, değişken için tanımlanan alt veya üst sınırın dışında. Değerden eminseniz **Değeri kontrol ettim, doğru** kutusunu işaretleyip tekrar kaydedin. Emin değilseniz değeri düzeltin.
+Girdiğiniz değer, değişken için tanımlanan alt veya üst sınırın dışında. Değerden eminseniz **Değer doğru, kontrol ettim** kutusunu işaretleyip tekrar kaydedin. Emin değilseniz değeri düzeltin.
+
+## "Bu kayıt düzenlemeye kapalı" uyarısı çıkıyor
+
+Siz formu doldururken koordinatör vakayı kilitlemiş. Değişiklikleriniz kaydedilmedi. Kilidin açılmasını isteyip değerleri yeniden girin.
 
 ## Vaka kodu "zaten kullanılıyor" diyor
 
 Aynı kod çalışmada daha önce kullanılmış. Kodun sonuna baş harflerinizi ekleyin.
 
-## Dışa aktarma düğmeleri görünmüyor veya ZIP boş
+## Kilitlileri indir düğmesi görünmüyor veya ZIP boş
 
 Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli verileri içerir. Önce vakaları (tekrarlı ölçümde ilgili zaman noktasını) kilitleyin.
 
 ## Analiz ekranı sonuç göstermiyor
 
-- Menüde **Analiz & İstatistik** bağlantısı yoksa izniniz yoktur; izni master admin verir.
+- Menüde **Analiz** bağlantısı yoksa izniniz yoktur; izni master admin verir.
 - “Bu seçimle analize giren vaka yok” yazıyorsa seçilen zaman noktası henüz kilitlenmemiştir. Yalnızca kilitli veriler kullanılır.
 - “Bu şekilde bölünemiyor” uyarısında aynı değer çok tekrarlanıyordur; quartil yerine medyan seçin veya bölme değerini kendiniz yazın.
 - Bir testin yanında **hesaplanamadı** yazıyorsa veri yetersizdir ya da tüm değerler aynıdır.

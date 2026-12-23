@@ -72,7 +72,7 @@ for who,c in (('yetkisiz koordinatör',koord),('yetkisiz araştırmacı',aras)):
     ok(not leaks,f'{who}: başka projenin hiçbir adresi açılmıyor {leaks}')
     after=snapshot(); ok(after==before,f'{who}: başka projede hiçbir veri değişmiyor {[k for k in after if after[k]!=before[k]]}')
 # projenin ÜYESİ olan araştırmacı yalnızca aşağıdaki adresleri kullanabilir; yeni eklenen her adres varsayılan olarak yönetim sayılır
-MEMBER={'/project/{project_id}/protocol','/project/{project_id}/protocol/image','/project/{project_id}/cases','/project/{project_id}/cases/create','/project/{project_id}/cases/{case_id}',
+MEMBER={'/project/{project_id}','/project/{project_id}/protocol','/project/{project_id}/protocol/image','/project/{project_id}/cases','/project/{project_id}/cases/create','/project/{project_id}/cases/{case_id}',
         '/project/{project_id}/cases/{case_id}/save'}   # analiz: ayrıca izin ister (scenario_analysis.py)
 with database.SessionLocal() as db: db.add(models.ProjectMember(project_id=gizli,user_id=ids['user_id'])); db.commit()
 ok(aras.get(f'/project/{gizli}/cases').status_code==200,'üye araştırmacı çalışmaya girer'); before=snapshot(); leaks=[]

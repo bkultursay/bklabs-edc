@@ -1,7 +1,9 @@
 {# Demo alanında her sayfanın üstünde duran şerit ve rehberli tur (base.html ekler) #}
 {% set area = request.state.demo %}
 <style>
+    :root { --bar: 40px; }
     body { padding-top: 40px; }
+    body.ui-shell { padding-top: 56px; }
     .demo-bar { position: fixed; inset: 0 0 auto 0; height: 40px; z-index: 46; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: #16283b; color: #e2e8f0; font-size: 13px; white-space: nowrap; }
     .demo-bar strong { color: #fff; font-weight: 600; }
     .demo-bar .demo-warn { color: #fcd34d; overflow: hidden; text-overflow: ellipsis; }

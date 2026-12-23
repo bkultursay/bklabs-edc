@@ -51,6 +51,43 @@ def active_visits(project: models.Project, plan: Dict[int, Set[int]]) -> List[mo
     return [v for i, v in enumerate(project.visits) if i == 0 or plan[v.id]]
 
 
+def fill_counts(db: Session, case_ids, visits: List[models.Visit]) -> Dict[int, Dict[int, Dict[int, int]]]:
+    """vaka -> zaman noktası -> bölüm -> dolu alan sayısı.
+
+    Yalnızca o zaman noktasında toplanması istenen, arşivlenmemiş alanlar sayılır; "Veri yok" da doludur.
+    case_ids: vaka kimliklerini veren SQL sorgusu.
+    """
+    CV, VV, V = models.CaseValue, models.VisitVariable, models.Variable
+    rows = (
+        db.query(CV.case_id, CV.visit_id, V.section_id, func.count(CV.id))
+        .join(V, V.id == CV.variable_id)
+        .join(models.Section, models.Section.id == V.section_id)
+        .join(VV, and_(VV.visit_id == CV.visit_id, VV.variable_id == CV.variable_id))
+        .filter(
+            CV.case_id.in_(case_ids), CV.visit_id.in_([v.id for v in visits]),
+            V.is_archived == False, models.Section.is_archived == False, has_entry(),  # noqa: E712
+        )
+        .group_by(CV.case_id, CV.visit_id, V.section_id)
+    )
+    result: Dict[int, Dict[int, Dict[int, int]]] = {}
+    for case_id, visit_id, section_id, n in rows:
+        result.setdefault(case_id, {}).setdefault(visit_id, {})[section_id] = n
+    return result
+
+
+def locked_pairs(db: Session, case_ids, visits: List[models.Visit]) -> Set[tuple]:
+    """Kilitli (vaka, zaman noktası) çiftleri."""
+    VL = models.VisitLock
+    return {
+        tuple(r) for r in
+        db.query(VL.case_id, VL.visit_id).filter(VL.case_id.in_(case_ids), VL.visit_id.in_([v.id for v in visits]))
+    }
+
+
+def fill_status(filled: int, total: int) -> str:
+    return "complete" if total and filled == total else "partial" if filled else "empty"
+
+
 def suggest_code(name: str) -> str:
     text = unicodedata.normalize("NFKD", name.translate(_TR)).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "_", text).strip("_")[:20].strip("_")
@@ -143,12 +180,3 @@ def update_schedule(db: Session, project: models.Project, shown: Set[tuple], wan
         db.query(VV).filter(VV.visit_id == vid, VV.variable_id == var_id).delete()
     for vid, var_id in target - current:
         db.add(VV(visit_id=vid, variable_id=var_id))
-
-
-def fully_locked_case_ids(db: Session, visits: List[models.Visit]):
-    """Verilen zaman noktalarının hepsi kilitli olan vakalar (SQL alt sorgusu)."""
-    VL = models.VisitLock
-    return (
-        db.query(VL.case_id).filter(VL.visit_id.in_([v.id for v in visits]))
-        .group_by(VL.case_id).having(func.count(VL.id) == len(visits))
-    )

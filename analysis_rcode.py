@@ -405,7 +405,7 @@ class Script:
         fn = {"regression": self.models, "cox": self.models}.get(self.r.mode) or getattr(self, self.r.mode)
         fn()
         packages = [f"library({p})" for p in self.packages]
-        head = ["# BKLabs: " + _r(self.rep.title), "# Veri: Vaka Matrisi > Tüm Kilitlileri İndir (.zip). Zip'i bir klasöre açın, bu dosyayı aynı klasöre koyup çalıştırın.",
+        head = ["# BKLabs: " + _r(self.rep.title), "# Veri: Vakalar > Kilitlileri indir (.zip). Zip'i bir klasöre açın, bu dosyayı aynı klasöre koyup çalıştırın.",
                 "# Eksik paket varsa: install.packages(\"paket_adi\")", "", "source(\"load_data.R\")  # df: vaka başına bir satır, yalnızca kilitli veriler", *packages, "", "# Değişkenler"]
         return "\n".join(head + self.lines) + "\n"
 

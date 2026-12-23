@@ -72,7 +72,7 @@ def test_routers_do_not_import_each_other():
 
 def test_no_text_interpolated_into_inline_javascript():
     """onclick/onsubmit içine {{ ad }} yazmak XSS açığıdır (tırnak kaçışı HTML çözülünce geri gelir). data-* kullanın."""
-    allowed = re.compile(r"\{\{\s*([\w.]+\.id|0 if visit_locked else total_vars - total_filled|'[^{}]*' if u\.role == 'admin' else '[^{}]*')\s*\}\}")
+    allowed = re.compile(r"\{\{\s*([\w.]+\.id|0 if visit_locked else empty_count|'[^{}]*' if u\.role == 'admin' else '[^{}]*')\s*\}\}")
     bad = []
     for f in (ROOT / "templates").glob("*.html"):
         for m in re.finditer(r"\son\w+=\"([^\"]*)\"", f.read_text(encoding="utf-8")):

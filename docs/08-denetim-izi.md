@@ -1,11 +1,11 @@
 ---
 baslik: Denetim izi
 kimler: Yönetici
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 ozet: Verilerde kimin, ne zaman, neyi değiştirdiğini izleme.
 ---
 
-**Denetim İzi**, çalışma verisinde yapılan her değişikliğin otomatik tutulan kaydıdır. Proje sol menüsünde, koordinatör hesabında **Denetim İzi** bağlantısı olarak görünür. Araştırmacılar bu sayfayı göremez.
+**Denetim İzi**, çalışma verisinde yapılan her değişikliğin otomatik tutulan kaydıdır. Koordinatör hesabında sol menüde **Denetim izi** olarak görünür. Araştırmacılar bu sayfayı göremez.
 
 ## Nelerin kaydı tutulur
 

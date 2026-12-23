@@ -1,4 +1,26 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-23 (Yeni tasarım, Paket 1: menü, Özet, Vakalar, Veri girişi)
+
+### Added
+- **Özet** (`/project/{id}`, `routers/overview.py`): bekleyen vakalar, tek tıkla kilitleme, merkez ve zaman noktasına göre kilitli vaka sayıları.
+- **Ortak sol menü** (`templates/_menu.html`, veri: `nav.py`): çalışmanın bölümleri, vaka sayısı, birden çok çalışmada geçiş. Tek çalışması olan kişi girişte doğrudan özete gider.
+- **Ortak görünüm sınıfları** (`static/src/tw.css`, `ui-*`): renkler tek yerde, değişken olarak tanımlı.
+- Vakalar: Eksik / Kilit bekleyen / Kilitli süzgeçleri (sayılarıyla), merkez seçince ekip bilgisi, sütun başlığından bölümlere geçiş.
+- Veri girişi: önceki ve sonraki vaka, kaydedilmemiş değişiklik sayacı, Vazgeç, sekmede uyarı işareti.
+- Test senaryosu `scenario_entry.py`.
+
+### Changed
+- Veri girişinde bütün bölümler tek sayfadadır (`static/js/case-form.js`). Yalnızca değiştirilen alanlar gönderilir (`fields`); aynı vakaya aynı anda giren iki kişi birbirinin değerini ezmez.
+- Sayısal alanlar virgülü her tarayıcıda kabul eder; fare tekerleği değeri değiştirmez.
+- Kilitli ve salt okunur kayıtlar kapalı kutular yerine düz metindir.
+- `toggle-lock` düğmenin üzerindeki işlemi (`want`) gönderir; iki kişi aynı anda kilitlerse kilit geri açılmaz.
+- Form açıkken kilitlenen kayıtta kişi uyarılır (önceden değişiklikler sessizce kayboluyordu).
+- Tek seçim görünümü otomatik: 4 seçeneğe kadar düğme, 5 ve üstünde liste.
+- Rehberli turlara Özet adımı eklendi (araştırmacı ve koordinatör).
+
+### Removed
+- "Görünüm Tipi" ayarı, Vakalar sayfasındaki özet kutuları ve renk açıklaması, `_project_sidebar.html`.
+
 ## [Unreleased] - 2026-12-22 (Aşama 7b-c-d: regresyon, Cox, Kaplan-Meier, ROC, R kodu)
 
 ### Added

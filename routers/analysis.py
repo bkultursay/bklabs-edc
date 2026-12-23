@@ -3,7 +3,7 @@ import json
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from sqlalchemy.orm import object_session, Session
+from sqlalchemy.orm import Session
 
 import analysis_data
 import analysis_export
@@ -16,12 +16,10 @@ import visit_service
 from analysis_data import AnalysisError
 from analysis_text import Words
 from guards import analysis_project, current_user
-from permissions import can_analyze
 from web import templates
 
 router = APIRouter()
 # Sol menü: bağlantı yalnızca izni olana gösterilir
-templates.env.globals["can_analyze"] = lambda user, project: can_analyze(user, project, object_session(project))
 
 MAX_BODY = 64 * 1024
 FILES = {

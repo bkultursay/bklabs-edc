@@ -7,6 +7,8 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from nav import nav
+
 if getattr(sys, 'frozen', False):
     RESOURCE_DIR = sys._MEIPASS
 else:
@@ -34,6 +36,7 @@ class SafeStaticFiles(StaticFiles):
 
 
 templates = Jinja2Templates(directory=os.path.join(RESOURCE_DIR, "templates"))
+templates.env.globals["nav"] = nav
 DOCS_DIR = os.path.join(RESOURCE_DIR, "docs")
 DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 

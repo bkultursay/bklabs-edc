@@ -626,7 +626,7 @@
 
     // ---- R kodu ve yapay zekâ metni ----
     var CODE = {
-        code: ['R kodu', 'Vaka Matrisi sayfasında “Tüm Kilitlileri İndir” ile inen paketi (.zip) açın, bu kodu aynı klasörde çalıştırın. Dışa aktarmayı çalışmanın koordinatörü yapabilir. Kod hasta verisi içermez.', 'Kodu kopyala'],
+        code: ['R kodu', 'Vakalar sayfasında “Kilitlileri indir” ile inen paketi (.zip) açın, bu kodu aynı klasörde çalıştırın. Dışa aktarmayı çalışmanın koordinatörü yapabilir. Kod hasta verisi içermez.', 'Kodu kopyala'],
         prompt: ['Yapay zekâ için metin', 'Kullandığınız yapay zekâ asistanına yapıştırıp sonuna isteğinizi yazın. Metinde değişken adları, özet sonuçlar ve R kodu vardır; hasta düzeyinde veri yoktur. Göndermeden önce gözden geçirin.', 'Metni kopyala']
     };
     function codeButton(text, kind) {

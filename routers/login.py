@@ -14,6 +14,7 @@ import auth
 import database
 import i18n
 import models
+from nav import home_url
 from web import client_ip, DEMO_MODE, is_https, set_session_cookie, templates
 
 router = APIRouter()
@@ -79,7 +80,7 @@ def _valid_reset(db: Session, token: Optional[str]):
 def root(request: Request, db: Session = Depends(database.get_db)):
     user = auth.get_current_user(request, db)
     if user:
-        return RedirectResponse(url="/dashboard", status_code=303)
+        return RedirectResponse(url=home_url(user, db), status_code=303)
     return _auth_page(request, "login.html")
 
 
@@ -113,7 +114,7 @@ def login(
         # Şifre doğru ama hesap pasif: oturum açılmaz (şifreyi bilen kişiye durum söylenir, tahmin eden kişiye değil)
         return _auth_page(request, "login.html", status_code=403, error=i18n.msg(lang, "err_inactive"), username=clean_username)
     token = auth.create_session_token(user.id, session_version=user.session_version or 0)
-    response = RedirectResponse(url="/dashboard", status_code=303)
+    response = RedirectResponse(url=home_url(user, db), status_code=303)
     set_session_cookie(response, request, token)
     return response
 

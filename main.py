@@ -21,6 +21,7 @@ from routers import (
     export,
     help,
     login,
+    overview,
     profile,
     protocol,
     visits,
@@ -46,6 +47,7 @@ app.middleware("http")(refresh_session_middleware)
 app.add_exception_handler(AccessDenied, redirect_denied)  # guards.py: yetkisiz istek -> yönlendirme
 
 for module in (
-    login, demo_area, dashboard, accounts, profile, help, protocol, audit_log, builder, visits, cases, export, analysis,
+    login, demo_area, dashboard, overview, accounts, profile, help, protocol, audit_log, builder, visits, cases, export,
+    analysis,
 ):
     app.include_router(module.router)

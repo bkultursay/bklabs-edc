@@ -1,0 +1,17 @@
+{# "Yeni vaka" düğmesinin açtığı satır içi kutu (Özet ve Vakalar) #}
+<form id="new-case" action="/project/{{ project.id }}/cases/create" method="POST" class="ui-box"{% if not error %} hidden{% endif %}>
+    <label for="case_code" style="font-weight: 600">Vaka kodu</label>
+    <div class="ui-set" style="margin-top: 8px">
+        <input id="case_code" name="case_code" class="ui-input" style="width: 240px" placeholder="Örn. ist-001-{{ user_initials }}" required autocomplete="off">
+        <button type="submit" class="ui-btn ui-btn-main">Oluştur ve forma git</button>
+        <button type="button" class="ui-btn" onclick="toggleNewCase(false)">Vazgeç</button>
+    </div>
+    {% if error %}<p role="alert" style="margin: 10px 0 0; color: var(--danger)">{{ error }}</p>{% endif %}
+    <p class="ui-muted" style="margin: 10px 0 0; font-size: 15px">Kısa ve anonim bir kod kullanın. Hasta adı veya T.C. kimlik no yazmayın.</p>
+</form>
+<script>
+    function toggleNewCase(open) {
+        document.getElementById('new-case').hidden = !open;
+        (open ? document.getElementById('case_code') : document.querySelector('[data-tour=new-case]')).focus();
+    }
+</script>

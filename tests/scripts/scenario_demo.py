@@ -76,7 +76,8 @@ s=client(); s.post('/demo/start',data={'role':'koordinator'}); spec=demo_seed.lo
 ok(inside(s,lambda db:db.query(models.Case).filter_by(project_id=1).count())==20 and inside(s,lambda db:db.query(models.Variable).join(models.Section).filter(models.Section.project_id==1).count())==15,'20 vaka, 15 değişken'); ok(inside(s,lambda db:db.query(models.Case).filter_by(project_id=3).count())==200,'takip çalışması: 200 vaka')
 def miss(db): return [(v.is_missing) for v in db.query(models.CaseValue).join(models.Case).filter(models.Case.case_code=='demo-a-003',models.CaseValue.is_missing==True)]
 ok(len(inside(s,miss))==2,'demo-a-003: iki "Veri yok"')
-t=re.sub(r'\s+',' ',s.get('/project/1/cases').text); ok('1/2 kilitli' in t and t.count('> Kilitli </span>')==17,'17 kilitli, kısmen kilitli ve açık vakalar listede')
+t=re.sub(r'\s+',' ',s.get('/project/1/cases').text); ok([int(x) for x in re.findall(r'<span class="n">(\d+)</span></a>',t.split('<main')[1])[:4]]==[20,2,1,17],'süzgeçler: 20 vaka, 2 eksik, 1 kilit bekleyen, 17 kilitli')
+t=re.sub(r'\s+',' ',s.get('/project/1').text); ok('Sizi bekleyen 3 vaka' in t and t.index('demo-a-003')<t.index('demo-a-002')<t.index('demo-a-004') and t.count('>Kilitle<')==1,'özet: bekleyen üç vaka, kilitlenecek olan önde')
 p=s.get('/project/1/protocol').text; ok('sentetik veriler' in p and '10.1093/eschf/xvag247' in p and 'uydurma' not in p,'protokol sayfasında sentetik veri notu ve atıf')
 ok('uydurma' not in s.get('/tur').text+json.dumps(demo_tour.STEPS,ensure_ascii=False),'"uydurma" sözcüğü geçmez')
 ok(s.get('/project/3/analysis').status_code==200 and s.get('/project/3/protocol').text.count('sentetik') and 'uydurma' not in s.get('/project/3/protocol').text,'takip çalışmasında analiz açılır (hesaplar: scenario_analysis.py)')

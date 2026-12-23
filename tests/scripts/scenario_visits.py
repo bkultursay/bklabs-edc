@@ -75,9 +75,9 @@ def lock(case,vis): return m.post(f'{P}/cases/{case}/toggle-lock',data={'visit_i
 m.post(f'{P}/cases/1/toggle-lock',data={}); ok(q(lambda db:db.query(models.VisitLock).count())==0,'çok zaman noktalı çalışmada hangi ziyaret belirtilmezse kilitlenmez')
 lock(1,bl); save(1,bl,1,**{f'var_{yas}':'99'}); save(1,v3,2,**{f'var_{crea}':'1.5'})
 ok(val(1,bl,yas)[0]=='64' and val(1,v3,crea)[0]=='1.5','başlangıç kilitliyken değişmez, 3. ay açık kalır')
-t=m.get(P+'/cases').text; ok('1/3 kilitli' in t,'kısmen kilitli vaka listede görünür')
-cnt=lambda s,extra='': len(re.findall(r'/cases/\d+" class="font-mono',m.get(f'{P}/cases?status={s}{extra}').text))
-ok(cnt('locked')==0 and cnt('open')==3 and cnt('locked',f'&visit_id={bl}')==1 and cnt('open',f'&visit_id={v3}')==3,'durum filtresi seçili zaman noktasına göre çalışır')
+t=m.get(P+'/cases').text; ok(t.count('(kilitli)')==1,'kilitli zaman noktası listede görünür')
+cnt=lambda s,extra='': len(re.findall(r'<th scope="row"><a href="/project/1/cases/\d+">',m.get(f'{P}/cases?status={s}{extra}').text))
+ok(cnt('locked')==0 and cnt('incomplete')==3 and cnt('locked',f'&visit_id={bl}')==1 and cnt('incomplete',f'&visit_id={bl}')==2 and cnt('incomplete',f'&visit_id={v3}')==3,'durum filtresi seçili zaman noktasına göre çalışır')
 ok(err(m.post(f'{P}/visits/{v3}/delete')) and err(m.post(f'{P}/visits/{v6}/delete')),'veri (veya "Veri yok") girilmiş zaman noktası silinemez')
 a=q(lambda db:[(l.event,l.visit_name) for l in db.query(models.AuditLog)]); ok(('case_locked','Başlangıç') in a and ('value_set','3. ay') in a and ('value_missing','6. ay') in a,'denetim izinde zaman noktası yazar'); ok('3. ay' in m.get(P+'/audit').text,'denetim izi ekranında zaman noktası görünür')
 

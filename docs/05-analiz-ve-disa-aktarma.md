@@ -1,13 +1,13 @@
 ---
 baslik: Analiz ve dışa aktarma
 kimler: Herkes
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 ozet: Yerleşik istatistik ekranı ve verinin ZIP olarak indirilmesi.
 ---
 
-## Analiz & İstatistik
+## Analiz
 
-Proje sol menüsündeki **Analiz & İstatistik** sayfasında kod yazmadan analiz yapabilirsiniz. Soldan değişkenleri seçip **Analiz et** deyin.
+Sol menüdeki **Analiz** sayfasında kod yazmadan analiz yapabilirsiniz. Soldan değişkenleri seçip **Analiz et** deyin.
 
 - Yalnızca **kilitli** veriler kullanılır ve **tüm merkezler** birlikte analiz edilir.
 - Sonuçlar hiçbir yere kaydedilmez. Saklamak istediğinizi indirin.
@@ -132,8 +132,8 @@ Tablolar **Word** ve **Excel**, grafikler **PNG** ve **SVG** olarak iner. **Tür
 
 Dışa aktarma yalnızca koordinatör ve master admin hesabında vardır ve **yalnızca kilitli verileri** içerir.
 
-1. **Vaka Matrisi** sayfasını açın.
-2. İndirmek istediğiniz vakaların kutularını işaretleyip **Seçili Kilitlileri İndir (.zip)** deyin, ya da hepsi için **Tüm Kilitlileri İndir (.zip)** düğmesine basın.
+1. **Vakalar** sayfasını açın.
+2. Hepsi için **Kilitlileri indir** düğmesine basın. Yalnızca bazılarını istiyorsanız önce kutularını işaretleyin; düğme **Seçilen 3 vakayı indir** gibi değişir. Dosyalar tek bir .zip olarak iner.
 
 | Dosya | İçerik |
 |---|---|

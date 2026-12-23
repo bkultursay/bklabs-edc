@@ -1,7 +1,7 @@
 ---
 baslik: Başlarken
 kimler: Herkes
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 ozet: Davetle hesap oluşturma, giriş, oturum süresi ve şifre sıfırlama.
 ---
 
@@ -20,7 +20,7 @@ BKLabs, çok merkezli klinik araştırmalarda form tabanlı veri girişi ve teme
 
 ## Uygulamalı Tur
 
-Uygulamayı en hızlı öğrenme yolu sol menüdeki **Uygulamalı Tur**dur. Araştırmacı, Koordinatör veya Admin rolünü seçersiniz; örnek bir çalışmanın **size ait geçici kopyası** açılır ve kısa bir tur sizi önemli ekranlarda gezdirir.
+Uygulamayı en hızlı öğrenme yolu **Uygulamalı tur**dur; sol menünün altında adınıza basınca açılan listededir. Araştırmacı, Koordinatör veya Admin rolünü seçersiniz; örnek bir çalışmanın **size ait geçici kopyası** açılır ve kısa bir tur sizi önemli ekranlarda gezdirir.
 
 - Demo alanında istediğinizi değiştirebilirsiniz; kendi hesabınız ve gerçek veriler etkilenmez.
 - Üst şeritten rolü değiştirebilir, **Baştan başlat** ile örneği temizleyebilir, **Çık** ile kendi hesabınıza dönebilirsiniz.
@@ -41,6 +41,8 @@ Giriş sayfasında kullanıcı adınızı ve şifrenizi yazıp **Giriş yap** d�
 
 Bir kullanıcı adıyla art arda 8 kez yanlış şifre girilirse giriş 15 dakika süreyle engellenir. Bu süre dolunca yeniden deneyebilirsiniz.
 
+Tek bir çalışmanız varsa girişten sonra doğrudan o çalışmanın **Özet** sayfası açılır. Birden çok çalışmanız varsa önce çalışma listesi gelir; sonradan geçiş yapmak için sol menüde çalışmanın adına basın.
+
 ### Oturum süresi
 
 - 30 dakika boyunca hiçbir işlem yapmazsanız oturumunuz kapanır.
@@ -50,7 +52,7 @@ Bir kullanıcı adıyla art arda 8 kez yanlış şifre girilirse giriş 15 dakik
 - Hesabınız koordinatör tarafından **pasife alınırsa** açık oturumunuz hemen kapanır ve giriş yapamazsınız.
 
 !!! tip "Verinizi sık kaydedin"
-    Oturum kapanırsa kaydedilmemiş bölüm değişiklikleri kaybolur. Uzun süre ara verecekseniz önce bölümü kaydedin.
+    Oturum kapanırsa kaydedilmemiş değişiklikler kaybolur. Uzun süre ara verecekseniz önce **Kaydet** deyin.
 
 ## Şifremi unuttum
 
@@ -62,6 +64,6 @@ Bir kullanıcı adıyla art arda 8 kez yanlış şifre girilirse giriş 15 dakik
 
 ## Profilim
 
-Sol menüdeki **Profilim** sayfasından ad soyad, e-posta ve telefonunuzu güncelleyebilir, şifrenizi değiştirebilirsiniz. Bağlı olduğunuz merkezi yalnızca koordinatör değiştirebilir.
+Sol menünün altında adınıza basıp açtığınız **Profilim** sayfasından ad soyad, e-posta ve telefonunuzu güncelleyebilir, şifrenizi değiştirebilirsiniz. Bağlı olduğunuz merkezi yalnızca koordinatör değiştirebilir.
 
 Profilim sayfasındaki **Tüm cihazlardan çıkış yap** düğmesi, başka bir cihazda açık bıraktığınız oturumlar dahil tüm oturumlarınızı kapatır. Bir cihazı kaybettiyseniz veya hesabınızdan şüphelendiyseniz kullanın.

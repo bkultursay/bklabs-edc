@@ -1,3 +1,133 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---- Genel görünüm: açık mavi zemin, solda menü, sağda beyaz panel ----
+   Bu bölümdeki sınıflar elle yazılmıştır (ui-*). Renkler yalnızca aşağıdaki değişkenlerden gelir. */
+:root {
+  --ink: #16283b; --ink-2: #4a5a6d; --ground: #eaf0f5; --line: #e3e9ef; --line-2: #dfe5eb; --edge: #b9c5d1;
+  --main: #2b6594; --main-dark: #234f75; --tint: #e3ecf4; --soft: #f1f5f8;
+  --ok: #109968; --part: #f0a50f; --part-edge: #c98500; --empty: #9aa7b5; --amber: #8a5a00; --amber-bg: #fdf3dc;
+  --danger: #a5211c; --danger-bg: #fdeeed; --bar: 0px;
+}
+.ui-shell { display: flex; align-items: flex-start; gap: 16px; min-height: 100vh; padding: 16px; color: var(--ink); }
+.ui-main { flex: 1; min-width: 0; min-height: calc(100vh - 32px - var(--bar)); padding: 36px 44px; border-radius: 20px; background: #fff; }
+.ui-page { display: flex; flex-direction: column; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* Menü */
+.ui-menu { flex: none; width: 256px; position: sticky; top: calc(16px + var(--bar)); height: calc(100vh - 32px - var(--bar)); overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 14px 4px 0; font-size: 15px; line-height: 1.4; scrollbar-width: thin; }
+.ui-brand { display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 20px; font-weight: 600; }
+.ui-study { padding: 0 14px; }
+.ui-study-name { font-size: 16px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.ui-role { margin-top: 2px; font-size: 14px; color: var(--ink-2); }
+.ui-nav { display: flex; flex-direction: column; gap: 2px; }
+.ui-nav-title { padding: 0 14px 4px; font-size: 14px; color: var(--ink-2); }
+.ui-nav a { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 10px; color: #2f3f52; }
+.ui-nav a:hover { background: #dde6ee; }
+.ui-nav a[aria-current] { background: var(--ink); color: #fff; font-weight: 600; }
+.ui-nav svg { width: 18px; height: 18px; flex: none; stroke-width: 1.8; }
+.ui-nav a > span:first-of-type { flex: 1; }
+.ui-nav .n { font-size: 14px; color: var(--ink-2); }
+.ui-nav a[aria-current] .n { color: #c3cfdb; }
+.ui-foot { position: sticky; bottom: 0; background: var(--ground); margin-top: auto; padding: 10px 14px 0; border-top: 1px solid #d0dae4; display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.ui-foot > a { padding: 8px 0; color: var(--ink-2); }
+.ui-foot > a:hover, .ui-foot > a[aria-current] { color: var(--main); }
+.ui-menu details { min-width: 0; }
+.ui-menu summary { display: flex; align-items: center; gap: 6px; padding: 8px 0; font-weight: 500; cursor: pointer; list-style: none; }
+.ui-menu summary::-webkit-details-marker { display: none; }
+.ui-menu summary svg { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
+.ui-pop { margin-bottom: 6px; display: flex; flex-direction: column; border-radius: 10px; background: #fff; border: 1px solid #d0dae4; padding: 4px; }
+.ui-pop a, .ui-pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ui-pop a:hover, .ui-pop button:hover { background: var(--tint); }
+.ui-foot details { display: flex; flex-direction: column-reverse; flex: 1; }
+.ui-foot { align-items: flex-end; }
+
+/* Ortak parçalar */
+.ui-h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.ui-h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.ui-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.ui-set { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ui-muted { color: var(--ink-2); }
+.ui-link { color: var(--main); font-weight: 600; background: none; border: 0; padding: 8px 0; font-size: inherit; cursor: pointer; }
+.ui-link:hover { color: var(--main-dark); text-decoration: underline; }
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ui-btn:hover { background: var(--soft); }
+.ui-btn svg { width: 16px; height: 16px; }
+.ui-btn-main { border-color: var(--main); background: var(--main); color: #fff; font-weight: 600; }
+.ui-btn-main:hover { background: var(--main-dark); }
+.ui-btn:disabled { opacity: .45; cursor: default; }
+.ui-btn-icon { width: 40px; height: 40px; padding: 0; }
+.ui-input { box-sizing: border-box; height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; }
+.ui-input::placeholder { color: var(--ink-2); opacity: 1; }
+.ui-input:disabled { background: #eef2f5; color: #6b7887; }
+select.ui-input { padding: 0 12px; }
+.ui-shell :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+.ui-box { padding: 18px 20px; border-radius: 14px; background: var(--soft); }
+.ui-note { padding: 12px 16px; border-radius: 10px; background: var(--amber-bg); color: #6b4600; }
+.ui-error { padding: 12px 16px; border-radius: 10px; background: var(--danger-bg); color: var(--danger); }
+.ui-empty { padding: 28px 0; color: var(--ink-2); }
+.dot { display: inline-block; flex: none; width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--empty); background: #fff; }
+.dot-complete { border-color: var(--ok); background: var(--ok); }
+.dot-partial { border-color: var(--part-edge); background: linear-gradient(to right, var(--part) 50%, #fff 50%); }
+.ui-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 15px; }
+.ui-table th, .ui-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 400; }
+.ui-table thead th { padding-block: 8px; font-size: 14px; color: var(--ink-2); }
+.ui-table :is(th, td):first-child { padding-left: 0; }
+.ui-table :is(th, td):last-child { padding-right: 0; }
+.ui-table tbody tr:hover > * { background: #f5f8fa; }
+.ui-table tbody th { font-weight: 600; }
+.ui-table tfoot > tr > * { border-bottom: 0; font-weight: 600; }
+.ui-table .num { text-align: right; }
+.ui-table a:hover, .ui-list a:hover { color: var(--main); text-decoration: underline; }
+.ui-check { width: 18px; height: 18px; margin: 0; display: block; accent-color: var(--main); cursor: pointer; }
+.ui-cell { display: inline-flex; align-items: center; gap: 8px; }
+.ui-cell svg { width: 15px; height: 15px; color: var(--ink-2); }
+.ui-cell-partial { color: var(--amber); font-weight: 600; }
+.ui-cell-empty { color: var(--ink-2); }
+.ui-wait { color: var(--main); font-weight: 600; }
+.ui-filter { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 10px; }
+.ui-filter:hover { background: var(--soft); }
+.ui-filter[aria-current] { background: var(--tint); font-weight: 600; }
+.ui-filter .n { font-weight: 400; color: var(--ink-2); }
+.ui-filter svg { width: 15px; height: 15px; }
+.ui-list { margin: 0; padding: 0; list-style: none; }
+.ui-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+
+/* Veri girişi */
+.ui-seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ground); }
+.ui-seg a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 9px; }
+.ui-seg a[aria-current] { background: #fff; font-weight: 600; }
+.ui-seg .n, .ui-tab .n { font-weight: 400; font-size: 14px; color: var(--ink-2); }
+.ui-seg svg { width: 15px; height: 15px; color: var(--ink-2); }
+.ui-tabs { display: flex; flex-wrap: wrap; gap: 0 26px; border-bottom: 1px solid var(--line-2); }
+.ui-tab { display: inline-flex; align-items: center; gap: 8px; padding: 11px 0; border: 0; background: none; color: var(--ink); font-size: 16px; cursor: pointer; }
+.ui-tab[aria-selected=true] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--main); }
+.ui-tab .warn { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.ui-field { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 24px; max-width: 860px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ui-field > .q { flex: 1 1 200px; padding: 10px 0; font-weight: 500; }
+.ui-field > .a { flex: 1.3 1 260px; min-width: 0; }
+.ui-field > .a > .ui-text { padding: 10px 0; overflow-wrap: anywhere; }
+.ui-field > .na { flex: 0 0 90px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--ink-2); cursor: pointer; }
+.ui-field > .na input { width: 17px; height: 17px; margin: 0; accent-color: #55657a; }
+.ui-field .radios { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; min-height: 44px; }
+.ui-field .radios label { display: inline-flex; align-items: center; gap: 9px; padding: 8px 0; cursor: pointer; }
+.ui-field .radios input { width: 19px; height: 19px; margin: 0; accent-color: var(--main); }
+.ui-field.is-changed { position: relative; }
+.ui-field.is-changed::before { content: ''; position: absolute; left: -16px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--part-edge); }
+.ui-warn { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--amber-bg); color: #6b4600; font-size: 15px; }
+.ui-warn label { display: flex; align-items: center; gap: 9px; padding-top: 8px; font-weight: 600; cursor: pointer; }
+.ui-warn input { width: 18px; height: 18px; margin: 0; accent-color: var(--amber); }
+.ui-savebar { position: sticky; bottom: 0; z-index: 5; margin: auto -44px -36px; padding: 16px 44px; border-top: 1px solid var(--line-2); border-radius: 0 0 20px 20px; background: #fff; }
+.ui-savebar .is-dirty { color: var(--amber); font-weight: 500; }
+[hidden] { display: none !important; }
+
+@media (max-width: 899px) {
+  .ui-shell { flex-direction: column; align-items: stretch; padding: 10px; gap: 10px; }
+  .ui-menu { position: static; width: auto; height: auto; gap: 10px; }
+  .ui-nav { flex-direction: row; overflow-x: auto; }
+  .ui-nav a { white-space: nowrap; }
+  .ui-nav-title { display: none; }
+  .ui-foot { position: static; }
+  .ui-main { padding: 22px 18px; border-radius: 16px; }
+  .ui-savebar { margin: auto -18px -22px; padding: 10px 18px; font-size: 15px; }
+}

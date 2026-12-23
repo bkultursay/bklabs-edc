@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Özet - {{ project.title }}{% endblock %}
+{% block body %}
+<body class="ui-shell">
+    {% set active_nav = 'overview' %}
+    {% include '_menu.html' %}
+
+    <main id="main-content" class="ui-main ui-page" style="gap: 36px">
+        <header class="ui-row">
+            <h1 class="ui-h1">Özet</h1>
+            {% if has_form %}<button type="button" data-tour="new-case" class="ui-btn ui-btn-main" onclick="toggleNewCase(true)">Yeni vaka</button>{% endif %}
+        </header>
+        {% include '_new_case.html' %}
+
+        {% if not has_form %}
+        <section>
+            <h2 class="ui-h2">Formda henüz soru yok</h2>
+            {% if user.role == 'admin' %}
+            <p class="ui-muted" style="margin: 6px 0 16px">Veri girişine başlamadan önce bölümleri ve soruları ekleyin.</p>
+            <a href="/project/{{ project.id }}/builder" class="ui-btn ui-btn-main">Formu tasarla</a>
+            {% else %}
+            <p class="ui-muted" style="margin: 6px 0 0">Koordinatör formu hazırladığında veri girişine başlayabilirsiniz.</p>
+            {% endif %}
+        </section>
+        {% elif not total_cases %}
+        <section>
+            <h2 class="ui-h2">Henüz vaka yok</h2>
+            <p class="ui-muted" style="margin: 6px 0 0">İlk vakayı sağ üstteki “Yeni vaka” düğmesiyle açın.</p>
+        </section>
+        {% else %}
+        <section data-tour="waiting">
+            <h2 class="ui-h2">{{ 'Sizi bekleyen ' ~ waiting_count ~ ' vaka' if waiting_count else 'Bekleyen vaka yok' }}</h2>
+            {% if waiting %}
+            <ul class="ui-list" style="margin-top: 6px">
+                {% for w in waiting %}
+                {% set url = '/project/' ~ project.id ~ '/cases/' ~ w.case.id ~ '?visit_id=' ~ w.visit.id %}
+                <li>
+                    <a href="{{ url }}" style="flex: 0 1 180px; font-weight: 600; overflow-wrap: anywhere">{{ w.case.case_code }}</a>
+                    <span style="flex: 1 1 260px; display: flex; align-items: center; gap: 10px">
+                        <span class="dot dot-{{ w.status }}" aria-hidden="true"></span>
+                        <span>{% if multi_visit %}{{ w.visit.name }} verisi{% else %}Veriler{% endif %}
+                            {% if w.status == 'complete' %}tamam<span class="ui-muted">, kilitlenmedi</span>
+                            {% elif w.status == 'partial' %}eksik<span class="ui-muted">, {{ w.filled }} / {{ w.total }} dolu</span>
+                            {% else %}girilmedi{% endif %}</span>
+                    </span>
+                    {% if w.status == 'complete' %}
+                    <form action="/project/{{ project.id }}/cases/{{ w.case.id }}/toggle-lock" method="POST" data-ask="{{ w.case.case_code }}{% if multi_visit %}, {{ w.visit.name }}{% endif %} kilitlensin mi?" onsubmit="return confirm(this.dataset.ask)">
+                        <input type="hidden" name="visit_id" value="{{ w.visit.id }}"><input type="hidden" name="want" value="lock"><input type="hidden" name="back" value="overview">
+                        <button type="submit" class="ui-link">Kilitle</button>
+                    </form>
+                    {% else %}
+                    <a href="{{ url }}" class="ui-link">Vakayı aç</a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% if waiting_count > waiting|length %}<a href="/project/{{ project.id }}/cases" class="ui-link" style="display: inline-block">Tüm vakalara git</a>{% endif %}
+            {% else %}
+            <p class="ui-muted" style="margin: 6px 0 0">{% if user.role == 'admin' %}Başlanan bütün kayıtlar tamamlandı ve kilitlendi.{% else %}Başladığınız bütün kayıtlar tamam.{% endif %}</p>
+            {% endif %}
+        </section>
+
+        <section>
+            <h2 class="ui-h2">Kilitli vakalar</h2>
+            <div style="overflow-x: auto; margin-top: 6px">
+                <table class="ui-table" style="font-size: 16px">
+                    <thead><tr><th scope="col">Merkez</th><th scope="col" class="num">Toplam vaka</th>{% for v in visits %}<th scope="col" class="num">{{ v.name if multi_visit else 'Kilitli' }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        {% for r in site_rows %}
+                        <tr><th scope="row" style="font-weight: 500">{{ r.name }}</th><td class="num">{{ r.cases }}</td>{% for v in visits %}<td class="num">{{ r.locked[v.id] }}</td>{% endfor %}</tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if site_rows|length > 1 %}
+                    <tfoot><tr><th scope="row">Toplam</th><td class="num">{{ total_cases }}</td>{% for v in visits %}<td class="num">{{ locked_totals[v.id] }}</td>{% endfor %}</tr></tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+{% endblock %}

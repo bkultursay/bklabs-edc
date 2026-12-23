@@ -1,0 +1,66 @@
+{# Sol menü. `active_nav` hangi satırın seçili olduğunu söyler; `project` yoksa çalışma dışı sayfadır. #}
+{% set m = nav(user, project|default(none)) %}
+{% set here = active_nav|default('') %}
+{% macro item(key, url, icon, text, count=none, id=none) %}
+<a href="{{ url }}"{% if id %} id="{{ id }}"{% endif %}{% if here == key %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i><span>{{ text }}</span>{% if count is not none %}<span class="n">{{ count }}</span>{% endif %}</a>
+{% endmacro %}
+<aside class="ui-menu">
+    <a href="{{ m.home }}" class="ui-brand">{% include '_brand_mark.html' %}BKLabs</a>
+
+    {% if m.project %}
+    {% set base = '/project/' ~ m.project.id %}
+    <div class="ui-study">
+        {% if m.projects|length > 1 %}
+        <details>
+            <summary class="ui-study-name" title="Çalışma değiştir">{{ m.project.title }}<i data-lucide="chevrons-up-down"></i></summary>
+            <div class="ui-pop">
+                {% for p in m.projects if p.id != m.project.id %}<a href="/project/{{ p.id }}">{{ p.title }}</a>{% endfor %}
+                <a href="/dashboard">{{ 'Tüm çalışmalar' if user.is_master else 'Çalışmalarım' }}</a>
+            </div>
+        </details>
+        {% else %}
+        <div class="ui-study-name">{{ m.project.title }}</div>
+        {% endif %}
+        <div class="ui-role">{{ m.role }}</div>
+    </div>
+    <nav class="ui-nav" aria-label="Çalışma">
+        {{ item('overview', base, 'bar-chart-3', 'Özet') }}
+        {{ item('cases', base ~ '/cases', 'table-2', 'Vakalar', m.cases) }}
+        {% if m.analysis %}{{ item('analysis', base ~ '/analysis', 'trending-up', 'Analiz') }}{% endif %}
+        {% if user.role != 'admin' %}{{ item('protocol', base ~ '/protocol', 'file-text', 'Protokol') }}{% endif %}
+    </nav>
+    {% if user.role == 'admin' %}
+    <nav class="ui-nav" aria-label="Çalışma kurulumu">
+        <div class="ui-nav-title">Kurulum</div>
+        {{ item('builder', base ~ '/builder', 'sliders-horizontal', 'Form tasarımı') }}
+        {{ item('visits', base ~ '/visits', 'calendar-range', 'Zaman noktaları') }}
+        {{ item('protocol', base ~ '/protocol', 'file-text', 'Protokol ve kriterler') }}
+        {{ item('users', '/dashboard#users', 'users', 'Üyeler ve merkezler', id='nav-users') }}
+        {{ item('invites', '/dashboard#invites', 'link-2', 'Davetler', id='nav-invites') }}
+        {{ item('audit', base ~ '/audit', 'history', 'Denetim izi') }}
+        {{ item('projects', '/dashboard#projects', 'folder-kanban', 'Tüm çalışmalar' if user.is_master else 'Çalışma ayarları', id='nav-projects') }}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="ui-study"><div class="ui-role">{{ m.role }}</div></div>
+    <nav class="ui-nav" aria-label="Genel">
+        {{ item('projects', '/dashboard#projects', 'folder-kanban', 'Tüm çalışmalar' if user.is_master else 'Çalışmalarım', m.projects|length, 'nav-projects') }}
+        {% if user.role == 'admin' %}
+        {{ item('users', '/dashboard#users', 'users', 'Üyeler ve merkezler', id='nav-users') }}
+        {{ item('invites', '/dashboard#invites', 'link-2', 'Davetler', id='nav-invites') }}
+        {% endif %}
+    </nav>
+    {% endif %}
+
+    <div class="ui-foot">
+        <details>
+            <summary>{{ user.full_name }}<i data-lucide="chevrons-up-down"></i></summary>
+            <div class="ui-pop">
+                <a href="/profile">Profilim</a>
+                <a href="/tur">Uygulamalı tur</a>
+                <form action="/logout" method="POST"><button type="submit">Çıkış yap</button></form>
+            </div>
+        </details>
+        <a href="/yardim"{% if here == 'help' %} aria-current="page"{% endif %}>Yardım</a>
+    </div>
+</aside>

@@ -1,42 +1,37 @@
 ---
-baslik: Vaka matrisi
+baslik: Özet ve vakalar
 kimler: Herkes
-guncelleme: 2026-12-22
-ozet: Vaka listesi, doluluk göstergeleri, arama ve filtreler.
+guncelleme: 2026-12-23
+ozet: Bekleyen vakalar, vaka listesi, doluluk göstergeleri ve süzgeçler.
 ---
 
-**Vaka Matrisi**, çalışmanın ana ekranıdır. Her satır bir vakadır; sütunlar form bölümleridir. Birden çok zaman noktası olan çalışmalarda sütunlar zaman noktalarıdır; üstteki listeden bir zaman noktası seçerseniz onun bölümleri görünür.
+## Özet sayfası
 
-## Üstteki özet kartları
+Çalışmanızı açınca **Özet** gelir.
 
-| Kart | Anlamı |
+- **Sizi bekleyen vakalar:** Yarım kalan ve hiç başlanmamış kayıtlar. Koordinatörde, verisi tamam olup kilitlenmemiş vakalar listenin başında durur ve **Kilitle** ile doğrudan kilitlenir. Hiç başlanmamış takip ziyaretleri burada yer almaz, çünkü zamanı gelmemiş olabilir.
+- **Kilitli vakalar:** Merkezlere ve zaman noktalarına göre kaç vakanın kilitlendiği. Araştırmacı yalnızca görebildiği merkezleri görür.
+
+## Vakalar sayfası
+
+Her satır bir vakadır. Sütunlar zaman noktalarıdır; tek zaman noktası olan çalışmalarda form bölümleridir. Bir zaman noktasının bölümlerini görmek için sütun başlığına basın.
+
+| İşaret | Anlamı |
 |---|---|
-| Toplam Vaka | Görebildiğiniz vakaların sayısı. |
-| Kilitli (Tamamlanmış) | Tüm zaman noktaları kilitlenmiş vaka sayısı. Bir zaman noktası seçiliyse yalnızca ona bakılır. |
-| Genel Doluluk | Doldurulması beklenen alanlardan kaçının dolu olduğu. "Veri yok" işaretli alan dolu sayılır. |
-| En Eksik Bölüm | Doluluğu en düşük form bölümü; veri girişine nereden devam edileceğini gösterir. |
+| Yeşil dolu nokta | Tüm alanlar dolu. "Veri yok" işaretli alan dolu sayılır. |
+| Yarım sarı nokta | Bazı alanlar eksik. |
+| İçi boş gri nokta | Hiç veri girilmemiş. |
+| Kilit | Kilitlenmiş; değiştirilemez, dışa aktarılır. |
+| Kilit bekliyor | Verisi tamam, koordinatörün kilitlemesi bekleniyor. |
 
-## Matris
+Noktanın yanında dolu ve toplam alan sayısı yazar. Vaka koduna basınca formun tamamı, bir hücreye basınca o zaman noktası veya bölüm açılır. Sayfada en fazla 50 vaka gösterilir; fazlası için listenin altındaki **Önceki** ve **Sonraki** düğmelerini kullanın.
 
-Her bölüm sütununda küçük bir nokta vardır:
+## Süzgeçler ve arama
 
-- **Tamamlandı:** Bölümdeki tüm alanlar dolu.
-- **Kısmen Dolu:** Bazı alanlar dolu.
-- **Boş:** Hiçbir alan doldurulmamış.
+- **Tümü, Eksik, Kilit bekleyen, Kilitli:** Yanlarındaki sayı kaç vaka olduğunu gösterir. **Kilitli**, bütün zaman noktaları kilitlenmiş vakalardır. Başlangıcı kilit bekleyen, 3. ayı eksik bir vaka hem **Kilit bekleyen** hem **Eksik** içinde görünür.
+- **Vaka kodu ara:** Kodun bir bölümünü yazıp Enter'a basın.
+- **Merkez:** Koordinatörde ya da Merkezler Arası Görünüm açıkken vardır. Merkez seçince ekibinin adı, telefonu ve e-postası da görünür.
 
-Vaka koduna tıklarsanız vakanın formu açılır; bir bölümün noktasına tıklarsanız doğrudan o bölüm açılır. Noktanın üzerine gelince o bölümde kaç alanın dolu olduğunu görürsünüz. Sayfada en fazla 50 vaka gösterilir; fazlası için listenin altındaki **Önceki** ve **Sonraki** bağlantılarını kullanın.
+## Dışa aktarma (koordinatör)
 
-## Arama ve filtreler
-
-- **Arama:** Vaka kodunun bir bölümünü yazıp **Ara** düğmesine basın.
-- **Durum filtresi:** *Tüm durumlar*, *Açık* veya *Kilitli*. Yalnızca bazı zaman noktaları kilitli olan vaka "1/3 kilitli" gibi görünür ve *Açık* sayılır.
-- **Merkez filtresi:** Koordinatörde ya da Merkezler Arası Görünüm açıkken görünür.
-- **Filtreyi temizle:** Tüm filtreleri sıfırlar.
-
-## Merkez sorumluları
-
-Listenin üstündeki **Merkez Sorumluları** şeridinde, çalışmadaki merkezlerin sorumlularının adı, telefonu ve e-postası görünür. Bir veri sorununu çözmek için hangi merkezle iletişime geçeceğinizi buradan öğrenebilirsiniz.
-
-## Dışa aktarma düğmeleri (koordinatör)
-
-Koordinatör hesabında listenin üstünde **Seçili Kilitlileri İndir (.zip)** ve **Tüm Kilitlileri İndir (.zip)** düğmeleri bulunur. Ayrıntı için [Analiz ve dışa aktarma](/yardim/analiz-ve-disa-aktarma) sayfasına bakın.
+**Kilitlileri indir** bütün kilitli verileri indirir. Yalnızca bazı vakaları istiyorsanız kutularını işaretleyin; düğme **Seçilen 3 vakayı indir** gibi değişir. Ayrıntı için [Analiz ve dışa aktarma](/yardim/analiz-ve-disa-aktarma) sayfasına bakın.

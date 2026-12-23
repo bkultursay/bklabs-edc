@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Protokol &amp; Kriterler - {{ project.title }}{% endblock %}
 {% block body %}
-<body class="min-h-screen flex text-slate-800">
+<body class="ui-shell">
 
     <!-- SOL SABİT MENÜ (HİBRİT PROJE BAĞLAMI) -->
     {% set active_nav = 'protocol' %}
-{% include '_project_sidebar.html' %}
+{% include '_menu.html' %}
 
     <!-- SAĞ ANA ÇALIŞMA ALANI -->
-    <main id="main-content" class="flex-1 p-6 overflow-y-auto">
+    <main id="main-content" class="ui-main">
         <div class="max-w-5xl mx-auto space-y-5">
 
             <div class="flex flex-wrap items-center justify-between gap-3">

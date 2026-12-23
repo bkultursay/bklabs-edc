@@ -9,7 +9,7 @@
     .an-tab:hover { color: #0f172a; }
     .an-tab[aria-selected=true] { border-color: #377eb8; color: #2b6594; font-weight: 600; }
     .an-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-top: 1.25rem; align-items: start; }
-    @media (min-width: 1200px) { .an-grid { grid-template-columns: 17rem minmax(0, 1fr); } .an-panel { position: sticky; top: 0; } }
+    @media (min-width: 1200px) { .an-grid { grid-template-columns: 17rem minmax(0, 1fr); } .an-panel { position: sticky; top: calc(8px + var(--bar)); } }
     .an-panel, .an-card { background: #fff; border: 1px solid #e2e8f0; border-radius: .5rem; }
     .an-panel { padding: 1rem; font-size: .75rem; }
     .an-panel > * + * { margin-top: 1rem; }
@@ -75,11 +75,11 @@
 </style>
 {% endblock %}
 {% block body %}
-<body class="min-h-screen flex text-slate-800">
+<body class="ui-shell">
     {% set active_nav = 'analysis' %}
-    {% include '_project_sidebar.html' %}
+    {% include '_menu.html' %}
 
-    <main id="main-content" class="flex-1 min-w-0 p-6 overflow-y-auto">
+    <main id="main-content" class="ui-main" style="padding-inline: 20px">
         <div class="an-wrap">
             <h2 class="text-base font-semibold text-slate-900">Analiz &amp; İstatistik</h2>
             <p class="text-xs text-slate-500 mb-4">Tüm merkezlerin yalnızca kilitli verileri kullanılır. Sonuçlar kaydedilmez; saklamak istediğinizi indirin.</p>
@@ -104,7 +104,7 @@
     </main>
 
     <script type="application/json" id="an-setup">{{ setup|tojson }}</script>
-    <script src="/static/js/analysis.js?v=20261223c"></script>
+    <script src="/static/js/analysis.js?v=20261227c"></script>
     <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
 {% endblock %}

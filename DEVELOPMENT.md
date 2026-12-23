@@ -35,13 +35,15 @@ uvicorn main:app --reload
 | `web.py` | Şablonlar, statik dosyalar, çerez ve adres yardımcıları |
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
 | `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
-| `routers/dashboard.py` | Kontrol paneli, proje oluşturma, üyeler, merkezler arası görünüm |
+| `nav.py`, `templates/_menu.html` | Sol menü ve giriş sonrası açılacak sayfa |
+| `routers/dashboard.py` | Çalışma listesi, proje oluşturma, üyeler, merkezler arası görünüm |
+| `routers/overview.py` | Çalışmanın Özet sayfası |
 | `routers/accounts.py` | Merkezler, hesaplar, roller, davetler |
 | `routers/profile.py` | Profilim |
 | `routers/protocol.py` | Protokol & Kriterler |
 | `routers/builder.py` | Form tasarımı |
 | `routers/visits.py` | Zaman Noktaları sayfası |
-| `routers/cases.py` | Vaka listesi, veri girişi, kilit |
+| `routers/cases.py`, `static/js/case-form.js` | Vaka listesi, veri girişi, kilit |
 | `routers/export.py` | Dışa aktarma (.zip) |
 | `routers/analysis.py` | Analiz & İstatistik (izin: `permissions.can_analyze`) |
 | `analysis_data.py`, `analysis_engine.py` | Kilitli verinin okunması ve dönüşümler; istatistik testleri |
@@ -84,6 +86,8 @@ python -m pytest -q            # güncellemeden sonra testler geçmeli
 indirip dosya adını ve şablonlardaki bağlantıyı değiştirin. (`tests/test_hygiene.py` dış `<script>` kaynağına izin vermez.)
 
 ## Tailwind CSS
+
+Yeni ekranlar `static/src/tw.css` içindeki `ui-*` sınıflarını kullanır (renkler dosyanın başındaki değişkenlerde). Eski ekranlar Tailwind sınıflarıyla durur; Paket 2'de aynı sınıflara geçecek.
 Şablonlarda yeni sınıf kullanınca derleyin:
 ```bash
 npx tailwindcss@3 -c tailwind.config.js -i static/src/tw.css -o static/css/app.css --minify

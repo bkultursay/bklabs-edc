@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Zaman Noktaları - {{ project.title }}{% endblock %}
 {% block body %}
-<body class="min-h-screen flex text-slate-800">
+<body class="ui-shell">
     {% set active_nav = 'visits' %}
-{% include '_project_sidebar.html' %}
+{% include '_menu.html' %}
 
-    <main id="main-content" class="flex-1 p-6 overflow-y-auto min-w-0">
+    <main id="main-content" class="ui-main">
         <div class="max-w-6xl mx-auto space-y-5">
             <div>
                 <h2 class="text-base font-semibold text-slate-900">Zaman Noktaları: {{ project.title }}</h2>

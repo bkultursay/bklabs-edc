@@ -121,7 +121,6 @@ def _add_study(db: Session, spec: dict, created_at: datetime, team, extra_summar
             if v["type"] == "single_choice":
                 codes = v.get("codes") or range(len(v["options"]))
                 choices = json.dumps({
-                    "style": v.get("style", "radio"),
                     "options": [{"code": c, "label": label} for c, label in zip(codes, v["options"])],
                 }, ensure_ascii=False)
             var = models.Variable(
