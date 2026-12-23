@@ -383,7 +383,7 @@
         var save = h('button', { type: 'submit', class: 'an-run btn-primary' }, edit ? 'Kaydet' : 'Ekle');
         name.addEventListener('input', function () { named = true; d.name = name.value; });
         var kind = select(KINDS, d.kind, function (k) { d.kind = k; d.labels = []; d.groups = null; rebuild(); }, { id: 'an-d-kind' });
-        var form = h('form', { class: 'an-panel an-dlg' }, h('h3', { class: 'text-sm font-semibold text-slate-900' }, edit ? 'Türetilen değişkeni düzenle' : 'Değişken türet'),
+        var form = h('form', { class: 'an-panel an-dlg' }, h('h3', { class: 'an-title' }, edit ? 'Türetilen değişkeni düzenle' : 'Değişken türet'),
             h('p', { class: 'an-hint' }, 'Yalnızca bu sayfada kullanılır, kaydedilmez. Sayfa yenilenince silinir.'),
             field('Tür', kind), body, field('Yeni değişkenin adı', name), info,
             h('div', { class: 'an-dlg-foot' }, h('button', { type: 'button', class: 'an-btn', onclick: function () { dialog.close(); } }, 'Vazgeç'), save));
@@ -595,21 +595,30 @@
         label();
         return b;
     }
+    /** Sonuç dili; başlığın sağında durur. */
+    function drawLang() {
+        var now = last ? last.lang : state.lang;
+        document.getElementById('an-lang').replaceChildren.apply(document.getElementById('an-lang'), [['tr', 'Türkçe'], ['en', 'English']].map(function (l) {
+            return h('button', { type: 'button', 'aria-pressed': now === l[0] ? 'true' : 'false', onclick: function () {
+                if (now === l[0]) return;
+                state.lang = l[0];
+                if (last) run(Object.assign({}, last, { lang: l[0] })); else drawLang();
+            } }, l[1]);
+        }));
+    }
+    /** Vaka akışı tek cümle: [çalışmadaki, kilitli olmayan, eksik verili, analize giren] */
+    function flowText(n) {
+        var en = last.lang === 'en', out = n[1] || n[2], bold = h('b', {}, n[3] + (en ? ' cases' : ' vaka'));
+        var rest = en ? ' analysed.' + (out ? ' Of ' + n[0] + ' cases in the study, ' + [n[1] ? n[1] + ' not locked' : '', n[2] ? n[2] + ' with missing data' : ''].filter(Boolean).join(' and ') + ' were excluded.' : '')
+            : ' analize girdi.' + (out ? ' Çalışmadaki ' + n[0] + ' vakadan ' + [n[1] ? 'kilitli olmayan ' + n[1] : '', n[2] ? 'verisi eksik ' + n[2] : ''].filter(Boolean).join(' ve ') + ' vaka çıkarıldı.' : '');
+        return h('p', { class: 'an-flow' }, bold, rest);
+    }
     function render(rep) {
         out.classList.remove('an-stale');
-        var lang = h('div', { class: 'an-seg', role: 'group', 'aria-label': 'Tablo ve grafik dili' });
-        [['tr', 'Türkçe'], ['en', 'English']].forEach(function (l) {
-            lang.append(h('button', { type: 'button', 'aria-pressed': last.lang === l[0] ? 'true' : 'false', onclick: function () {
-                if (last.lang === l[0]) return;
-                state.lang = l[0];
-                run(Object.assign({}, last, { lang: l[0] }));
-            } }, l[1]));
-        });
+        drawLang();
         function dl(kind, text) { var b = h('button', { type: 'button', class: 'an-btn', onclick: function () { download(kind, b); } }, text); return b; }
-        var flow = h('div', { class: 'an-flow' });
-        rep.flow.rows.forEach(function (r) { flow.append(h('span', {}, r[0] + ': ', h('b', {}, String(r[1])))); });
-        var head = h('div', { class: 'an-card' }, h('div', { class: 'an-bar' }, h('h3', { class: 'text-sm font-semibold text-slate-900' }, rep.title),
-            h('div', { class: 'an-bar' }, hidePanel(), lang, rep.tables.length ? h('span', { class: 'an-acts' }, dl('docx', 'Word indir'), dl('xlsx', 'Excel indir'), codeButton('R kodu', 'code'), codeButton('Yapay zekâ için kopyala', 'prompt')) : null)), h('div', { class: 'an-note' }, flow));
+        var head = h('div', { class: 'an-card' }, h('h2', { class: 'an-title' }, rep.title), flowText(rep.flow.rows.map(function (r) { return r[1]; })),
+            h('div', { class: 'an-acts' }, rep.tables.length ? h('span', { class: 'an-acts' }, dl('docx', 'Word indir'), dl('xlsx', 'Excel indir'), codeButton('R kodu', 'code'), codeButton('Yapay zekâ için kopyala', 'prompt')) : null, hidePanel()));
         if (rep.flow.missing.length) {
             head.append(h('p', { class: 'an-note' }, (last.lang === 'en' ? 'Missing values: ' : 'Eksik değer: ') + rep.flow.missing.map(function (m) { return m[0] + ' ' + m[1]; }).join(', ')));
         }
@@ -646,7 +655,7 @@
         }
         var main = h('button', { type: 'button', class: 'an-run btn-primary', onclick: copy }, t[2]);
         var save = kind === 'code' ? h('button', { type: 'button', class: 'an-btn', onclick: function () { give(new Blob([content], { type: 'text/plain;charset=utf-8' }), 'bklabs-' + last.mode + '.R'); } }, '.R dosyası indir') : null;
-        var dialog = h('dialog', { class: 'an-dialog an-wide-dlg', 'aria-label': t[0] }, h('div', { class: 'an-panel an-dlg' }, h('h3', { class: 'text-sm font-semibold text-slate-900' }, t[0]), h('p', { class: 'an-hint' }, t[1]), area,
+        var dialog = h('dialog', { class: 'an-dialog an-wide-dlg', 'aria-label': t[0] }, h('div', { class: 'an-panel an-dlg' }, h('h3', { class: 'an-title' }, t[0]), h('p', { class: 'an-hint' }, t[1]), area,
             h('div', { class: 'an-dlg-foot' }, done, h('button', { type: 'button', class: 'an-btn', onclick: function () { dialog.close(); } }, 'Kapat'), save, main)));
         dialog.addEventListener('close', function () { dialog.remove(); });
         document.body.append(dialog);
@@ -669,7 +678,7 @@
             });
             body.append(tr);
         });
-        var card = h('div', { class: 'an-card' }, h('h4', { class: 'text-xs font-semibold text-slate-900 mb-2' }, t.title), h('div', { class: 'an-scroll' }, h('table', { class: 'an-table' + (t.head.length > (last.mode === 'roc' ? 5 : 6) ? ' many' : '') }, h('thead', {}, head), body)));
+        var card = h('div', { class: 'an-card' }, h('h3', { class: 'an-sub' }, t.title), h('div', { class: 'an-scroll' }, h('table', { class: 'an-table' + (t.head.length > (last.mode === 'roc' ? 5 : 6) ? ' many' : '') }, h('thead', {}, head), body)));
         t.notes.forEach(function (n) { card.append(h('div', { class: 'an-note' }, n)); });
         return card;
     }
@@ -896,7 +905,7 @@
             var d = DRAW[f.kind](f, style), size = shape(f);
             Plotly.downloadImage({ data: d[0], layout: d[1] }, { format: format, width: size.w, height: Math.max(size.h, size.w === 900 ? 620 : 0), scale: format === 'png' ? 4 : 1, filename: 'bklabs-' + last.mode + '-' + (index + 1) + '-' + last.lang });
         }
-        var left = h('h4', { class: 'text-xs font-semibold text-slate-900' }, (NAMES[f.kind] || { tr: '', en: '' })[last.lang] + (f.kind === 'effects' && f.items.length === 1 && last.interaction && f.items[0].name.indexOf(' × ') > 0 ? ': ' + f.items[0].name : ''));
+        var left = h('h3', { class: 'an-sub', style: 'margin: 0' }, (NAMES[f.kind] || { tr: '', en: '' })[last.lang] + (f.kind === 'effects' && f.items.length === 1 && last.interaction && f.items[0].name.indexOf(' × ') > 0 ? ': ' + f.items[0].name : ''));
         if (styles) left = h('div', { style: 'width: 11rem' }, select(styles[last.lang], style, function (x) { style = chosenStyle[f.kind] = x; plot.paint(); }, { 'aria-label': 'Grafik türü' }));
         if (f.kind === 'km') {
             left = h('div', { class: 'an-opts' });
@@ -905,7 +914,7 @@
             });
         }
         return h('div', { class: 'an-card' + (shape(f).wide ? ' full' : '') }, h('div', { class: 'an-bar' }, left,
-            h('span', { class: 'an-acts' }, h('button', { type: 'button', class: 'an-btn', onclick: function () { save('png'); } }, 'PNG'), h('button', { type: 'button', class: 'an-btn', onclick: function () { save('svg'); } }, 'SVG'))), plot);
+            h('span', { class: 'an-acts' }, h('button', { type: 'button', class: 'an-btn plain', onclick: function () { save('png'); } }, 'PNG'), h('button', { type: 'button', class: 'an-btn plain', onclick: function () { save('svg'); } }, 'SVG'))), plot);
     }
 
     // ---- başlangıç ----
@@ -917,7 +926,7 @@
     });
     function hello() {
         out.classList.remove('an-stale');
-        out.replaceChildren(h('div', { class: 'an-card an-hint text-xs' }, S.variables.some(function (v) { return !reason(v); })
+        out.replaceChildren(h('div', { class: 'an-card an-hint' }, S.variables.some(function (v) { return !reason(v); })
             ? 'Soldan değişkenleri seçip “Analiz et” deyin.' : 'Bu çalışmada analiz edilebilecek sayısal veya tek seçimli değişken yok.'));
     }
     /** Demo turunda hazır gelen seçimler (demo_tour.EXAMPLES). */
@@ -933,6 +942,6 @@
     var wanted = location.hash.slice(1), example = PANELS[wanted] && (S.examples || {})[wanted];
     if (PANELS[wanted]) state.mode = wanted;
     if (example) apply(wanted, example);
-    draw(); hello();
+    draw(); drawLang(); hello();
     if (example) run(request());
 })();

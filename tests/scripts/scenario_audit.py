@@ -81,23 +81,37 @@ ok(rows(event='case_created')[0].user_name=='Ayşe Yılmaz','kullanıcı adı de
 anon=client()
 r=anon.get(f'/project/{pid}/audit'); ok(r.status_code==303 and r.headers['location']=='/','girişsiz -> /')
 r=res.get(f'/project/{pid}/audit'); ok(r.status_code==303 and r.headers['location']=='/dashboard','araştırmacı erişemez')
-r=adm.get(f'/project/{pid}/audit'); ok(r.status_code==200 and 'Denetim İzi' in r.text and 'Değer değiştirildi' in r.text and '1.2' in r.text,'admin sayfası 200 + içerik')
+r=adm.get(f'/project/{pid}/audit'); ok(r.status_code==200 and 'Denetim izi</h1>' in r.text and '<s>1.2</s>' in r.text,'admin sayfası 200 + içerik')
 ok('Ayşe Yılmaz' in r.text,'sayfada eski ad görünüyor')
-ok('Denetim İzi' not in res.get(f'/project/{pid}/cases').text,'araştırmacı menüsünde Denetim İzi yok')
+ok('Denetim izi' not in res.get(f'/project/{pid}/cases').text,'araştırmacı menüsünde Denetim İzi yok')
 ok('/audit' in adm.get(f'/project/{pid}/cases').text,'admin menüsünde Denetim İzi bağlantısı var')
 r=adm.get('/project/9999/audit'); ok(r.status_code==303,'olmayan proje -> yönlendirme')
 # filtreler
-r=adm.get(f'/project/{pid}/audit?event=case_created'); ok('Vaka oluşturuldu' in r.text and 'Değer girildi</td>' not in r.text.replace('<option','') ,'olay filtresi')
+r=adm.get(f'/project/{pid}/audit'); ok('Vaka oluşturuldu' not in r.text and 'değer girildi' not in r.text and 'Vaka oluşturuldu' in adm.get(f'/project/{pid}/audit?kind=all').text,'Değişiklikler ilk girişleri gizler, Tüm kayıtlar gösterir')
 r=adm.get(f'/project/{pid}/audit?q=zzz'); ok('eşleşen kayıt yok' in r.text,'vaka kodu filtresi boş sonuç')
 r=adm.get(f'/project/{pid}/audit?q=t-0'); ok('t-001' in r.text,'vaka kodu kısmi eşleşme')
 r=adm.get(f'/project/{pid}/audit?q=%25_'); ok(r.status_code==200,'LIKE joker karakterleri çökertmiyor')
 with database.SessionLocal() as db: uid=db.query(models.User).filter_by(username='ayse').first().id
 r=adm.get(f'/project/{pid}/audit?user_id={uid}'); ok('t-001' in r.text,'kullanıcı filtresi')
-r=adm.get(f'/project/{pid}/audit?date_from=2099-01-01'); ok('eşleşen kayıt yok' in r.text,'tarih filtresi (gelecek)')
+r=adm.get(f'/project/{pid}/audit?period=ozel&date_from=2099-01-01'); ok('eşleşen kayıt yok' in r.text,'tarih filtresi (gelecek)')
 today=audit.to_local(rows()[0].created_at).strftime('%Y-%m-%d')
-r=adm.get(f'/project/{pid}/audit?date_from={today}&date_to={today}'); ok('t-001' in r.text,'bugünün tarih aralığı kayıtları içeriyor')
+r=adm.get(f'/project/{pid}/audit?period=ozel&date_from={today}&date_to={today}'); ok('t-001' in r.text,'bugünün tarih aralığı kayıtları içeriyor')
 r=adm.get(f'/project/{pid}/audit?date_from=bozuk&page=abc'); ok(r.status_code in (200,422),'bozuk parametre çökertmiyor (%d)'%r.status_code)
 r=adm.get(f'/project/{pid}/audit?page=999'); ok(r.status_code==200,'taşan sayfa numarası')
+# kilit açıldıktan sonra + CSV
+import csv as _csv, io as _io
+res.post(f'/project/{pid}/cases/create',data={'case_code':'k1'})
+with database.SessionLocal() as db: k1=db.query(models.Case).filter_by(case_code='k1').one().id; kv=db.query(models.Variable).filter_by(var_type='numeric',is_archived=False).first().id
+def put(v): return res.post(f'/project/{pid}/cases/{k1}/save',data={'fields':str(kv),f'var_{kv}':v})
+def page(**k): return adm.get(f'/project/{pid}/audit',params={'q':'k1',**k}).text
+put('1'); put('2'); t=page(); ok('Kilit açıldıktan sonra' not in t and '<s>1</s>' in t,'kilitlenmemiş kayıtta uyarı yok')
+adm.post(f'/project/{pid}/cases/{k1}/toggle-lock',data={'want':'lock'}); adm.post(f'/project/{pid}/cases/{k1}/toggle-lock',data={'want':'unlock'}); put(''); put('2.5'); t=page()
+ok(t.count('Kilit açıldıktan sonra değiştirildi')==1 and t.count('Kilit açıldıktan sonra girildi')==1,'kilit açıldıktan sonra silinen ve yeniden girilen değer işaretlenir, Değişiklikler listesinde görünür'); ok('<s>1</s>' in t and t.index('Kilit açıldıktan')<t.index('<s>1</s>'),'kilitten önceki değişiklik işaretlenmez')
+with database.SessionLocal() as db: db.query(models.AuditLog).filter_by(case_code='k1').update({'visit_id':None}); db.commit()
+ok(page().count('Kilit açıldıktan sonra')==2,'visit_id olmayan eski kayıtlarda zaman noktası adına bakılır')
+r=adm.get(f'/project/{pid}/audit/csv',params={'q':'k1'}); R=list(_csv.reader(_io.StringIO(r.content.decode('utf-8-sig')),delimiter=';')); ok('attachment' in r.headers['content-disposition'] and len(R)==1+4 and R[-1][11]=='2.5' and R[-1][12]=='evet' and R[1][12]=='','CSV ekrandaki listeyle aynı, işaret sütunu var')
+with database.SessionLocal() as db: aid=db.query(models.User).filter_by(username='admin').first().id
+t=page(user_id=aid); ok('Kilit açıldı' in t and '<s>1</s>' not in t,'kişi seçilince yalnızca onun yaptıkları'); ok(res.get(f'/project/{pid}/audit/csv').status_code==303,'araştırmacı CSV indiremez')
 # XSS
 save(adm,note='<script>alert(1)</script>') if False else None
 res.post(f'/project/{pid}/cases/create',data={'case_code':'x2'})
@@ -106,7 +120,7 @@ with database.SessionLocal() as db: cid2=db.query(models.Case).filter_by(case_co
 mk(label='Metin2',var_name='txt2',var_type='text')
 with database.SessionLocal() as db: V['txt2']=db.query(models.Variable).filter_by(var_name='txt2').first().id
 res.post(f'/project/{pid}/cases/{cid2}/save',data={'section_id':sec,'next_action':'stay',f'var_{V["txt2"]}':'<script>alert(1)</script>'})
-r=adm.get(f'/project/{pid}/audit'); ok('<script>alert(1)' not in r.text and '&lt;script&gt;' in r.text,'XSS: değer kaçışlı gösteriliyor')
+r=adm.get(f'/project/{pid}/audit?kind=all'); ok('<script>alert(1)' not in r.text and '&lt;script&gt;' in r.text,'XSS: değer kaçışlı gösteriliyor')
 # değişmezlik: audit için GET dışı yöntem yok
 bad=[ (m,r.path) for r in main.app.routes if 'audit' in getattr(r,'path','') for m in (getattr(r,'methods',None) or []) if m not in ('GET','HEAD')]
 ok(not bad,'audit rotalarında değiştirme/silme yöntemi yok %s'%bad)
@@ -114,8 +128,8 @@ ok(not bad,'audit rotalarında değiştirme/silme yöntemi yok %s'%bad)
 with database.SessionLocal() as db:
     for i in range(130): db.add(models.AuditLog(project_id=pid,user_id=1,user_name='Bot',case_code='bulk',event='value_set',variable_label='L',variable_code='l',new_value=str(i)))
     db.commit()
-r=adm.get(f'/project/{pid}/audit'); ok('Sayfa 1 /' in r.text and 'Sonraki' in r.text,'sayfalama görünür')
-r=adm.get(f'/project/{pid}/audit?page=2&q=bulk'); ok(r.status_code==200 and 'Önceki' in r.text,'2. sayfa')
+r=adm.get(f'/project/{pid}/audit?kind=all'); ok('Sayfa 1 /' in r.text and 'Sonraki' in r.text,'sayfalama görünür')
+r=adm.get(f'/project/{pid}/audit?kind=all&page=2&q=bulk'); ok(r.status_code==200 and 'Önceki' in r.text,'2. sayfa')
 # performans: 40 alanlık bölüm kaydı
 for i in range(40): mk(label=f'V{i}',var_name=f'bulkv{i}',var_type='numeric')
 with database.SessionLocal() as db: bv=[v.id for v in db.query(models.Variable).filter(models.Variable.var_name.like('bulkv%')).all()]

@@ -45,7 +45,7 @@ leak=[]; bad=[]
 for role in demo.ROLES:
     z=client(); z.post('/demo/start',data={'role':role})
     for path,x in routes:
-        r=z.request(x,path.format(project_id=1,case_id=1,section_id=1,var_id=1,user_id=1,site_id=1,visit_id=1,slug='baslarken',kind='docx'),**({} if x=='GET' else {'data':F}))
+        r=z.request(x,path.format(project_id=1,case_id=1,section_id=1,var_id=1,user_id=1,site_id=1,visit_id=1,slug='baslarken',kind='docx',invite_id=1,note_id=1,file_id=1),**({} if x=='GET' else {'data':F}))
         if r.status_code>=500: bad.append((role,path,r.status_code))
         if 'session_token' in ' '.join(r.headers.get_list('set-cookie')) or 'ASILPROJE' in r.text or 'asilvaka' in r.text: leak.append((role,path))
 ok(not leak,f'demodaki hiçbir yanıt asıl oturum çerezi veya asıl veri içermez {leak}'); ok(not bad,f'demoda hiçbir adres 500 vermez {bad}')

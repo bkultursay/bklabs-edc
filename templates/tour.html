@@ -1,38 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Uygulamalı Tur{% endblock %}
+{% block title %}Uygulamalı tur{% endblock %}
 {% set no_tour = true %}
 {% block body %}
-<body class="min-h-screen text-slate-800">
-    <main class="max-w-5xl mx-auto px-6 py-10">
-        <div class="flex items-center justify-between gap-4 mb-8">
-            <span class="flex items-center gap-2.5">{% include '_brand_mark.html' %}<span class="text-lg font-bold tracking-tight text-slate-900">BKLabs</span></span>
-            <a href="/" class="text-xs text-[#377eb8] hover:underline">{% if request.state.demo %}Örnek çalışmaya dön{% else %}Geri dön{% endif %}</a>
+<body class="ui-page" style="color: var(--ink)">
+    <main style="width: 100%; max-width: 1060px; margin: 0 auto; padding: 36px 24px 48px">
+        <div class="ui-row" style="margin-bottom: 36px">
+            <span class="ui-brand" style="padding: 0">{% include '_brand_mark.html' %}BKLabs</span>
+            <a href="/" class="ui-link">{% if request.state.demo %}Örnek çalışmaya dön{% else %}Geri dön{% endif %}</a>
         </div>
+        <h1 class="ui-h1">Uygulamalı tur</h1>
+        <p class="ui-muted" style="margin: 10px 0 0; max-width: 640px">Bir rol seçin; örnek çalışmanın size ait geçici bir kopyası açılır. Rolü istediğiniz an değiştirebilirsiniz, yaptığınız değişiklikler kalır.{% if not request.state.demo %} Kendi hesabınız ve gerçek veriler etkilenmez.{% endif %}</p>
+        {% if full %}<div role="alert" class="ui-note" style="margin-top: 20px">Şu anda tüm demo alanları kullanımda. Lütfen birkaç dakika sonra yeniden deneyin.</div>{% endif %}
 
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Uygulamalı Tur</h1>
-        <p class="text-sm text-slate-600 mt-2 max-w-2xl">Bir rol seçin; örnek çalışmanın size ait geçici bir kopyası açılır. Rolü istediğiniz an değiştirebilirsiniz, yaptığınız değişiklikler kalır.{% if not request.state.demo %} Kendi hesabınız ve gerçek veriler etkilenmez.{% endif %}</p>
-
-        {% if full %}
-        <div role="alert" class="mt-5 px-4 py-3 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">Şu anda tüm demo alanları kullanımda. Lütfen birkaç dakika sonra yeniden deneyin.</div>
-        {% endif %}
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-7">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 30px">
             {% for r in roles %}
-            <form action="/demo/start" method="POST" class="flex flex-col bg-white border {% if request.state.demo and request.state.demo.role == r.key %}border-[#377eb8]{% else %}border-slate-200{% endif %} rounded-lg p-5 shadow-sm">
+            {% set current = request.state.demo and request.state.demo.role == r.key %}
+            <form action="/demo/start" method="POST" style="display: flex; flex-direction: column; padding: 26px 24px; border-radius: 20px; background: #fff; {% if current %}box-shadow: inset 0 0 0 2px var(--main){% endif %}">
                 <input type="hidden" name="role" value="{{ r.key }}">
-                <h2 class="text-base font-semibold text-slate-900">{{ r.title }}</h2>
-                <p class="text-xs text-slate-600 mt-1">{{ r.text }}</p>
-                <ul class="mt-4 mb-5 space-y-1.5 text-xs text-slate-600 list-disc pl-4">{% for item in r.learn %}<li>{{ item }}</li>{% endfor %}</ul>
-                <div class="mt-auto flex items-center justify-between gap-3">
-                    <span class="text-[11px] text-slate-500">{{ steps[r.key] }} adım</span>
-                    <button type="submit" class="px-4 py-1.5 btn-primary text-white text-xs font-medium rounded transition">{{ r.title }} olarak gir</button>
-                </div>
+                <h2 class="ui-h2" style="font-size: 20px">{{ r.title }}</h2>
+                <p class="ui-muted" style="margin: 4px 0 0">{{ r.text }}</p>
+                <ul style="margin: 18px 0 24px; padding-left: 18px; list-style: disc; font-size: 15px">{% for item in r.learn %}<li style="padding: 3px 0">{{ item }}</li>{% endfor %}</ul>
+                <div class="ui-row" style="margin-top: auto; flex-wrap: nowrap; gap: 8px"><button type="submit" class="ui-btn ui-btn-main">{{ r.title }} olarak gir</button><span class="ui-sub" style="white-space: nowrap">{{ steps[r.key] }} adım</span></div>
             </form>
             {% endfor %}
         </div>
-
-        <p class="text-xs text-slate-500 mt-8 max-w-3xl leading-relaxed">Örnek çalışmadaki sentetik veriler aşağıdaki çalışmanın yayımlanmış özet istatistiklerinden türetilmiştir; gerçek hasta kaydı içermez. 3. ay takip verileri gösterim amacıyla eklenmiştir.<br>
-            <a href="{{ citation.url }}" target="_blank" rel="noopener" class="text-[#377eb8] hover:underline">{{ citation.text }}</a></p>
+        <p class="ui-hint" style="margin-top: 32px; max-width: 780px">Örnek çalışmadaki sentetik veriler aşağıdaki çalışmanın yayımlanmış özet istatistiklerinden türetilmiştir; gerçek hasta kaydı içermez. 3. ay takip verileri gösterim amacıyla eklenmiştir.<br>
+            <a href="{{ citation.url }}" target="_blank" rel="noopener" style="color: var(--main); text-decoration: underline">{{ citation.text }}</a></p>
     </main>
 </body>
 {% endblock %}

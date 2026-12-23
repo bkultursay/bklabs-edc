@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ case.case_code }} - {{ project.title }}{% endblock %}
 {% block body %}
-{% set case_url = '/project/' ~ project.id ~ '/cases/' ~ case.id %}
+{% set case_url = '/project/' ~ project.id ~ ('/builder/preview' if preview else '/cases/' ~ case.id) %}
 <body class="ui-shell">
-    {% set active_nav = 'cases' %}
+    {% set active_nav = 'builder' if preview else 'cases' %}
     {% include '_menu.html' %}
 
     <main id="main-content" class="ui-main ui-page" style="gap: 22px">
         <header class="ui-row" style="align-items: flex-start">
             <div>
-                <a href="/project/{{ project.id }}/cases" style="font-size: 15px; color: var(--main)">Vakalar</a>
+                <a href="/project/{{ project.id }}/{{ 'builder' if preview else 'cases' }}" style="font-size: 15px; color: var(--main)">{{ 'Form tasarımı' if preview else 'Vakalar' }}</a>
                 <div class="ui-set" style="gap: 8px">
                     <h1 class="ui-h1" style="margin-right: 10px">{{ case.case_code }}</h1>
                     {% for other, text, icon in [(prev_case, 'Önceki vaka', 'chevron-left'), (next_case, 'Sonraki vaka', 'chevron-right')] if other %}
@@ -26,7 +26,7 @@
                     {% endfor %}
                 </nav>
                 {% endif %}
-                {% if user.role == 'admin' %}
+                {% if user.role == 'admin' and not preview %}
                 <form data-tour="lock" action="{{ case_url }}/toggle-lock" method="POST" onsubmit="return confirmLock({{ 0 if visit_locked else empty_count }})">
                     <input type="hidden" name="visit_id" value="{{ visit.id }}">
                     <input type="hidden" name="current_section_id" value="{{ active_id or '' }}" data-active>
@@ -53,7 +53,7 @@
             {% endfor %}
         </div>
 
-        <form id="case-data-form" action="{{ case_url }}/save" method="POST" novalidate>
+        <form id="case-data-form" action="{{ case_url }}/save" method="POST" novalidate{% if preview %} data-preview{% endif %}>
             <input type="hidden" name="visit_id" value="{{ visit.id }}">
             <input type="hidden" name="section_id" value="{{ active_id }}" data-active>
             <input type="hidden" name="fields" value="">
@@ -111,10 +111,10 @@
 
         <div class="ui-savebar ui-row">
             {% if can_edit %}
-            <span id="save-status" role="status" class="ui-muted">{{ 'Kaydedildi' if saved else 'Kaydedilmemiş değişiklik yok' }}</span>
+            <span id="save-status" role="status" class="ui-muted">{{ 'Önizleme: deneyebilirsiniz, hiçbir şey kaydedilmez' if preview else 'Kaydedildi' if saved else 'Kaydedilmemiş değişiklik yok' }}</span>
             <div class="ui-set">
                 <button type="button" id="undo" class="ui-btn" onclick="undoAll()" hidden>Vazgeç</button>
-                <button type="submit" id="save" form="case-data-form" class="ui-btn ui-btn-main" style="min-width: 120px" disabled>Kaydet</button>
+                <button type="submit" id="save" form="case-data-form" class="ui-btn ui-btn-main" style="min-width: 120px" disabled{% if preview %} hidden{% endif %}>Kaydet</button>
             </div>
             {% elif visit_locked %}
             <span data-tour="locked" class="ui-cell ui-muted" role="status"><i data-lucide="lock"></i>{{ visit.name ~ ' kilitli' if visits_nav|length > 1 else 'Bu vaka kilitli' }}, düzenleme yapılamaz. {{ 'Düzeltmek için önce kilidi açın.' if user.role == 'admin' else 'Düzeltme gerekirse koordinatörünüz kilidi açabilir.' }}</span>
@@ -125,7 +125,6 @@
         {% endif %}
     </main>
 
-    <script src="/static/js/case-form.js?v=20261227"></script>
-    <script>lucide.createIcons();</script>
+    <script src="/static/js/case-form.js?v=20261228"></script>
 </body>
 {% endblock %}

@@ -1,4 +1,23 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-23 (Yeni tasarım, Paket 2: kurulum ekranları, denetim izi, protokol)
+
+### Added
+- **Protokol güncellemeleri** (`protocol_notes`): tarihli notlar, Özet sayfasında kişi "Okudum" diyene kadar duyuru. Okuyanlar kimseye gösterilmez.
+- **Protokol dosyaları** (`protocol_files`): PDF, PNG, JPG, WEBP; dosya başına 10 MB, çalışma başına 10 dosya. Eski akış şeması görseli açılışta otomatik taşınır.
+- **Üyeler ve merkezler** (`/project/{id}/members`): üyeler, davetler ve merkezler tek sayfada; davet iptali, çalışmadan çıkarma, kayıtlı kişi ekleme, bağlantıyı tek düğmeyle oluşturup kopyalama.
+- **Denetim izi**: kişi listesi, "Değişiklikler / Tüm kayıtlar", "Kilit açıldıktan sonra değiştirildi" işareti, CSV indirme (`/audit/csv`). Üyelik ve protokol değişiklikleri de kaydedilir.
+- **Form tasarımı**: bölüm adını değiştirme, soruyu birden çok zaman noktasına ekleme, düzenlerken zaman noktasını değiştirme, gerçek veri girişi ekranında önizleme (`/builder/preview`).
+- `static/js/ui.js`, `form-builder.js`, `visits.js`; test senaryosu `scenario_manage.py`. Örnek çalışmaya düzeltme kayıtları ve iki protokol notu.
+
+### Changed
+- Bütün sayfalar yeni görünümde (Analiz, Profil, Yardım, Uygulamalı tur, Tüm çalışmalar dahil). Analizin işleyişi değişmedi.
+- `/dashboard` yalnızca çalışma listesidir. Üyelik adresleri: `/projects/{id}/members/add`, `/members/{kişi}/remove`, `/members/{kişi}/analysis`.
+- Zaman noktası kısa adı "3. ay" için `ay3` önerilir (eskiden `3_ay`).
+- `audit_log.visit_id` sütunu eklendi.
+
+### Fixed
+- Bir bölüm veya soru silindikten sonra eklenen yenisi yukarı/aşağı taşınamayabiliyordu.
+
 ## [Unreleased] - 2026-12-23 (Yeni tasarım, Paket 1: menü, Özet, Vakalar, Veri girişi)
 
 ### Added

@@ -27,14 +27,14 @@ def opens(c,p): return (c.get(f'/project/{p}/analysis').status_code, c.post(f'/p
 YES,NO=(200,409,409),(303,303,303)   # 409: yetki geçti, istek gövdesi boş olduğu için reddedildi
 ok(opens(m,pa)==YES and opens(koord,pa)==YES,'master ve çalışmanın koordinatörü açar'); ok(opens(koord,pb)==NO,'koordinatör başka çalışmada açamaz')
 ok(opens(aras,pa)==NO and '/analysis"' not in aras.get(f'/project/{pa}/cases').text,'araştırmacı izin olmadan açamaz, menüde görmez'); ok(opens(client(),pa)==NO,'giriş yapmadan açılmaz')
-r=koord.post(f'/projects/{pa}/analysts',data={'user_ids':uid('aras')}); ok(opens(aras,pa)==NO,'koordinatör izin veremez'); ok('id="modal-analysts"' not in koord.get('/dashboard').text and 'id="modal-analysts"' in m.get('/dashboard').text,'izin penceresi yalnızca master admine görünür')
-aras.post(f'/projects/{pa}/analysts',data={'user_ids':uid('aras')}); ok(opens(aras,pa)==NO,'araştırmacı kendine izin veremez')
-m.post(f'/projects/{pa}/analysts',data={'user_ids':[uid('aras'),uid('diger')]}); ok(opens(aras,pa)==YES and '/analysis"' in aras.get(f'/project/{pa}/cases').text,'master izin verince açılır, menüye gelir'); ok(opens(diger,pa)==NO,'üye olmayana izin verilemez')
+r=koord.post(f'/projects/{pa}/members/{uid("aras")}/analysis',data={'allow':'1'}); ok(opens(aras,pa)==NO,'koordinatör izin veremez'); ok('Analiz izni ver' not in koord.get(f'/project/{pa}/members').text and 'Analiz izni ver' in m.get(f'/project/{pa}/members').text,'izin düğmesi yalnızca master admine görünür')
+aras.post(f'/projects/{pa}/members/{uid("aras")}/analysis',data={'allow':'1'}); ok(opens(aras,pa)==NO,'araştırmacı kendine izin veremez')
+[m.post(f'/projects/{pa}/members/{uid(x)}/analysis',data={'allow':'1'}) for x in ('aras','diger')]; ok(opens(aras,pa)==YES and '/analysis"' in aras.get(f'/project/{pa}/cases').text,'master izin verince açılır, menüye gelir'); ok(opens(diger,pa)==NO,'üye olmayana izin verilemez')
 log=lambda:q(lambda db:[(a.event,a.detail) for a in db.query(models.AuditLog).filter(models.AuditLog.event.like('analysis%')).order_by(models.AuditLog.id)])
 ok(log()==[('analysis_granted','Aras (aras)')],f'izin denetim izinde {log()}')
-m.post(f'/projects/{pa}/analysts',data={'user_ids':uid('aras')}); ok(len(log())==1,'değişmeyen izin yeniden yazılmaz')
-koord.post(f'/projects/{pa}/members',data={'user_ids':uid('aras')}); ok(opens(aras,pa)==YES,'koordinatör üyeleri kaydedince izin kaybolmaz')
-m.post(f'/projects/{pa}/analysts',data={}); ok(opens(aras,pa)==NO and log()[-1][0]=='analysis_revoked','izin geri alınınca hemen kapanır ve kaydedilir')
+m.post(f'/projects/{pa}/members/{uid("aras")}/analysis',data={'allow':'1'}); ok(len(log())==1,'değişmeyen izin yeniden yazılmaz')
+koord.post(f'/projects/{pa}/members/add',data={'user_id':uid('aras')}); ok(opens(aras,pa)==YES,'zaten üye olan yeniden eklenmez, izin kaybolmaz')
+m.post(f'/projects/{pa}/members/{uid("aras")}/analysis',data={'allow':''}); ok(opens(aras,pa)==NO and log()[-1][0]=='analysis_revoked','izin geri alınınca hemen kapanır ve kaydedilir')
 
 # --- 2) örnek veriyle hesap (demo alanı, koordinatör)
 c=client(); c.post('/demo/start',data={'role':'koordinator'}); page=c.get('/project/3/analysis').text

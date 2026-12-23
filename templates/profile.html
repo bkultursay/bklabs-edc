@@ -2,126 +2,40 @@
 {% block title %}Profilim{% endblock %}
 {% block body %}
 <body class="ui-shell">
-
-    <!-- SOL SABİT MENÜ -->
     {% set active_nav = 'profile' %}
     {% include '_menu.html' %}
 
-    <!-- SAĞ ANA ALAN -->
-    <main id="main-content" class="ui-main">
-        <div class="max-w-2xl mx-auto space-y-5">
+    <main id="main-content" class="ui-main ui-page" style="gap: 36px">
+        <h1 class="ui-h1">Profilim</h1>
+        {% set msg = 'Kaydedildi.' if saved else '' %}
+        {% include '_messages.html' %}
 
-            <div>
-                <h2 class="text-base font-semibold text-slate-900">Hesap &amp; Profil Bilgileri</h2>
-                <p class="text-xs text-slate-500">Kişisel bilgilerinizi ve şifrenizi güncelleyebilirsiniz. Merkez ataması yalnızca proje koordinatörü tarafından değiştirilebilir.</p>
-            </div>
-
-            {% if saved %}
-            <div class="px-3.5 py-2.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Değişiklikler başarıyla kaydedildi.
-            </div>
-            {% endif %}
-
-            {% if error %}
-            <div class="px-3.5 py-2.5 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
-                {{ error }}
-            </div>
-            {% endif %}
-
-            <!-- Kişisel Bilgiler -->
-            <form action="/profile/update" method="POST" class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
-                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
-                    Kişisel Bilgiler
-                </div>
-                <div class="p-5 space-y-4">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Kullanıcı Adı</label>
-                            <input type="text" value="{{ user.username }}" disabled
-                                class="w-full px-3 py-1.5 border border-slate-200 rounded bg-slate-100 text-slate-500 font-mono">
-                        </div>
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Bağlı Olduğunuz Merkez</label>
-                            <div class="flex items-center gap-1.5 w-full px-3 py-1.5 border border-slate-200 rounded bg-slate-100 text-slate-600">
-                                <i data-lucide="lock" class="w-3 h-3 text-slate-400 shrink-0"></i>
-                                <span class="truncate">{{ user.site.name if user.site else (user.center or 'Atanmadı') }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block font-medium text-slate-700 mb-1">İsim Soyisim</label>
-                        <input type="text" name="full_name" value="{{ user.full_name }}" required
-                            class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">E-posta</label>
-                            <input type="email" name="email" value="{{ user.email }}" required
-                                class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                        </div>
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Cep Telefonu</label>
-                            <input type="tel" name="phone" value="{{ user.phone or '' }}" placeholder="05xx xxx xx xx"
-                                class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex justify-end">
-                        <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded shadow-sm transition">
-                            Bilgileri Güncelle
-                        </button>
-                    </div>
-                </div>
+        <section style="max-width: 680px">
+            <h2 class="ui-h2">Bilgilerim</h2>
+            <p class="ui-muted" style="margin: 4px 0 16px; font-size: 15px">Kullanıcı adınız {{ user.username }}. {% if user.role != 'admin' %}{% if user.site %}Merkeziniz {{ user.site.name }}; merkezi{% else %}Merkeziniz atanmamış; merkezi{% endif %} yalnızca koordinatör değiştirebilir.{% endif %}</p>
+            <form action="/profile/update" method="POST" class="ui-fields" style="gap: 18px 20px">
+                <div style="flex: 1 1 100%"><label class="ui-label" for="ad">Ad soyad</label><input id="ad" type="text" name="full_name" value="{{ user.full_name }}" required class="ui-input" autocomplete="name"></div>
+                <div style="flex: 1 1 280px"><label class="ui-label" for="eposta">E-posta</label><input id="eposta" type="email" name="email" value="{{ user.email }}" required class="ui-input" autocomplete="email"></div>
+                <div style="flex: 1 1 280px"><label class="ui-label" for="tel">Cep telefonu</label><input id="tel" type="tel" name="phone" value="{{ user.phone or '' }}" placeholder="05xx xxx xx xx" class="ui-input" autocomplete="tel"></div>
+                <div style="flex: 1 1 100%"><button type="submit" class="ui-btn ui-btn-main">Bilgileri kaydet</button></div>
             </form>
+        </section>
 
-            <!-- Şifre Değiştirme -->
-            <form action="/profile/password" method="POST" class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
-                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
-                    Şifre Değiştir
-                </div>
-                <div class="p-5 space-y-4">
-                    <div>
-                        <label class="block font-medium text-slate-700 mb-1">Mevcut Şifre</label>
-                        <input type="password" name="current_password" required
-                            class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Yeni Şifre (en az 10 karakter)</label>
-                            <input type="password" name="new_password" minlength="10" required
-                                class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                        </div>
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Yeni Şifre (Tekrar)</label>
-                            <input type="password" name="confirm_password" minlength="10" required
-                                class="w-full px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                        </div>
-                    </div>
-                    <div class="pt-2 flex justify-end">
-                        <button type="submit" class="px-4 py-1.5 border border-[#377eb8] text-[#377eb8] hover:bg-blue-50 font-medium rounded transition">
-                            Şifreyi Güncelle
-                        </button>
-                    </div>
-                </div>
+        <section style="max-width: 680px">
+            <h2 class="ui-h2" style="margin-bottom: 14px">Şifre</h2>
+            <form action="/profile/password" method="POST" class="ui-fields" style="gap: 18px 20px">
+                <div style="flex: 1 1 100%"><label class="ui-label" for="eski">Mevcut şifre</label><input id="eski" type="password" name="current_password" required class="ui-input" style="max-width: 330px" autocomplete="current-password"></div>
+                <div style="flex: 1 1 280px"><label class="ui-label" for="yeni">Yeni şifre (en az 10 karakter)</label><input id="yeni" type="password" name="new_password" minlength="10" required class="ui-input" autocomplete="new-password"></div>
+                <div style="flex: 1 1 280px"><label class="ui-label" for="yeni2">Yeni şifre (yeniden)</label><input id="yeni2" type="password" name="confirm_password" minlength="10" required class="ui-input" autocomplete="new-password"></div>
+                <div style="flex: 1 1 100%"><button type="submit" class="ui-btn">Şifreyi değiştir</button></div>
             </form>
+        </section>
 
-            <!-- Oturumlar -->
-            <div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden text-xs">
-                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">Oturumlar</div>
-                <form action="/profile/logout-all" method="POST" class="p-5 flex flex-wrap items-center justify-between gap-3"
-                    onsubmit="return confirm('Tüm cihazlardaki oturumlar (bu cihaz dahil) kapatılsın mı?');">
-                    <p class="text-slate-500 max-w-md">Başka bir cihazda açık bıraktığınız veya şüphelendiğiniz oturumları kapatmak için kullanın. Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlar zaten kapanır.</p>
-                    <button type="submit" class="px-4 py-1.5 border border-red-200 text-[#e43631] hover:bg-red-50 font-medium rounded transition">Tüm cihazlardan çıkış yap</button>
-                </form>
-            </div>
-
-        </div>
+        <section style="max-width: 680px">
+            <h2 class="ui-h2">Oturumlar</h2>
+            <p class="ui-muted" style="margin: 4px 0 14px; font-size: 15px">Başka bir cihazda oturumunuzu açık bıraktıysanız hepsini birden kapatabilirsiniz. Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlar zaten kapanır.</p>
+            <form action="/profile/logout-all" method="POST" data-ask="Bu cihaz dahil bütün cihazlardaki oturumlar kapatılsın mı?"><button type="submit" class="ui-btn" style="color: var(--danger)">Tüm cihazlardan çıkış yap</button></form>
+        </section>
     </main>
-
-    <script>
-        lucide.createIcons();
-    </script>
 </body>
 {% endblock %}

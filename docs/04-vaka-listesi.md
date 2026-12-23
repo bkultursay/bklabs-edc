@@ -10,6 +10,7 @@ ozet: Bekleyen vakalar, vaka listesi, doluluk göstergeleri ve süzgeçler.
 Çalışmanızı açınca **Özet** gelir.
 
 - **Sizi bekleyen vakalar:** Yarım kalan ve hiç başlanmamış kayıtlar. Koordinatörde, verisi tamam olup kilitlenmemiş vakalar listenin başında durur ve **Kilitle** ile doğrudan kilitlenir. Hiç başlanmamış takip ziyaretleri burada yer almaz, çünkü zamanı gelmemiş olabilir.
+- **Protokol güncellemesi:** Protokolde bir değişiklik duyurulduysa en üstte görünür. **Okudum** deyince kalkar; notlar **Protokol** sayfasında durur.
 - **Kilitli vakalar:** Merkezlere ve zaman noktalarına göre kaç vakanın kilitlendiği. Araştırmacı yalnızca görebildiği merkezleri görür.
 
 ## Vakalar sayfası

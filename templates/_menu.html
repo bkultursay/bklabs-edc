@@ -1,8 +1,8 @@
 {# Sol menü. `active_nav` hangi satırın seçili olduğunu söyler; `project` yoksa çalışma dışı sayfadır. #}
 {% set m = nav(user, project|default(none)) %}
 {% set here = active_nav|default('') %}
-{% macro item(key, url, icon, text, count=none, id=none) %}
-<a href="{{ url }}"{% if id %} id="{{ id }}"{% endif %}{% if here == key %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i><span>{{ text }}</span>{% if count is not none %}<span class="n">{{ count }}</span>{% endif %}</a>
+{% macro item(key, url, icon, text, count=none) %}
+<a href="{{ url }}"{% if here == key %} aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i><span>{{ text }}</span>{% if count is not none %}<span class="n">{{ count }}</span>{% endif %}</a>
 {% endmacro %}
 <aside class="ui-menu">
     <a href="{{ m.home }}" class="ui-brand">{% include '_brand_mark.html' %}BKLabs</a>
@@ -35,20 +35,15 @@
         {{ item('builder', base ~ '/builder', 'sliders-horizontal', 'Form tasarımı') }}
         {{ item('visits', base ~ '/visits', 'calendar-range', 'Zaman noktaları') }}
         {{ item('protocol', base ~ '/protocol', 'file-text', 'Protokol ve kriterler') }}
-        {{ item('users', '/dashboard#users', 'users', 'Üyeler ve merkezler', id='nav-users') }}
-        {{ item('invites', '/dashboard#invites', 'link-2', 'Davetler', id='nav-invites') }}
+        {{ item('users', base ~ '/members', 'users', 'Üyeler ve merkezler') }}
         {{ item('audit', base ~ '/audit', 'history', 'Denetim izi') }}
-        {{ item('projects', '/dashboard#projects', 'folder-kanban', 'Tüm çalışmalar' if user.is_master else 'Çalışma ayarları', id='nav-projects') }}
+        {% if user.is_master %}{{ item('projects', '/dashboard', 'folder-kanban', 'Tüm çalışmalar') }}{% endif %}
     </nav>
     {% endif %}
     {% else %}
     <div class="ui-study"><div class="ui-role">{{ m.role }}</div></div>
     <nav class="ui-nav" aria-label="Genel">
-        {{ item('projects', '/dashboard#projects', 'folder-kanban', 'Tüm çalışmalar' if user.is_master else 'Çalışmalarım', m.projects|length, 'nav-projects') }}
-        {% if user.role == 'admin' %}
-        {{ item('users', '/dashboard#users', 'users', 'Üyeler ve merkezler', id='nav-users') }}
-        {{ item('invites', '/dashboard#invites', 'link-2', 'Davetler', id='nav-invites') }}
-        {% endif %}
+        {{ item('projects', '/dashboard', 'folder-kanban', 'Tüm çalışmalar' if user.is_master else 'Çalışmalarım', m.projects|length) }}
     </nav>
     {% endif %}
 

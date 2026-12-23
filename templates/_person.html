@@ -1,0 +1,47 @@
+{# Bir kişinin satırı ve "Düzenle" kutusu (Üyeler sayfası ile master adminin çalışması olmayan hesaplar listesi) #}
+{% macro person(u, can_edit, reset, sites, viewer, base_url, project=none, member=none) %}
+{% set pid = project.id if project else '' %}
+<div style="border-bottom: 1px solid var(--line)">
+    <div class="ui-line" style="border: 0">
+        <div style="flex: 2 1 250px"><div style="font-weight: 600{% if not u.is_active %}; color: #5f6e7e{% endif %}">{{ u.full_name }}</div><div class="ui-sub">{{ u.email }}{% if u.phone %}, {{ u.phone }}{% endif %}</div></div>
+        <div style="flex: 1 1 130px">{{ 'Master admin' if u.is_master else 'Koordinatör' if u.role == 'admin' else 'Araştırmacı' }}</div>
+        <div style="flex: 1 1 190px; color: {{ 'var(--ink-2)' if u.is_active and not reset else 'var(--amber)' }}">
+            {{- [none if u.is_active else 'Pasif', 'Şifre bağlantısı bekliyor' if reset and u.is_active else none, 'Analiz izni var' if member and member.can_analyze and u.role != 'admin' else none]|select|join(', ') }}
+        </div>
+        <div style="flex: 0 0 90px; text-align: right">{% if can_edit %}<button type="button" class="ui-act ui-act-main"{% if u.role != 'admin' %} data-tour="edit-person"{% endif %} data-toggle="#kisi-{{ u.id }}" data-open-text="Kapat" aria-expanded="false" aria-label="{{ u.full_name }}: düzenle">Düzenle</button>{% endif %}</div>
+    </div>
+    {% if can_edit %}
+    <div id="kisi-{{ u.id }}" class="ui-form" style="gap: 10px; margin-bottom: 14px" hidden>
+        {% if u.role != 'admin' %}
+        <form action="/users/{{ u.id }}/site" method="POST" class="ui-set" style="align-items: flex-end">
+            <input type="hidden" name="back" value="{{ pid }}">
+            <div><label class="ui-label" for="merkez-{{ u.id }}">Merkezi</label>
+                <select id="merkez-{{ u.id }}" name="site_id" class="ui-input" style="width: 240px"><option value="">Atanmadı</option>{% for s in sites %}<option value="{{ s.id }}" {% if u.site_id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+            <button type="submit" class="ui-btn">Merkezi kaydet</button>
+        </form>
+        {% endif %}
+        {% if reset %}
+        <div class="ui-set" style="gap: 6px 16px"><span class="ui-sub">Şifre bağlantısı {{ reset.expires_at|tr_date }}, {{ reset.expires_at|tr_time }} saatine kadar geçerli.</span><button type="button" class="ui-act ui-act-main" data-copy="{{ base_url }}/reset?token={{ reset.token }}">Bağlantıyı kopyala</button></div>
+        {% endif %}
+        <div class="ui-set" style="gap: 0 24px">
+            <form action="/users/{{ u.id }}/reset-link" method="POST" data-copy-link><input type="hidden" name="back" value="{{ pid }}"><button type="submit" class="ui-act ui-act-main" title="24 saat geçerli, tek kullanımlık">{{ 'Yeni şifre bağlantısı oluştur ve kopyala' if reset else 'Şifre sıfırlama bağlantısı oluştur ve kopyala' }}</button></form>
+            {% if member and viewer.is_master and u.role != 'admin' %}
+            <form action="/projects/{{ pid }}/members/{{ u.id }}/analysis" method="POST"><input type="hidden" name="allow" value="{{ '' if member.can_analyze else '1' }}"><button type="submit" class="ui-act ui-act-main">{{ 'Analiz iznini kaldır' if member.can_analyze else 'Analiz izni ver' }}</button></form>
+            {% endif %}
+            {% if viewer.is_master %}
+            <form action="/users/{{ u.id }}/role" method="POST" data-ask="{{ u.full_name }} {{ 'araştırmacıya çevrilsin mi? Yönetim yetkilerini kaybeder ve oturumu kapanır.' if u.role == 'admin' else 'koordinatör yapılsın mı? Üyesi olduğu çalışmaları yönetebilir. Oturumu kapanır, yeniden giriş yapar.' }}">
+                <input type="hidden" name="back" value="{{ pid }}"><input type="hidden" name="role" value="{{ 'researcher' if u.role == 'admin' else 'coordinator' }}"><button type="submit" class="ui-act ui-act-main">{{ 'Araştırmacı yap' if u.role == 'admin' else 'Koordinatör yap' }}</button></form>
+            {% endif %}
+            {% if member %}
+            <form action="/projects/{{ pid }}/members/{{ u.id }}/remove" method="POST" data-ask="{{ u.full_name }} bu çalışmadan çıkarılsın mı? Hesabı ve girdiği veriler durur."><button type="submit" class="ui-act ui-act-danger">Çalışmadan çıkar</button></form>
+            {% endif %}
+            {% if u.is_active %}
+            <form action="/users/{{ u.id }}/deactivate" method="POST" data-name="{{ u.full_name }}" data-ask="{{ u.full_name }} pasife alınsın mı? Hiçbir çalışmaya giremez ve açık oturumları hemen kapanır. Girdiği veriler ve denetim izi korunur; istediğiniz zaman yeniden etkinleştirebilirsiniz."><input type="hidden" name="back" value="{{ pid }}"><button type="submit" class="ui-act ui-act-danger">Pasife al</button></form>
+            {% else %}
+            <form action="/users/{{ u.id }}/activate" method="POST"><input type="hidden" name="back" value="{{ pid }}"><button type="submit" class="ui-act ui-act-main">Yeniden etkinleştir</button></form>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}

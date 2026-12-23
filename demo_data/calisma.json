@@ -39,5 +39,14 @@
   "citation": {
     "text": "Kultursay, Barkin, et al. “Left ventricular transmural pressure and ventilatory inefficiency during exercise in advanced heart failure.” ESC Heart Failure, vol. 13, no. 5 (2026): xvag247. doi:10.1093/eschf/xvag247",
     "url": "https://doi.org/10.1093/eschf/xvag247"
-  }
+  },
+  "updates": [
+    {"days_ago": 52, "text": "Dışlama kriterleri netleştirildi."},
+    {"days_ago": 5, "text": "Peak VO₂ ölçümü 3. ay kontrolünde de istenecek."}
+  ],
+  "corrections": [
+    {"case": "demo-a-009", "visit": "baslangic", "variable": "kreatinin", "first": "1.1"},
+    {"case": "demo-b-002", "visit": "baslangic", "variable": "hemoglobin", "first": "9.1"},
+    {"case": "demo-a-007", "visit": "baslangic", "variable": "peak_vo2", "first": "11.2", "after_unlock": true}
+  ]
 }

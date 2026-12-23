@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from '_person.html' import person %}
+{% block title %}Üyeler ve merkezler - {{ project.title }}{% endblock %}
+{% block body %}
+<body class="ui-shell">
+    {% set active_nav = 'users' %}
+    {% include '_menu.html' %}
+
+    <main id="main-content" class="ui-main ui-page" style="gap: 28px">
+        <header class="ui-row">
+            <h1 class="ui-h1">Üyeler ve merkezler</h1>
+            <div class="ui-set">
+                {% if candidates %}<button type="button" class="ui-btn" data-toggle="#add-member" data-tour="members" aria-expanded="false">Kayıtlı kişi ekle</button>{% endif %}
+                <button type="button" class="ui-btn" data-toggle="#add-site" data-tour="add-site" aria-expanded="false">Merkez ekle</button>
+            </div>
+        </header>
+        {% include '_messages.html' %}
+
+        {% if candidates %}
+        <form id="add-member" action="/projects/{{ project.id }}/members/add" method="POST" class="ui-form" style="gap: 10px" hidden>
+            <label class="ui-label" for="kisi" style="margin: 0">Başka bir çalışmada hesabı olan kişi</label>
+            <div class="ui-set">
+                <select id="kisi" name="user_id" class="ui-input" style="min-width: 300px; max-width: 100%">{% for u in candidates %}<option value="{{ u.id }}">{{ u.full_name }} ({{ 'Koordinatör' if u.role == 'admin' else u.site.name if u.site else 'merkezi yok' }})</option>{% endfor %}</select>
+                <button type="submit" class="ui-btn ui-btn-main">Çalışmaya ekle</button>
+            </div>
+            <p class="ui-hint">Hesabı olmayan kişiyi aşağıda merkezinin yanındaki “Davet et” ile çağırın.</p>
+        </form>
+        {% endif %}
+        <form id="add-site" action="/sites/create" method="POST" class="ui-form" style="gap: 10px" hidden>
+            <input type="hidden" name="back" value="{{ project.id }}">
+            <label class="ui-label" for="merkez-adi" style="margin: 0">Merkez adı</label>
+            <div class="ui-set"><input id="merkez-adi" name="name" class="ui-input" style="width: 300px" required maxlength="120"><button type="submit" class="ui-btn ui-btn-main">Ekle</button></div>
+        </form>
+
+        {% for g in groups %}
+        <section>
+            <div class="ui-head">
+                <h2 class="ui-h2">{{ g.name }}{% if g.site %} <span class="ui-muted" style="font-weight: 400; font-size: 15px">{{ g.members|length }} kişi, {{ g.cases }} vaka</span>{% endif %}</h2>
+                {% if g.site %}
+                <div class="ui-set" style="gap: 0 20px">
+                    {% if user.is_master %}<button type="button" class="ui-act" data-toggle="#site-{{ g.site.id }}" aria-expanded="false" aria-label="{{ g.name }}: merkezi düzenle">Merkezi düzenle</button>{% endif %}
+                    <button type="button" class="ui-act ui-act-main" data-toggle="#invite-{{ g.site.id }}" aria-expanded="false" aria-label="{{ g.name }}: davet et"{% if loop.index == 2 %} data-tour="invite"{% endif %}>Davet et</button>
+                </div>
+                {% endif %}
+            </div>
+            {% if g.site and user.is_master %}
+            <div id="site-{{ g.site.id }}" class="ui-form" style="margin-top: 12px; gap: 6px" hidden>
+                <form action="/sites/{{ g.site.id }}/rename" method="POST" class="ui-set"><input type="hidden" name="back" value="{{ project.id }}"><input name="name" value="{{ g.name }}" class="ui-input" style="width: 300px" aria-label="Merkez adı" required maxlength="120"><button type="submit" class="ui-btn">Adı kaydet</button></form>
+                <form action="/sites/{{ g.site.id }}/delete" method="POST" data-name="{{ g.name }}" data-ask="{{ g.name }} merkezi silinsin mi?"><input type="hidden" name="back" value="{{ project.id }}"><button type="submit" class="ui-act ui-act-danger">Merkezi sil</button> <span class="ui-hint" style="display: inline">Merkezler bütün çalışmalarda ortaktır. Kişisi veya vakası olan merkez silinmez.</span></form>
+            </div>
+            {% endif %}
+            {% if g.site %}
+            <form id="invite-{{ g.site.id }}" action="/invites/create" method="POST" class="ui-form" style="margin-top: 12px; gap: 12px" data-copy-link hidden>
+                <input type="hidden" name="project_id" value="{{ project.id }}"><input type="hidden" name="site_id" value="{{ g.site.id }}">
+                <div class="ui-set" style="align-items: flex-end">
+                    <div><label class="ui-label" for="kim-{{ g.site.id }}">Kimin için? (isteğe bağlı)</label><input id="kim-{{ g.site.id }}" name="email" class="ui-input" style="width: 260px" placeholder="ör. Dr. Ayşe" maxlength="120"></div>
+                    {% if user.is_master %}<div><label class="ui-label" for="rol-{{ g.site.id }}">Rolü</label><select id="rol-{{ g.site.id }}" name="role" class="ui-input"><option value="researcher">Araştırmacı</option><option value="coordinator">Koordinatör</option></select></div>{% endif %}
+                    <button type="submit" class="ui-btn ui-btn-main">Bağlantı oluştur ve kopyala</button>
+                </div>
+                <p class="ui-hint">Bağlantı tek kişiliktir ve 7 gün geçerlidir; siz gönderirsiniz. Kaydolan kişi {{ g.name }} merkezine eklenir.</p>
+            </form>
+            {% endif %}
+
+            {% for m in g.members %}{{ person(m.user, m.user_id in editable, resets.get(m.user_id), sites, user, base_url, project, m) }}{% endfor %}
+            {% for i in g.invites %}
+            <div class="ui-line">
+                <div style="flex: 2 1 250px"><div style="font-weight: 600">{{ i.email or 'İsimsiz davet' }}</div><div class="ui-sub">Henüz kaydolmadı</div></div>
+                <div style="flex: 1 1 130px">{{ 'Koordinatör' if i.role == 'admin' else 'Araştırmacı' }}</div>
+                <div style="flex: 1 1 190px; color: var(--amber)">Davet, son gün {{ i.expires_at|tr_date }}</div>
+                <div class="ui-set" style="gap: 0 16px"><button type="button" class="ui-act ui-act-main" data-copy="{{ base_url }}/register?token={{ i.token }}">Bağlantıyı kopyala</button>
+                    <form action="/invites/{{ i.id }}/cancel" method="POST" data-ask="Bu davet iptal edilsin mi? Bağlantı artık çalışmaz."><button type="submit" class="ui-act ui-act-danger">İptal et</button></form></div>
+            </div>
+            {% endfor %}
+            {% if not g.members and not g.invites %}<p class="ui-muted" style="margin: 0; padding: 14px 0">{{ 'Bu merkezde henüz kimse yok.' if g.site else 'Bu çalışmaya henüz koordinatör atanmadı.' }}</p>{% endif %}
+        </section>
+        {% endfor %}
+        {% if not sites %}<p class="ui-muted" style="margin: 0">Araştırmacı davet etmek için önce bir merkez ekleyin.</p>{% endif %}
+
+        <section>
+            <div class="ui-head"><h2 class="ui-h2">Merkezler arası görünüm <span class="ui-muted" style="font-weight: 400; font-size: 15px">{{ 'açık' if project.allow_peer_view else 'kapalı' }}</span></h2>
+                <form action="/projects/{{ project.id }}/cross-center" method="POST"><button type="submit" class="ui-act ui-act-main">{{ 'Kapat' if project.allow_peer_view else 'Aç' }}</button></form></div>
+            <p class="ui-muted" style="margin: 0; padding: 12px 0; font-size: 15px">{{ 'Araştırmacılar bütün merkezlerin vakalarını görür ama yalnızca kendi merkezininkileri değiştirebilir.' if project.allow_peer_view else 'Araştırmacılar yalnızca kendi merkezlerinin vakalarını görür. Açarsanız diğer merkezleri de salt okunur görürler.' }}</p>
+        </section>
+    </main>
+</body>
+{% endblock %}

@@ -196,6 +196,7 @@ def _render_case_form(
     submitted_missing: Optional[set] = None,
     errors: Optional[List[str]] = None,
     confirmed: Optional[set] = None,
+    preview: bool = False,
 ):
     plan = visit_service.schedule(db, project)
     visits = visit_service.active_visits(project, plan)
@@ -229,8 +230,10 @@ def _render_case_form(
         missing_ids = (missing_ids - set(submitted)) | (submitted_missing or set())
 
     neighbours = visible_cases(user, project, db)
-    prev_case = neighbours.filter(models.Case.id < case.id).order_by(models.Case.id.desc()).first()
-    next_case = neighbours.filter(models.Case.id > case.id).order_by(models.Case.id.asc()).first()
+    prev_case = next_case = None
+    if not preview:
+        prev_case = neighbours.filter(models.Case.id < case.id).order_by(models.Case.id.desc()).first()
+        next_case = neighbours.filter(models.Case.id > case.id).order_by(models.Case.id.asc()).first()
     now = next(n for n in visits_nav if n["visit"] is visit)
 
     return templates.TemplateResponse(
@@ -242,10 +245,25 @@ def _render_case_form(
             "visit_locked": now["locked"], "empty_count": now["total"] - now["filled"],
             "values_map": values_map, "missing_ids": missing_ids,
             "saved_values": saved_values, "saved_missing": saved_missing, "confirmed": confirmed or set(),
-            "prev_case": prev_case, "next_case": next_case, "saved": saved, "errors": errors or [],
+            "preview": preview, "prev_case": prev_case, "next_case": next_case, "saved": saved, "errors": errors or [],
         },
         status_code=422 if errors else 200,
     )
+
+
+@router.get("/project/{project_id}/builder/preview", response_class=HTMLResponse)
+def preview_form(
+    project_id: int,
+    request: Request,
+    visit_id: Optional[int] = None,
+    section_id: Optional[int] = None,
+    user: models.User = Depends(current_user),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
+):
+    """Veri girişi ekranının aynısı, boş ve kaydetmeyen hâliyle. Vaka nesnesi veritabanına eklenmez."""
+    return _render_case_form(request, db, user, project, models.Case(id=0, case_code="Form önizleme"), visit_id, section_id,
+                             preview=True)
 
 
 @router.get("/project/{project_id}/cases/{case_id}", response_class=HTMLResponse)

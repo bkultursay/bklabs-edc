@@ -93,9 +93,6 @@ class Project(Base):
     protocol_summary = Column(Text, nullable=True)
     protocol_inclusion = Column(Text, nullable=True)
     protocol_exclusion = Column(Text, nullable=True)
-    protocol_image = deferred(Column(LargeBinary, nullable=True))  # yalnızca gerektiğinde yüklenir
-    protocol_image_type = Column(String, nullable=True)
-    protocol_image_version = Column(Integer, default=0)
 
     members = relationship("ProjectMember", back_populates="project", cascade="all, delete-orphan")
     visits = relationship(
@@ -258,8 +255,44 @@ class AuditLog(Base):
     variable_id = Column(Integer, nullable=True)
     variable_code = Column(String, nullable=True)
     variable_label = Column(String, nullable=True)
+    visit_id = Column(Integer, nullable=True)       # eski kayıtlarda boştur; o zaman ada bakılır
     visit_name = Column(String, nullable=True)      # o andaki zaman noktası adı
     event = Column(String, nullable=False, index=True)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
     detail = Column(String, nullable=True)
+
+
+# 10. PROTOKOL GÜNCELLEMELERİ VE DOSYALARI
+class ProtocolNote(Base):
+    """Tarihli protokol güncellemesi ("Peak VO2 3. ayda da istenecek"). Özet sayfasında duyurulur."""
+    __tablename__ = "protocol_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    author_id = Column(Integer, nullable=True)
+    author_name = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ProtocolNoteRead(Base):
+    """Kişinin "Okudum" dediği son güncelleme; yalnızca duyuruyu o kişiden kaldırmak içindir, kimseye gösterilmez."""
+    __tablename__ = "protocol_note_reads"
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_note_read"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    note_id = Column(Integer, nullable=False)
+
+
+class ProtocolFile(Base):
+    __tablename__ = "protocol_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    content_type = Column(String, nullable=False)
+    data = deferred(Column(LargeBinary, nullable=False))  # yalnızca dosya açılırken yüklenir
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

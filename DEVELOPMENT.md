@@ -36,13 +36,14 @@ uvicorn main:app --reload
 | `middleware.py` | CSRF denetimi, güvenlik başlıkları, oturum yenileme |
 | `routers/login.py` | Giriş, davetle kayıt, şifre sıfırlama, çıkış |
 | `nav.py`, `templates/_menu.html` | Sol menü ve giriş sonrası açılacak sayfa |
-| `routers/dashboard.py` | Çalışma listesi, proje oluşturma, üyeler, merkezler arası görünüm |
+| `routers/dashboard.py` | Çalışma listesi, yeni çalışma, çalışması olmayan hesaplar |
+| `routers/members.py`, `member_service.py`, `templates/_person.html` | Üyeler ve merkezler sayfası, analiz izni, merkezler arası görünüm |
 | `routers/overview.py` | Çalışmanın Özet sayfası |
 | `routers/accounts.py` | Merkezler, hesaplar, roller, davetler |
 | `routers/profile.py` | Profilim |
-| `routers/protocol.py` | Protokol & Kriterler |
-| `routers/builder.py` | Form tasarımı |
-| `routers/visits.py` | Zaman Noktaları sayfası |
+| `routers/protocol.py`, `protocol_service.py` | Protokol metni, güncellemeler (Özet duyurusu), dosyalar |
+| `routers/builder.py`, `static/js/form-builder.js` | Form tasarımı |
+| `routers/visits.py`, `static/js/visits.js` | Zaman noktaları sayfası |
 | `routers/cases.py`, `static/js/case-form.js` | Vaka listesi, veri girişi, kilit |
 | `routers/export.py` | Dışa aktarma (.zip) |
 | `routers/analysis.py` | Analiz & İstatistik (izin: `permissions.can_analyze`) |
@@ -87,7 +88,7 @@ indirip dosya adını ve şablonlardaki bağlantıyı değiştirin. (`tests/test
 
 ## Tailwind CSS
 
-Yeni ekranlar `static/src/tw.css` içindeki `ui-*` sınıflarını kullanır (renkler dosyanın başındaki değişkenlerde). Eski ekranlar Tailwind sınıflarıyla durur; Paket 2'de aynı sınıflara geçecek.
+Ekranlar `static/src/tw.css` içindeki elle yazılmış `ui-*` sınıflarını kullanır (renkler dosyanın başındaki değişkenlerde). Açılır kutu, onay sorusu, kopyalama gibi ortak davranışlar `static/js/ui.js` içindedir ve HTML'de `data-*` ile çağrılır.
 Şablonlarda yeni sınıf kullanınca derleyin:
 ```bash
 npx tailwindcss@3 -c tailwind.config.js -i static/src/tw.css -o static/css/app.css --minify

@@ -41,7 +41,7 @@ class Column:
         return f"{text} - {self.visit.name}" if self.suffixed else text
 
 
-def _csv_safe(value, numeric: bool = False) -> str:
+def csv_safe(value, numeric: bool = False) -> str:
     """Excel formül enjeksiyonunu önler: =, +, -, @ ile başlayan metinlerin başına ' eklenir."""
     text = "" if value is None else str(value)
     if numeric:
@@ -67,8 +67,8 @@ def _csv_cell(col: Column, value: Optional[str], labeled: bool) -> str:
     if value is None:
         return "NA"
     if labeled and col.var.var_type == "single_choice":
-        return _csv_safe({str(o["code"]): o["label"] for o in col.options}.get(value, value))
-    return _csv_safe(value, numeric=col.var.var_type in ("numeric", "single_choice"))
+        return csv_safe({str(o["code"]): o["label"] for o in col.options}.get(value, value))
+    return csv_safe(value, numeric=col.var.var_type in ("numeric", "single_choice"))
 
 
 def _spss_names(names: List[str]) -> List[str]:
@@ -242,7 +242,7 @@ def build_zip(db: Session, project: models.Project, cases: List[models.Case]) ->
 
     def table(meta_names, metas, cols, rows, labeled):
         body = [
-            [meta[0]] + [_csv_safe(x) if isinstance(x, str) else x for x in meta[1:]]
+            [meta[0]] + [csv_safe(x) if isinstance(x, str) else x for x in meta[1:]]
             + [_csv_cell(c, row[c.name], labeled) for c in cols]
             for meta, row in zip(metas, rows)
         ]
@@ -251,10 +251,10 @@ def build_zip(db: Session, project: models.Project, cases: List[models.Case]) ->
     dict_rows = [["var_name", "section", "label", "var_type", "unit", "min_val", "max_val", "choices", "visits", "wide_columns"]]
     for sec, v, options, where, own in dictionary:
         dict_rows.append([
-            v.var_name, _csv_safe(sec.title), _csv_safe(v.label), v.var_type, _csv_safe(v.unit or ""),
+            v.var_name, csv_safe(sec.title), csv_safe(v.label), v.var_type, csv_safe(v.unit or ""),
             v.min_val if v.min_val is not None else "", v.max_val if v.max_val is not None else "",
-            _csv_safe(" | ".join(f"{o['code']}={o['label']}" for o in options)),
-            _csv_safe(" | ".join(vis.name for vis in where)), " | ".join(c.name for c in own),
+            csv_safe(" | ".join(f"{o['code']}={o['label']}" for o in options)),
+            csv_safe(" | ".join(vis.name for vis in where)), " | ".join(c.name for c in own),
         ])
 
     baseline_only = [(c.var.var_name, c.name) for c in wide if not c.suffixed]
@@ -269,7 +269,7 @@ def build_zip(db: Session, project: models.Project, cases: List[models.Case]) ->
         files["dataset_long.sav"] = _sav(LONG_META, long_meta, long, long_rows)
     files["data_dictionary.csv"] = _csv(dict_rows)
     files["missing_data.csv"] = _csv(
-        [["case_code", "visit", "var_name", "label", "status"]] + [[_csv_safe(x) for x in row] for row in missing_rows]
+        [["case_code", "visit", "var_name", "label", "status"]] + [[csv_safe(x) for x in row] for row in missing_rows]
     )
     files["load_data.R"] = _r_script(project, wide, long, len(cases), multi, baseline_only)
 

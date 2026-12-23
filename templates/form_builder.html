@@ -1,575 +1,110 @@
 {% extends "base.html" %}
-{% block title %}Form Tasarımcısı - {{ project.title }}{% endblock %}
+{% block title %}Form tasarımı - {{ project.title }}{% endblock %}
 {% block body %}
 <body class="ui-shell">
-
-    <!-- SOL SABİT MENÜ (SIDEBAR) -->
     {% set active_nav = 'builder' %}
-{% include '_menu.html' %}
+    {% include '_menu.html' %}
+    {% set base = '/project/' ~ project.id %}
+    {% set sections = project.sections %}
 
+    <main id="main-content" class="ui-main ui-page" style="gap: 24px">
+        <header class="ui-row">
+            <h1 class="ui-h1">Form tasarımı</h1>
+            {% if questions or sections|length > 1 %}<a href="{{ base }}/builder/preview" class="ui-btn">Formu önizle</a>{% endif %}
+        </header>
+        {% include '_messages.html' %}
 
-    <!-- SAĞ ANA ÇALIŞMA ALANI -->
-    <main id="main-content" class="ui-main">
-        <div class="max-w-6xl mx-auto">
-
-            <!-- Üst Başlık ve Önizleme Butonu -->
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">Form Tasarımcısı: {{ project.title }}</h2>
-                    <p class="text-xs text-slate-500">Önce form bölümlerini (sekmeleri) oluşturun, ardından her bölümün altına değişkenleri ekleyin. Tekrarlı ölçüm için <a href="/project/{{ project.id }}/visits" class="text-[#377eb8] hover:underline">Zaman Noktaları</a> sayfasını kullanın.</p>
-                </div>
-                <button type="button" onclick="openPreviewModal()"
-                    class="inline-flex items-center shrink-0 whitespace-nowrap ml-4 px-3.5 py-1.5 border border-[#377eb8] text-[#377eb8] bg-white hover:bg-blue-50 text-xs font-medium rounded shadow-sm transition">
-                    <i data-lucide="eye" class="w-4 h-4 mr-1.5 inline-block"></i>
-                    <span>Formu Önizle</span>
-                </button>
-            </div>
-
-            <!-- Hata / Bilgi Bildirimi -->
-            {% if error %}
-            <div class="mb-4 px-3.5 py-2 rounded text-xs font-medium bg-red-50 text-[#e43631] border border-red-200">
-                {{ error }}
-            </div>
-            {% endif %}
-
-            <!-- BÖLÜMLER (SEKMELER) YÖNETİM ŞERİDİ -->
-            <div class="bg-white border border-slate-200 rounded-lg p-3.5 mb-5 shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <!-- Sekme Listesi -->
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        {% for sec in project.sections %}
-                        <div class="inline-flex items-center rounded border text-xs {% if active_section and active_section.id == sec.id %}border-[#377eb8] bg-blue-50/60 text-[#377eb8] font-semibold{% else %}border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100{% endif %}">
-                            <a href="/project/{{ project.id }}/builder?section_id={{ sec.id }}" class="px-3 py-1.5">
-                                {{ sec.title }} <span class="text-[10px] opacity-75">({{ sec.variables|length }})</span>
-                            </a>
-                            <!-- Sıralama ve Silme Kontrolleri -->
-                            <div class="flex items-center border-l border-slate-200/80 px-1 space-x-0.5 text-[11px] text-slate-400">
-                                {% if not loop.first %}
-                                <form action="/project/{{ project.id }}/sections/{{ sec.id }}/move" method="POST" class="inline">
-                                    <input type="hidden" name="direction" value="left">
-                                    <button type="submit" title="Sola taşı" class="hover:text-slate-700 px-0.5">&lsaquo;</button>
-                                </form>
-                                {% endif %}
-                                {% if not loop.last %}
-                                <form action="/project/{{ project.id }}/sections/{{ sec.id }}/move" method="POST" class="inline">
-                                    <input type="hidden" name="direction" value="right">
-                                    <button type="submit" title="Sağa taşı" class="hover:text-slate-700 px-0.5">&rsaquo;</button>
-                                </form>
-                                {% endif %}
-                                <form action="/project/{{ project.id }}/sections/{{ sec.id }}/delete" method="POST" class="inline"
-                                    onsubmit="return confirm('Bu bölüm kaldırılacak. Verisi olan değişkenler arşivlenir (geri yüklenebilir), verisi olmayanlar silinir. Emin misiniz?');">
-                                    <button type="submit" title="Bölümü sil" class="hover:text-[#e43631] px-1">&times;</button>
-                                </form>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    <!-- Yeni Bölüm Ekle Formu -->
-                    <form action="/project/{{ project.id }}/sections/create" method="POST" class="flex items-center space-x-1.5">
-                        <input type="text" name="title" placeholder="Yeni bölüm adı (örn: Lab)" required
-                            class="px-2.5 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:border-[#377eb8] w-48">
-                        <button type="submit" class="inline-flex items-center px-3 py-1.5 btn-primary text-white text-xs font-medium rounded transition">
-                            <i data-lucide="plus" class="w-3.5 h-3.5 mr-1 inline-block"></i>
-                            <span>Bölüm Ekle</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            {% if not active_section %}
-            <!-- Henüz hiç bölüm yoksa -->
-            <div class="bg-white border border-slate-200 rounded-lg p-10 text-center">
-                <p class="text-sm font-medium text-slate-700">Bu projede henüz bir bölüm (sekme) oluşturulmamış.</p>
-                <p class="text-xs text-slate-400 mt-1">Yukarıdaki kutucuğa "Demografik", "Ekokardiyografi" veya "Laboratuvar" yazarak ilk bölümünüzü ekleyin.</p>
-            </div>
-            {% else %}
-
-            <!-- ALT ÇALIŞMA ALANI: SOLDA DEĞİŞKEN EKLEME FORMU, SAĞDA DEĞİŞKEN LİSTESİ -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-                <!-- SOL KOLON (5 birim): YENİ DEĞİŞKEN EKLEME KARTI -->
-                <div data-tour="add-variable" class="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2.5 mb-3.5">
-                        "{{ active_section.title }}" Bölümüne Değişken Ekle
-                    </h3>
-
-                    <form action="/project/{{ project.id }}/sections/{{ active_section.id }}/variables/create" method="POST" class="space-y-3 text-xs">
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Form Etiketi (Ekranda Görünen Ad)</label>
-                            <input type="text" id="new_label" name="label" placeholder="Örn: Mitral Yetersizliği" required
-                                oninput="autoSuggestVarName(this.value, 'new_var_name')"
-                                class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                        </div>
-
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">
-                                Değişken Kodu <span class="text-[11px] font-normal text-slate-400">(R / CSV sütun adı)</span>
-                            </label>
-                            <input type="text" id="new_var_name" name="var_name" placeholder="mitral_yetersizligi" required
-                                pattern="[a-z][a-z0-9_]*" title="Küçük harfle başlayın; yalnızca İngilizce harf, rakam ve alt çizgi (_) kullanın"
-                                class="w-full px-2.5 py-1.5 font-mono text-xs border border-slate-300 rounded bg-slate-50 focus:bg-white focus:outline-none focus:border-[#377eb8]">
-                        </div>
-
-                        {% if project.visits|length > 1 %}
-                        <div>
-                            <label for="new_visit_id" class="block font-medium text-slate-700 mb-1">Zaman Noktası</label>
-                            <select id="new_visit_id" name="visit_id"
-                                class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                                {% for vis in project.visits %}<option value="{{ vis.id }}" {% if vis.id == add_visit_id %}selected{% endif %}>{{ vis.name }}</option>{% endfor %}
-                            </select>
-                            <p class="text-[11px] text-slate-500 mt-1">Aynı ölçüm başka bir zamanda da toplanıyorsa yeni değişken açmayın; <a href="/project/{{ project.id }}/visits" class="text-[#377eb8] hover:underline">Zaman Noktaları</a> tablosunda işaretleyin.</p>
-                        </div>
-                        {% endif %}
-
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Değişken Tipi</label>
-                            <select id="new_var_type" name="var_type" onchange="toggleTypeFields('new', this.value)"
-                                class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                                <option value="numeric">Sayısal (Tam sayı / Ondalıklı)</option>
-                                <option value="single_choice">Tek Seçim (Kategorik / Binary)</option>
-                                <option value="date">Tarih (GG.AA.YYYY)</option>
-                                <option value="text">Kısa Metin</option>
-                            </select>
-                        </div>
-
-                        <!-- SAYISAL DEĞİŞKEN ÖZEL ALANLARI -->
-                        <div id="new_numeric_fields" class="p-3 bg-slate-50 border border-slate-200/80 rounded space-y-2.5">
-                            <div>
-                                <label class="block font-medium text-slate-700 mb-1">Birim (Opsiyonel)</label>
-                                <input type="text" name="unit" placeholder="Örn: mL/dk/1.73m2, mmHg, mg/dL"
-                                    class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                            </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label class="block font-medium text-slate-700 mb-1">Min Uyarı Sınırı</label>
-                                    <input type="number" step="any" name="min_val" placeholder="Opsiyonel"
-                                        class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                                </div>
-                                <div>
-                                    <label class="block font-medium text-slate-700 mb-1">Max Uyarı Sınırı</label>
-                                    <input type="number" step="any" name="max_val" placeholder="Opsiyonel"
-                                        class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- TEK SEÇİM (KATEGORİK) ÖZEL ALANLARI -->
-                        <div id="new_choice_fields" class="p-3 bg-slate-50 border border-slate-200/80 rounded space-y-2.5 hidden">
-                            <div>
-                                <div class="flex justify-between items-center mb-1">
-                                    <label class="font-medium text-slate-700">Seçenekler (Kod = Etiket)</label>
-                                    <button type="button" onclick="addChoiceRow('new_choices_container')" class="text-[#377eb8] hover:underline font-medium">
-                                        + Seçenek Ekle
-                                    </button>
-                                </div>
-                                <div id="new_choices_container" class="space-y-1.5">
-                                    <div class="flex items-center space-x-1.5">
-                                        <input type="number" name="choice_codes" placeholder="0" value="0" class="w-16 px-2 py-1 border border-slate-300 rounded bg-white text-center font-mono">
-                                        <input type="text" name="choice_labels" placeholder="Etiket (örn: Yok)" class="flex-1 px-2 py-1 border border-slate-300 rounded bg-white">
-                                    </div>
-                                    <div class="flex items-center space-x-1.5">
-                                        <input type="number" name="choice_codes" placeholder="1" value="1" class="w-16 px-2 py-1 border border-slate-300 rounded bg-white text-center font-mono">
-                                        <input type="text" name="choice_labels" placeholder="Etiket (örn: Var)" class="flex-1 px-2 py-1 border border-slate-300 rounded bg-white">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="w-full inline-flex items-center justify-center py-2 px-4 btn-primary text-white font-medium rounded shadow-sm transition">
-                            <i data-lucide="plus" class="w-4 h-4 mr-1.5 inline-block"></i>
-                            <span>Değişkeni Ekle</span>
-                        </button>
-                    </form>
-                </div>
-
-                <!-- SAĞ KOLON (7 birim): MEVCUT DEĞİŞKENLER LİSTESİ -->
-                <div class="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                        <span class="text-xs font-semibold text-slate-700">{{ active_section.title }} — Tanımlı Değişkenler</span>
-                        <span class="text-[11px] text-slate-400">{{ active_section.variables|length }} değişken</span>
-                    </div>
-
-                    {% if active_section.variables|length == 0 %}
-                    <div class="p-8 text-center text-xs text-slate-400">
-                        Bu bölümde henüz değişken yok. Soldaki panelden ilk değişkeni ekleyebilirsiniz.
-                    </div>
-                    {% else %}
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="border-b border-slate-200 text-slate-500 text-[11px]">
-                                <th class="py-2 px-3 w-12">Sıra</th>
-                                <th class="py-2 px-3">Etiket &amp; Kod</th>
-                                <th class="py-2 px-3">Tip &amp; Kurallar</th>
-                                <th class="py-2 px-3 text-right">İşlem</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for v in active_section.variables %}
-                            <tr class="hover:bg-slate-50/70">
-                                <td class="py-2.5 px-3 text-slate-400">
-                                    <div class="flex items-center space-x-1">
-                                        {% if not loop.first %}
-                                        <form action="/project/{{ project.id }}/variables/{{ v.id }}/move" method="POST" class="inline">
-                                            <input type="hidden" name="direction" value="up">
-                                            <button type="submit" class="hover:text-slate-800">&uarr;</button>
-                                        </form>
-                                        {% endif %}
-                                        {% if not loop.last %}
-                                        <form action="/project/{{ project.id }}/variables/{{ v.id }}/move" method="POST" class="inline">
-                                            <input type="hidden" name="direction" value="down">
-                                            <button type="submit" class="hover:text-slate-800">&darr;</button>
-                                        </form>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                <td class="py-2.5 px-3">
-                                    <div class="font-medium text-slate-800">{{ v.label }}</div>
-                                    <div class="font-mono text-[11px] text-[#377eb8]">{{ v.var_name }}</div>
-                                    {% if project.visits|length > 1 %}<div class="text-[11px] text-slate-500 mt-0.5">{{ var_visits[v.id]|join(', ') }}</div>{% endif %}
-                                </td>
-                                <td class="py-2.5 px-3 text-slate-600">
-                                    {% if v.var_type == 'numeric' %}
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[11px]">Sayısal</span>
-                                        {% if v.unit %}<span class="text-slate-400 ml-1">[{{ v.unit }}]</span>{% endif %}
-                                        {% if v.min_val is not none or v.max_val is not none %}
-                                        <div class="text-[11px] text-slate-400 mt-0.5">
-                                            Sınır: {{ v.min_val if v.min_val is not none else '-∞' }} .. {{ v.max_val if v.max_val is not none else '+∞' }}
-                                        </div>
-                                        {% endif %}
-                                    {% elif v.var_type == 'single_choice' %}
-                                        <span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#377eb8] text-[11px]">Tek Seçim</span>
-                                        <div class="text-[11px] text-slate-400 mt-0.5 truncate max-w-xs" title="{{ v.choices_summary }}">
-                                            {{ v.choices_summary }}
-                                        </div>
-                                    {% elif v.var_type == 'date' %}
-                                        <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[11px]">Tarih</span>
-                                    {% else %}
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Kısa Metin</span>
-                                    {% endif %}
-                                </td>
-                                <td class="py-2.5 px-3 text-right space-x-1.5">
-                                    <button type="button" onclick="openEditModal({{ v.id }})"
-                                        class="text-slate-600 hover:text-[#377eb8] font-medium">
-                                        Düzenle
-                                    </button>
-                                    <form action="/project/{{ project.id }}/variables/{{ v.id }}/delete" method="POST" class="inline"
-                                        onsubmit="return confirm('Değişkende veri varsa arşivlenir (geri yüklenebilir), yoksa silinir. Emin misiniz?');">
-                                        <button type="submit" class="text-slate-400 hover:text-[#e43631]">Sil</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    {% endif %}
-                </div>
-            </div>
-            {% endif %}
-
-            {% if archived_vars %}
-            <div class="mt-5 bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-                <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
-                    Arşivlenen Değişkenler
-                    <span class="font-normal text-slate-400">— verileri duruyor; formda, analizde ve export'ta görünmezler</span>
-                </div>
-                <table class="w-full text-left border-collapse text-xs">
-                    <tbody class="divide-y divide-slate-100">
-                        {% for v in archived_vars %}
-                        <tr>
-                            <td class="py-2.5 px-4">
-                                <span class="font-medium text-slate-800">{{ v.label }}</span>
-                                <span class="font-mono text-[11px] text-slate-400 ml-2">{{ v.var_name }}</span>
-                            </td>
-                            <td class="py-2.5 px-4 text-slate-500">{{ v.section.title }}</td>
-                            <td class="py-2.5 px-4 text-right">
-                                <form action="/project/{{ project.id }}/variables/{{ v.id }}/restore" method="POST" class="inline">
-                                    <button type="submit" class="text-[#377eb8] hover:underline font-medium">Geri Yükle</button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% endif %}
-        </div>
-    </main>
-
-    <!-- DEĞİŞKEN DÜZENLEME MODALI -->
-    <div id="modal-edit-var" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-md shadow-lg overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center">
-                <h3 class="text-sm font-semibold text-slate-900">Değişkeni Düzenle</h3>
-                <button type="button" onclick="closeModal('modal-edit-var')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
-            </div>
-            <form id="form-edit-var" method="POST" class="p-5 space-y-3 text-xs">
-                <div>
-                    <label class="block font-medium text-slate-700 mb-1">Form Etiketi</label>
-                    <input type="text" id="edit_label" name="label" required
-                        class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                </div>
-                <div>
-                    <label class="block font-medium text-slate-700 mb-1">Değişken Kodu</label>
-                    <input type="text" id="edit_var_name" name="var_name" required pattern="[a-z][a-z0-9_]*" title="Küçük harfle başlayın; yalnızca İngilizce harf, rakam ve alt çizgi (_) kullanın"
-                        class="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded bg-slate-50">
-                </div>
-                <div>
-                    <label class="block font-medium text-slate-700 mb-1">Değişken Tipi</label>
-                    <select id="edit_var_type" name="var_type" onchange="toggleTypeFields('edit', this.value)"
-                        class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white">
-                        <option value="numeric">Sayısal (Tam sayı / Ondalıklı)</option>
-                        <option value="single_choice">Tek Seçim (Kategorik / Binary)</option>
-                        <option value="date">Tarih (GG.AA.YYYY)</option>
-                        <option value="text">Kısa Metin</option>
-                    </select>
-                </div>
-
-                <div id="edit_numeric_fields" class="p-3 bg-slate-50 border border-slate-200 rounded space-y-2.5 hidden">
-                    <div>
-                        <label class="block font-medium text-slate-700 mb-1">Birim</label>
-                        <input type="text" id="edit_unit" name="unit" class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white">
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Min Uyarı Sınırı</label>
-                            <input type="number" step="any" id="edit_min_val" name="min_val" class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white">
-                        </div>
-                        <div>
-                            <label class="block font-medium text-slate-700 mb-1">Max Uyarı Sınırı</label>
-                            <input type="number" step="any" id="edit_max_val" name="max_val" class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white">
-                        </div>
-                    </div>
-                </div>
-
-                <div id="edit_choice_fields" class="p-3 bg-slate-50 border border-slate-200 rounded space-y-2.5 hidden">
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="font-medium text-slate-700">Seçenekler (Kod = Etiket)</label>
-                            <button type="button" onclick="addChoiceRow('edit_choices_container')" class="text-[#377eb8] hover:underline font-medium">+ Seçenek Ekle</button>
-                        </div>
-                        <div id="edit_choices_container" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
-                    </div>
-                </div>
-
-                <div class="pt-3 border-t border-slate-100 flex justify-end space-x-2">
-                    <button type="button" onclick="closeModal('modal-edit-var')" class="px-3 py-1.5 border border-slate-200 rounded text-slate-600">İptal</button>
-                    <button type="submit" class="px-4 py-1.5 btn-primary text-white font-medium rounded">Değişiklikleri Kaydet</button>
-                </div>
+        <div class="ui-tabs" style="align-items: center">
+            {% for s in sections %}
+            <a href="{{ base }}/builder?section_id={{ s.id }}" class="ui-tab" {% if active and s.id == active.id %}aria-current="page" aria-selected="true"{% endif %}>{{ s.title }} <span class="n">{{ s.variables|length }}</span></a>
+            {% endfor %}
+            <button type="button" id="add-section" class="ui-act ui-act-main" data-toggle="#section-form" data-hide="#add-section">Bölüm ekle</button>
+            <form id="section-form" action="{{ base }}/sections/create" method="POST" class="ui-set" style="gap: 8px; padding: 4px 0" hidden>
+                <input name="title" class="ui-input" style="width: 200px" aria-label="Yeni bölüm adı" placeholder="Bölüm adı" required maxlength="80"><button type="submit" class="ui-btn ui-btn-main">Ekle</button><button type="button" class="ui-btn" data-toggle="#section-form">Vazgeç</button>
             </form>
         </div>
-    </div>
 
-    <!-- CANLI FORM ÖNİZLEME MODALI (SIDEBAR ALT-SEKME DÜZENİ) -->
-    <div id="modal-preview" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-lg border border-slate-200 w-full max-w-4xl h-[80vh] flex flex-col shadow-xl overflow-hidden">
-            <div class="px-5 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
-                <div>
-                    <h3 class="text-sm font-semibold text-slate-900">Araştırmacı Veri Giriş Önizlemesi</h3>
-                    <p class="text-[11px] text-slate-500">Sol menüdeki alt sekmelerden bölümler arasında geçiş yapabilirsiniz.</p>
-                </div>
-                <button type="button" onclick="closeModal('modal-preview')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
-            </div>
-
-            {% if project.sections|length == 0 %}
-            <div class="p-8 text-center text-xs text-slate-400">Önizlenecek bölüm bulunmuyor.</div>
-            {% else %}
-            <div class="flex flex-1 overflow-hidden">
-                <!-- Sol Önizleme Sidebar (Alt Sekmeler) -->
-                <div class="w-56 bg-slate-50/70 border-r border-slate-200 p-3 overflow-y-auto shrink-0">
-                    <div class="px-2.5 py-1.5 text-xs font-semibold text-slate-700">
-                        Veri Girişi
-                    </div>
-                    <div class="mt-1 ml-2 pl-2.5 border-l border-slate-200 space-y-1">
-                        {% for sec in project.sections %}
-                        <button type="button" onclick="switchPreviewTab('{{ sec.id }}')"
-                            id="preview-tab-btn-{{ sec.id }}"
-                            class="preview-tab-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs text-left transition {% if loop.first %}bg-white border border-slate-200 text-[#377eb8] font-semibold shadow-2xs{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
-                            <span class="truncate">{{ sec.title }}</span>
-                            <span class="ml-1.5 text-[10px] text-slate-400 shrink-0">0/{{ sec.variables|length }}</span>
-                        </button>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Sağ Önizleme Form İçeriği -->
-                <div class="flex-1 p-6 overflow-y-auto text-xs bg-white">
-                    {% for sec in project.sections %}
-                    <div id="preview-tab-panel-{{ sec.id }}" class="preview-tab-panel {% if not loop.first %}hidden{% endif %}">
-                        <div class="pb-2.5 mb-4 border-b border-slate-100 flex items-center justify-between">
-                            <h4 class="text-sm font-semibold text-slate-800">{{ sec.title }}</h4>
-                            <span class="text-[11px] text-slate-400">{{ sec.variables|length }} alan</span>
-                        </div>
-
-                        {% if sec.variables|length == 0 %}
-                        <p class="text-center text-slate-400 py-8">Bu bölümde henüz tanımlı değişken yok.</p>
-                        {% else %}
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {% for v in sec.variables %}
-                            <div>
-                                <label class="block font-medium text-slate-700 mb-1">
-                                    {{ v.label }}
-                                    {% if v.unit %}<span class="text-slate-400 font-normal">({{ v.unit }})</span>{% endif %}
-                                </label>
-                                {% if v.var_type == 'numeric' %}
-                                    <input type="number" step="any" placeholder="{% if v.min_val is not none or v.max_val is not none %}Aralık: {{ v.min_val if v.min_val is not none else '-∞' }} - {{ v.max_val if v.max_val is not none else '+∞' }}{% else %}Sayısal değer{% endif %}"
-                                        class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                                {% elif v.var_type == 'single_choice' %}
-                                    {% if v.parsed_choices.options|length > 4 %}
-                                        <select class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                                            <option value="">Seçiniz...</option>
-                                            {% for opt in v.parsed_choices.options %}
-                                            <option value="{{ opt.code }}">{{ opt.label }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    {% else %}
-                                        <div class="flex flex-wrap gap-3 pt-1">
-                                            {% for opt in v.parsed_choices.options %}
-                                            <label class="inline-flex items-center space-x-1.5 cursor-pointer">
-                                                <input type="radio" name="preview_{{ v.id }}" class="text-[#377eb8]">
-                                                <span>{{ opt.label }}</span>
-                                            </label>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                {% elif v.var_type == 'date' %}
-                                    <input type="date" class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                                {% else %}
-                                    <input type="text" placeholder="Kısa metin" class="w-full px-2.5 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-[#377eb8]">
-                                {% endif %}
-                            </div>
-                            {% endfor %}
-                        </div>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
+        {% if not active %}
+        <section><h2 class="ui-h2">Önce bir bölüm ekleyin</h2><p class="ui-muted" style="margin: 6px 0 0">Bölümler formdaki sekmelerdir: Demografi, Laboratuvar, Ekokardiyografi gibi. Sorular bölümlerin içine eklenir.</p></section>
+        {% else %}
+        <section>
+            <div class="ui-row" style="gap: 4px 24px">
+                <h2 id="section-name" class="ui-h2" style="font-size: 20px">{{ active.title }}</h2>
+                <form id="rename-form" action="{{ base }}/sections/{{ active.id }}/rename" method="POST" class="ui-set" style="gap: 8px" hidden>
+                    <input name="title" value="{{ active.title }}" class="ui-input" style="width: 240px" aria-label="Bölüm adı" required maxlength="80"><button type="submit" class="ui-btn ui-btn-main">Adı kaydet</button><button type="reset" class="ui-btn" data-toggle="#rename-form">Vazgeç</button>
+                </form>
+                <div class="ui-set" style="gap: 0 20px">
+                    <button type="button" class="ui-act" data-toggle="#rename-form" data-hide="#section-name">Adını değiştir</button>
+                    <form action="{{ base }}/sections/{{ active.id }}/move" method="POST" class="ui-set" style="gap: 0 20px"><button type="submit" name="direction" value="left" class="ui-act" {% if active.id == sections[0].id %}disabled{% endif %}>Bölümü öne al</button><button type="submit" name="direction" value="right" class="ui-act" {% if active.id == sections[-1].id %}disabled{% endif %}>Bölümü arkaya al</button></form>
+                    <form action="{{ base }}/sections/{{ active.id }}/delete" method="POST" data-ask="{{ active.title }} bölümü ve soruları silinsin mi? Veri girilmiş sorular tamamen silinmez, arşive alınır ve geri yüklenebilir."><button type="submit" class="ui-act ui-act-danger">Bölümü sil</button></form>
                 </div>
             </div>
+
+            <div id="questions">
+                {% set kinds = {'numeric': 'Sayı', 'single_choice': 'Tek seçim', 'date': 'Tarih', 'text': 'Kısa metin'} %}
+                {% for q in questions %}
+                <div class="ui-line" id="q-{{ q.id }}" style="gap: 6px 20px">
+                    <form action="{{ base }}/variables/{{ q.id }}/move" method="POST" class="ui-move" style="flex: none">
+                        <button type="submit" name="direction" value="up" aria-label="{{ q.label }}: yukarı taşı" {% if loop.first %}disabled{% endif %}><i data-lucide="arrow-up"></i></button><button type="submit" name="direction" value="down" aria-label="{{ q.label }}: aşağı taşı" {% if loop.last %}disabled{% endif %}><i data-lucide="arrow-down"></i></button>
+                    </form>
+                    <div style="flex: 2 1 170px"><div style="font-weight: 600; overflow-wrap: anywhere">{{ q.label }}</div><div class="ui-sub">{{ q.code }}</div></div>
+                    <div style="flex: 2 1 160px">{{ kinds[q.type] }}{% if q.unit %}, {{ q.unit }}{% endif %}
+                        <div class="ui-sub">{% if q.min and q.max %}Uyarı sınırı: {{ q.min }} - {{ q.max }}{% elif q.min %}En az {{ q.min }}{% elif q.max %}En çok {{ q.max }}{% endif %}{{ q.options|map(attribute='label')|join(', ') }}</div></div>
+                    {% if project.visits|length > 1 %}<div style="flex: 1 1 80px" class="ui-sub">{% for v in q.visits %}{{ visit_names[v] }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+                    <button type="button" class="ui-act ui-act-main" data-edit="{{ q.id }}" aria-label="{{ q.label }}: düzenle">Düzenle</button>
+                </div>
+                {% else %}
+                <p id="no-question" class="ui-muted" style="margin: 0; padding: 18px 0">Bu bölümde henüz soru yok.</p>
+                {% endfor %}
+            </div>
+            <button type="button" id="add-question" class="ui-btn ui-btn-main" style="margin-top: 18px" data-tour="add-variable">Soru ekle</button>
+        </section>
+        {% endif %}
+
+        {% if archived_vars %}
+        <details class="ui-more">
+            <summary>Arşivdeki sorular ({{ archived_vars|length }})</summary>
+            <p class="ui-hint">Veri girildikten sonra silinen sorular. Verileri duruyor; formda, analizde ve dışa aktarmada görünmezler.</p>
+            {% for v in archived_vars %}
+            <div class="ui-line"><div style="flex: 2 1 240px"><div style="font-weight: 600">{{ v.label }}</div><div class="ui-sub">{{ v.var_name }}</div></div><div style="flex: 1 1 160px" class="ui-sub">{{ v.section.title }}</div>
+                <form action="{{ base }}/variables/{{ v.id }}/restore" method="POST"><button type="submit" class="ui-act ui-act-main">Geri yükle</button></form></div>
+            {% endfor %}
+        </details>
+        {% endif %}
+    </main>
+
+    <template id="question-form">
+        <form method="POST" class="ui-form" style="margin: 12px 0" novalidate>
+            <div class="ui-fields">
+                <div style="flex: 2 1 260px"><label class="ui-label" for="q-label">Soru</label><input id="q-label" name="label" class="ui-input" placeholder="ör. Sodyum" autocomplete="off" maxlength="200"></div>
+                <div style="flex: 1 1 190px"><label class="ui-label" for="q-type">Yanıt türü</label><select id="q-type" name="var_type" class="ui-input"><option value="numeric">Sayı</option><option value="single_choice">Tek seçim</option><option value="date">Tarih</option><option value="text">Kısa metin</option></select></div>
+                <div style="flex: 1 1 190px"><label class="ui-label" for="q-code" title="Dışa aktarılan dosyada ve R'da sütun adı">Değişken adı</label><input id="q-code" name="var_name" class="ui-input" autocomplete="off" spellcheck="false" maxlength="64"></div>
+            </div>
+            <p class="ui-hint" data-type-note hidden>Bu soruya veri girilmiş; yanıt türü değiştirilemez.</p>
+            <div class="ui-fields" data-for="numeric">
+                <div style="flex: 0 1 180px"><label class="ui-label" for="q-unit">Birim</label><input id="q-unit" name="unit" class="ui-input" placeholder="ör. mg/dL" maxlength="40"></div>
+                <div style="flex: 0 1 130px"><label class="ui-label" for="q-min">En az</label><input id="q-min" name="min_val" inputmode="decimal" class="ui-input"></div>
+                <div style="flex: 0 1 130px"><label class="ui-label" for="q-max">En çok</label><input id="q-max" name="max_val" inputmode="decimal" class="ui-input"></div>
+                <p class="ui-hint" style="flex: 1 1 200px; align-self: flex-end; padding-bottom: 2px">Bu sınırların dışında bir değer girilirse form uyarır, engellemez.</p>
+            </div>
+            <div data-for="single_choice">
+                <div class="ui-label">Seçenekler</div>
+                <div data-options style="display: flex; flex-direction: column; gap: 8px"></div>
+                <button type="button" class="ui-act ui-act-main" data-add-option>Seçenek ekle</button>
+                <p class="ui-hint">Soldaki kod, dışa aktarılan dosyaya yazılan sayıdır. 4 seçeneğe kadar düğme, 5 ve üstünde liste görünür.</p>
+            </div>
+            {% if project.visits|length > 1 %}
+            <fieldset style="margin: 0; padding: 0; border: 0"><legend class="ui-label" style="padding: 0">Ne zaman sorulsun?</legend>
+                <div class="ui-set" style="gap: 6px 24px">{% for v in project.visits %}<label class="ui-tick"><input type="checkbox" name="visit_ids" value="{{ v.id }}" class="ui-check">{{ v.name }}</label>{% endfor %}</div>
+            </fieldset>
             {% endif %}
-        </div>
-    </div>
-
-    <!-- Mevcut değişkenlerin JSON verisi (Düzenle modalını doldurmak için) -->
-    <div id="vars-data" class="hidden" data-vars="{{ variables_json }}"></div>
-
-    <script>
-        const sectionVarsMap = JSON.parse(document.getElementById('vars-data').dataset.vars || '{}');
-
-        function autoSuggestVarName(labelText, targetInputId) {
-            const trMap = {'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','Ç':'c','Ğ':'g','İ':'i','Ö':'o','Ş':'s','Ü':'u'};
-            let slug = labelText.replace(/[çğıöşüÇĞİÖŞÜ]/g, m => trMap[m] || m)
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '_')
-                .replace(/^_+|_+$/g, '');
-            if (/^[0-9]/.test(slug)) slug = 'v_' + slug;
-            const target = document.getElementById(targetInputId);
-            if (target.dataset.touched === '1') return;  // kod elle düzenlendiyse ezme
-            target.value = slug;
-        }
-
-        document.getElementById('new_var_name').addEventListener('input', function (e) {
-            e.target.dataset.touched = e.target.value === '' ? '' : '1';
-        });
-
-        function toggleTypeFields(prefix, varType) {
-            const numBox = document.getElementById(`${prefix}_numeric_fields`);
-            const choiceBox = document.getElementById(`${prefix}_choice_fields`);
-            numBox.classList.add('hidden');
-            choiceBox.classList.add('hidden');
-
-            if (varType === 'numeric') numBox.classList.remove('hidden');
-            if (varType === 'single_choice') choiceBox.classList.remove('hidden');
-        }
-
-        function addChoiceRow(containerId, codeVal = '', labelVal = '') {
-            const container = document.getElementById(containerId);
-            const nextCode = codeVal !== '' ? codeVal : container.children.length;
-            const row = document.createElement('div');
-            row.className = 'flex items-center space-x-1.5';
-            row.innerHTML = `
-                <input type="number" name="choice_codes" value="${nextCode}" class="w-16 px-2 py-1 border border-slate-300 rounded bg-white text-center font-mono">
-                <input type="text" name="choice_labels" placeholder="Etiket" class="flex-1 px-2 py-1 border border-slate-300 rounded bg-white">
-                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-[#e43631] px-1">&times;</button>
-            `;
-            row.querySelector('input[name="choice_labels"]').value = labelVal;
-            container.appendChild(row);
-        }
-
-        function openEditModal(varId) {
-            const v = sectionVarsMap[varId];
-            if (!v) return;
-
-            document.getElementById('form-edit-var').action = `/project/{{ project.id }}/variables/${varId}/edit`;
-            document.getElementById('edit_label').value = v.label;
-            document.getElementById('edit_var_name').value = v.var_name;
-            document.getElementById('edit_var_type').value = v.var_type;
-            toggleTypeFields('edit', v.var_type);
-
-            document.getElementById('edit_unit').value = v.unit || '';
-            document.getElementById('edit_min_val').value = v.min_val !== null ? v.min_val : '';
-            document.getElementById('edit_max_val').value = v.max_val !== null ? v.max_val : '';
-
-            const container = document.getElementById('edit_choices_container');
-            container.innerHTML = '';
-            if (v.parsed_choices) {
-                (v.parsed_choices.options || []).forEach(opt => {
-                    addChoiceRow('edit_choices_container', opt.code, opt.label);
-                });
-            }
-
-            const modal = document.getElementById('modal-edit-var');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function switchPreviewTab(secId) {
-            document.querySelectorAll('.preview-tab-panel').forEach(p => p.classList.add('hidden'));
-            document.querySelectorAll('.preview-tab-btn').forEach(b => {
-                b.className = "preview-tab-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs text-left transition text-slate-600 hover:bg-slate-100";
-            });
-
-            const activePanel = document.getElementById(`preview-tab-panel-${secId}`);
-            const activeBtn = document.getElementById(`preview-tab-btn-${secId}`);
-            if (activePanel) activePanel.classList.remove('hidden');
-            if (activeBtn) {
-                activeBtn.className = "preview-tab-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs text-left transition bg-white border border-slate-200 text-[#377eb8] font-semibold shadow-2xs";
-            }
-        }
-
-        function openPreviewModal() {
-            const modal = document.getElementById('modal-preview');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeModal(id) {
-            const modal = document.getElementById(id);
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-    </script>
-    <script>
-    lucide.createIcons();
-
-    function syncActiveNav() {
-        const path = window.location.pathname;
-        document.querySelectorAll('nav a[href]').forEach(link => {
-            if (link.getAttribute('href') === '/dashboard') return;
-            const isActive = link.getAttribute('href') === path;
-            link.classList.toggle('bg-slate-100', isActive);
-            link.classList.toggle('text-[#377eb8]', isActive);
-            link.classList.toggle('font-semibold', isActive);
-            link.classList.toggle('text-slate-600', !isActive);
-        });
-    }
-
-    document.body.addEventListener('htmx:afterSwap', () => {
-        if (window.lucide) lucide.createIcons();
-        syncActiveNav();
-        if (typeof runAnalysis === 'function' && document.getElementById('results-area')) {
-            setTimeout(runAnalysis, 80);
-        }
-    });
-</script>
+            <div class="ui-row">
+                <div class="ui-set"><button type="submit" class="ui-btn ui-btn-main" data-save></button><button type="button" class="ui-btn" data-cancel>Vazgeç</button><span role="status" data-problem style="color: var(--danger); font-size: 15px"></span></div>
+                <button type="submit" class="ui-act ui-act-danger" style="font-weight: 600" data-delete hidden>Soruyu sil</button>
+            </div>
+        </form>
+    </template>
+    <script type="application/json" id="setup">{{ setup|tojson }}</script>
+    <script src="/static/js/form-builder.js?v=20261228"></script>
 </body>
 {% endblock %}

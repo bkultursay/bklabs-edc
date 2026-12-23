@@ -15,7 +15,7 @@ Sol menüdeki **Analiz** sayfasında kod yazmadan analiz yapabilirsiniz. Soldan 
 
 ### Kimler analiz yapabilir?
 
-Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar. İzin için master admin **Çalışmalar** listesinde **Analiz izni** düğmesini kullanır. Koordinatör izin veremez. İzni olmayanlar menüde bu bağlantıyı görmez.
+Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar. İzin için master admin **Üyeler ve merkezler** sayfasında kişinin **Düzenle** kutusundaki **Analiz izni ver** düğmesini kullanır. Koordinatör izin veremez. İzni olmayanlar menüde bu bağlantıyı görmez.
 
 ### Analiz türleri
 

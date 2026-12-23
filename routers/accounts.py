@@ -2,10 +2,9 @@
 import secrets
 from datetime import datetime, timedelta
 from typing import Optional
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 import auth
@@ -13,82 +12,97 @@ import database
 import models
 from guards import admin_user, master_user
 from permissions import admin_has_project, can_manage_account, is_master, managed_users_query
+from web import members_url, public_base_url, wants_json
 
 router = APIRouter()
+
+# back: işlemin yapıldığı çalışma; sayfaya geri dönmek içindir, yetki kontrolünde kullanılmaz
+
+
+def _back(project_id: Optional[int], **kwargs) -> RedirectResponse:
+    return RedirectResponse(url=members_url(project_id, **kwargs), status_code=303)
 
 
 @router.post("/sites/create")
 def create_site(
     name: str = Form(...),
+    back: Optional[int] = Form(None),
     user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
     clean_name = " ".join(name.split())
     if not clean_name:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez adı boş olamaz.')}#users", status_code=303)
+        return _back(back, error='Merkez adı boş olamaz.')
 
     exists = db.query(models.Site).filter(models.Site.name == clean_name).first()
     if exists:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Bu isimde bir merkez zaten kayıtlı.')}#users", status_code=303)
+        return _back(back, error='Bu isimde bir merkez zaten kayıtlı.')
 
     db.add(models.Site(name=clean_name))
     db.commit()
-    return RedirectResponse(url=f"/dashboard?site_msg={quote(f'{clean_name} merkezi eklendi.')}#users", status_code=303)
+    return _back(back, msg=f'{clean_name} merkezi eklendi.')
 
 
 @router.post("/sites/{site_id}/rename")
 def rename_site(
     site_id: int,
     name: str = Form(...),
+    back: Optional[int] = Form(None),
     user: models.User = Depends(master_user),
     db: Session = Depends(database.get_db),
 ):
     # Merkezler tüm projelerde ortaktır; adını değiştirme ve silme yalnızca master admindedir
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
     if not site:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
+        return _back(back, error='Merkez bulunamadı.')
 
     clean_name = " ".join(name.split())
     if not clean_name:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Yeni merkez adı boş olamaz.')}#users", status_code=303)
+        return _back(back, error='Yeni merkez adı boş olamaz.')
 
     clash = db.query(models.Site).filter(models.Site.name == clean_name, models.Site.id != site_id).first()
     if clash:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Bu isimde başka bir merkez zaten var.')}#users", status_code=303)
+        return _back(back, error='Bu isimde başka bir merkez zaten var.')
 
     site.name = clean_name
     # Eski center metin alanlarını da senkronize tut
     db.query(models.User).filter(models.User.site_id == site.id).update({"center": clean_name}, synchronize_session=False)
     db.query(models.Case).filter(models.Case.site_id == site.id).update({"center": clean_name}, synchronize_session=False)
     db.commit()
-    return RedirectResponse(url=f"/dashboard?site_msg={quote('Merkez adı güncellendi.')}#users", status_code=303)
+    return _back(back, msg='Merkez adı güncellendi.')
 
 
 @router.post("/sites/{site_id}/delete")
-def delete_site(site_id: int, user: models.User = Depends(master_user), db: Session = Depends(database.get_db)):
+def delete_site(
+    site_id: int,
+    back: Optional[int] = Form(None),
+    user: models.User = Depends(master_user),
+    db: Session = Depends(database.get_db),
+):
     site = db.query(models.Site).filter(models.Site.id == site_id).first()
     if not site:
-        return RedirectResponse(url=f"/dashboard?site_error={quote('Merkez bulunamadı.')}#users", status_code=303)
+        return _back(back, error='Merkez bulunamadı.')
 
     user_count = db.query(models.User).filter(models.User.site_id == site.id).count()
     case_count = db.query(models.Case).filter(models.Case.site_id == site.id).count()
 
     if user_count > 0 or case_count > 0:
         msg = f"'{site.name}' silinemez: {user_count} üye ve {case_count} vaka bağlı. Önce üyeleri ve vakaları başka merkeze taşıyın."
-        return RedirectResponse(url=f"/dashboard?site_error={quote(msg)}#users", status_code=303)
+        return _back(back, error=msg)
 
     # Bağlı üye/vaka yoksa bu merkeze ait davet linklerini temizleyip merkezi sil
     db.query(models.InviteToken).filter(models.InviteToken.site_id == site.id).delete(synchronize_session=False)
     site_name = site.name
     db.delete(site)
     db.commit()
-    return RedirectResponse(url=f"/dashboard?site_msg={quote(f'{site_name} merkezi silindi.')}#users", status_code=303)
+    return _back(back, msg=f'{site_name} merkezi silindi.')
 
 
 @router.post("/users/{user_id}/site")
 def update_user_site(
     user_id: int,
     site_id: Optional[str] = Form(None),
+    back: Optional[int] = Form(None),
     user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
@@ -103,10 +117,10 @@ def update_user_site(
                 models.Case.created_by == target.id, models.Case.site_id.is_(None)
             ).update({"site_id": site.id, "center": site.name}, synchronize_session=False)
         db.commit()
-    return RedirectResponse(url="/dashboard#users", status_code=303)
+    return _back(back)
 
 
-def _set_account_active(user_id: int, active: bool, request: Request, db: Session):
+def _set_account_active(user_id: int, active: bool, back: Optional[int], request: Request, db: Session):
     actor = auth.get_current_user(request, db)
     if not actor or actor.role != "admin":
         return RedirectResponse(url="/dashboard", status_code=303)
@@ -116,21 +130,26 @@ def _set_account_active(user_id: int, active: bool, request: Request, db: Sessio
         if not active:
             target.session_version = (target.session_version or 0) + 1  # açık oturumlar anında kapanır
         db.commit()
-    return RedirectResponse(url="/dashboard#users", status_code=303)
+    return _back(back)
 
 
 @router.post("/users/{user_id}/deactivate")
-def deactivate_user(user_id: int, request: Request, db: Session = Depends(database.get_db)):
-    return _set_account_active(user_id, False, request, db)
+def deactivate_user(
+    user_id: int, request: Request, back: Optional[int] = Form(None), db: Session = Depends(database.get_db)
+):
+    return _set_account_active(user_id, False, back, request, db)
 
 
 @router.post("/users/{user_id}/activate")
-def activate_user(user_id: int, request: Request, db: Session = Depends(database.get_db)):
-    return _set_account_active(user_id, True, request, db)
+def activate_user(
+    user_id: int, request: Request, back: Optional[int] = Form(None), db: Session = Depends(database.get_db)
+):
+    return _set_account_active(user_id, True, back, request, db)
 
 
 @router.post("/invites/create")
 def create_invite(
+    request: Request,
     project_id: int = Form(...),
     site_id: int = Form(...),
     email: str = Form(""),
@@ -145,26 +164,42 @@ def create_invite(
 
     if not db.query(models.Project).filter(models.Project.id == project_id).first() or \
             not db.query(models.Site).filter(models.Site.id == site_id).first():
-        return RedirectResponse(url="/dashboard#invites", status_code=303)
+        return _back(project_id)
 
     invite = models.InviteToken(
         token=secrets.token_urlsafe(24),
         project_id=project_id,
         site_id=site_id,
-        email=email.strip().lower() or None,
+        email=" ".join(email.split())[:120] or None,
         created_by=user.id,
         role=invite_role,
         expires_at=datetime.utcnow() + timedelta(days=7),
     )
     db.add(invite)
     db.commit()
-    return RedirectResponse(url="/dashboard#invites", status_code=303)
+    if wants_json(request):  # sayfadaki düğme bağlantıyı aynı anda panoya kopyalar
+        return JSONResponse({"url": f"{public_base_url(request)}/register?token={invite.token}"})
+    return _back(project_id)
+
+
+@router.post("/invites/{invite_id}/cancel")
+def cancel_invite(invite_id: int, user: models.User = Depends(admin_user), db: Session = Depends(database.get_db)):
+    """Kullanılmamış daveti geçersiz kılar."""
+    invite = db.query(models.InviteToken).filter(models.InviteToken.id == invite_id).first()
+    if not invite or not admin_has_project(user, invite.project_id, db):
+        return RedirectResponse(url="/dashboard", status_code=303)
+    project_id = invite.project_id
+    if invite.used_at is None:
+        db.delete(invite)
+        db.commit()
+    return _back(project_id)
 
 
 @router.post("/users/{user_id}/role")
 def change_user_role(
     user_id: int,
     role: str = Form(...),
+    back: Optional[int] = Form(None),
     actor: models.User = Depends(master_user),
     db: Session = Depends(database.get_db),
 ):
@@ -176,12 +211,14 @@ def change_user_role(
         # Yetki düzeyi değiştiği için açık oturumlar kapatılır; kullanıcı yeniden giriş yapar
         target.session_version = (target.session_version or 0) + 1
         db.commit()
-    return RedirectResponse(url="/dashboard#users", status_code=303)
+    return _back(back)
 
 
 @router.post("/users/{user_id}/reset-link")
 def create_reset_link(
     user_id: int,
+    request: Request,
+    back: Optional[int] = Form(None),
     user: models.User = Depends(admin_user),
     db: Session = Depends(database.get_db),
 ):
@@ -191,11 +228,14 @@ def create_reset_link(
         db.query(models.PasswordResetToken).filter(
             models.PasswordResetToken.user_id == target.id, models.PasswordResetToken.used_at.is_(None)
         ).delete(synchronize_session=False)
-        db.add(models.PasswordResetToken(
+        reset = models.PasswordResetToken(
             token=secrets.token_urlsafe(24),
             user_id=target.id,
             created_by=user.id,
             expires_at=datetime.utcnow() + timedelta(hours=24),
-        ))
+        )
+        db.add(reset)
         db.commit()
-    return RedirectResponse(url="/dashboard#users", status_code=303)
+        if wants_json(request):
+            return JSONResponse({"url": f"{public_base_url(request)}/reset?token={reset.token}"})
+    return _back(back)

@@ -32,15 +32,13 @@ def run_migrations():
         ("projects", "protocol_summary", "TEXT"),
         ("projects", "protocol_inclusion", "TEXT"),
         ("projects", "protocol_exclusion", "TEXT"),
-        ("projects", "protocol_image", "BLOB"),
-        ("projects", "protocol_image_type", "VARCHAR"),
-        ("projects", "protocol_image_version", "INTEGER DEFAULT 0"),
         ("users", "is_active", "BOOLEAN NOT NULL DEFAULT 1"),
         ("users", "is_master", "BOOLEAN NOT NULL DEFAULT 0"),
         ("users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
         ("invite_tokens", "role", "VARCHAR NOT NULL DEFAULT 'researcher'"),
         ("case_values", "is_missing", "BOOLEAN NOT NULL DEFAULT 0"),
         ("audit_log", "visit_name", "VARCHAR"),
+        ("audit_log", "visit_id", "INTEGER"),
         ("project_members", "can_analyze", "BOOLEAN NOT NULL DEFAULT 0"),
     ]
     with engine.begin() as conn:
@@ -50,6 +48,7 @@ def run_migrations():
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
         _migrate_visits(conn)
+        _migrate_protocol_image(conn)
 
         # Yerleşik "admin" hesabı master admindir
         conn.exec_driver_sql("UPDATE users SET is_master = 1 WHERE username = 'admin'")
@@ -92,6 +91,18 @@ def run_migrations():
             f"FROM case_values WHERE {orphan}"
         )
         conn.exec_driver_sql(f"DELETE FROM case_values WHERE {orphan}")
+
+
+def _migrate_protocol_image(conn):
+    """Eskiden çalışma başına tek akış şeması vardı; artık protokol dosyalarından biridir."""
+    if "protocol_image" not in [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(projects)")]:
+        return
+    conn.exec_driver_sql(
+        "INSERT INTO protocol_files (project_id, name, content_type, data, created_at) "
+        "SELECT id, 'akis-semasi.' || REPLACE(SUBSTR(protocol_image_type, 7), 'jpeg', 'jpg'), protocol_image_type, "
+        "protocol_image, CURRENT_TIMESTAMP FROM projects WHERE protocol_image IS NOT NULL AND protocol_image_type IS NOT NULL"
+    )
+    conn.exec_driver_sql("UPDATE projects SET protocol_image = NULL, protocol_image_type = NULL")
 
 
 def _migrate_visits(conn):

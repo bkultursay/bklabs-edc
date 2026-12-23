@@ -16,7 +16,8 @@ m=client(); m.post('/login',data={'username':'admin','password':'3687765a'})
 m.post('/sites/create',data={'name':'Ankara'}); m.post('/projects/create',data={'title':'Şeker "Takip"'}); m.post('/projects/create',data={'title':'Başka'})
 P='/project/1'
 m.post(P+'/sections/create',data={'title':'Demografi'}); m.post(P+'/sections/create',data={'title':'Lab'})
-def var(sec,name,label,typ,**k): m.post(f'{P}/sections/{sec}/variables/create',data=dict(label=label,var_name=name,var_type=typ,display_style='radio',**k)); return q(lambda db:db.query(models.Variable).filter_by(var_name=name).first().id)
+BL=1
+def var(sec,name,label,typ,**k): m.post(f'{P}/sections/{sec}/variables/create',data={'visit_ids':BL,**dict(label=label,var_name=name,var_type=typ,**k)}); return q(lambda db:db.query(models.Variable).filter_by(var_name=name).first().id)
 yas=var(1,'yas','Yaş','numeric',unit='yıl'); cins=var(1,'cins','Cinsiyet','single_choice',choice_codes=['0','1'],choice_labels=['Kadın','Erkek'])
 crea=var(2,'crea','Kreatinin','numeric',unit='mg/dL',min_val='0',max_val='10'); tar=var(2,'tarih','Tarih','date'); notu=var(2,'aciklama','Not','text')
 def visits(): return q(lambda db:[(v.id,v.name,v.code) for v in db.query(models.Visit).filter_by(project_id=1).order_by(models.Visit.order_index)])
@@ -125,10 +126,13 @@ g=var(2,'gecici','Geçici','text'); table([(vg,g)],[bl,vg],[g]); ok(plan()[vg]==
 m.post(f'{P}/visits/{vg}/delete'); ok(g in plan()[bl],'tek zaman noktası silinen değişken başlangıca döner')
 
 # --- seçilen zaman noktasına doğrudan değişken ekleme, işaret kopyalama
-b=m.get(P+'/builder?section_id=2').text; ok('id="new_visit_id"' in b and 'Başlangıç, 3. ay, 6. ay' in b,'çok zaman noktasında seçim ve toplandığı yerler görünür'); ok('new_visit_id' not in m.get(P3+'/builder').text,'tek zaman noktasında seçim görünmez')
-r=m.post(P+'/sections/2/variables/create',data=dict(label='Yan etki',var_name='yan',var_type='text',visit_id=v3)); yan=q(lambda db:db.query(models.Variable).filter_by(var_name='yan').first().id)
-ok(yan in plan()[v3] and yan not in plan()[bl] and yan not in plan()[v6] and f'visit_id={v3}' in r.headers['location'],'değişken doğrudan 3. aya eklenir, seçim korunur')
-n=q(lambda db:db.query(models.Variable).count()); r=m.post(P+'/sections/2/variables/create',data=dict(label='K',var_name='kacak',var_type='text',visit_id=yab)); ok(err(r) and q(lambda db:db.query(models.Variable).count())==n,'başka projenin zaman noktasına değişken eklenemez')
+b=m.get(P+'/builder?section_id=2').text; ok('name="visit_ids"' in b and 'Başlangıç, 3. ay, 6. ay' in b,'çok zaman noktasında seçim ve toplandığı yerler görünür'); ok('name="visit_ids"' not in m.get(P3+'/builder').text,'tek zaman noktasında seçim görünmez')
+r=m.post(P+'/sections/2/variables/create',data=dict(label='Yan etki',var_name='yan',var_type='text',visit_ids=[v3,v6])); yan=q(lambda db:db.query(models.Variable).filter_by(var_name='yan').first().id)
+ok(yan in plan()[v3] and yan not in plan()[bl] and yan in plan()[v6],'soru aynı anda birden çok zaman noktasına eklenir')
+r=m.post(f'{P}/variables/{yan}/edit',data=dict(label='Yan etki',var_name='yan',var_type='text',visit_ids=[v3])); ok(yan in plan()[v3] and yan not in plan()[v6],'düzenlerken zaman noktası değişir')
+r=m.post(f'{P}/variables/{yan}/edit',data=dict(label='Yan etki',var_name='yan',var_type='text')); ok(err(r) and yan in plan()[v3],'zaman noktasız bırakılamaz')
+r=m.post(f'{P}/variables/{crea}/edit',data=dict(label='Kreatinin',var_name='crea',var_type='numeric',unit='mg/dL',min_val='0,1',max_val='10',visit_ids=[v3])); ok(not err(r) and crea in plan()[bl],'verisi olan zaman noktasının işareti düzenlemede kalkmaz')
+n=q(lambda db:db.query(models.Variable).count()); r=m.post(P+'/sections/2/variables/create',data=dict(label='K',var_name='kacak',var_type='text',visit_ids=[bl,yab])); ok(err(r) and q(lambda db:db.query(models.Variable).count())==n,'başka projenin zaman noktasına değişken eklenemez')
 nv=q(lambda db:db.query(models.CaseValue).count()); m.post(P+'/visits/create',data={'name':'9. ay','copy_from':v3}); m.post(P+'/visits/create',data={'name':'12. ay','copy_from':yab}); v9,v12=[v[0] for v in visits()[-2:]]
 ok(plan()[v9]==plan()[v3] and plan()[v9] and plan()[v12]==set() and q(lambda db:db.query(models.CaseValue).count())==nv,'işaretler kopyalanır, değerler kopyalanmaz; yabancı kaynak yok sayılır')
 w=rows(zipfile.ZipFile(io.BytesIO(export().content)),'dataset_raw.csv')[0]; ok('yan_ay3' in w and 'yan' not in w,'yalnızca sonraki ziyarette toplanan değişken ekli adla çıkar')

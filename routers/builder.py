@@ -45,12 +45,12 @@ def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, code
     """Değişken formunu doğrular; hata varsa FormError fırlatır."""
     clean_label = " ".join((label or "").split())
     if not clean_label:
-        raise FormError("Form etiketi boş olamaz.")
+        raise FormError("Sorunun adını yazın.")
 
     name = (var_name or "").strip().lower()
     if not VAR_NAME_RE.match(name):
         raise FormError(
-            "Değişken kodu küçük harfle başlamalı ve yalnızca İngilizce harf, rakam ve alt çizgi içermelidir (en çok 64 karakter)."
+            "Değişken adı küçük harfle başlamalı ve yalnızca İngilizce harf, rakam ve alt çizgi içermelidir (en çok 64 karakter)."
         )
     if name in RESERVED_VAR_NAMES:
         raise FormError(f"'{name}' kodu dışa aktarımda kullanılan ayrılmış bir addır; başka bir kod seçin.")
@@ -60,10 +60,10 @@ def _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, code
     parsed_min = parsed_max = None
     clean_unit = None
     if var_type == "numeric":
-        parsed_min = _parse_number(min_val, "Min uyarı sınırı")
-        parsed_max = _parse_number(max_val, "Max uyarı sınırı")
+        parsed_min = _parse_number(min_val, "En az sınırı")
+        parsed_max = _parse_number(max_val, "En çok sınırı")
         if parsed_min is not None and parsed_max is not None and parsed_min > parsed_max:
-            raise FormError("Min uyarı sınırı, max sınırından büyük olamaz.")
+            raise FormError("En az sınırı, en çok sınırından büyük olamaz.")
         clean_unit = (unit or "").strip() or None
 
     choices_json = None
@@ -114,22 +114,30 @@ def form_builder(
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
-    for sec in project.sections:
-        for v in sec.variables:
-            if v.choices_json:
-                parsed = json.loads(v.choices_json)
-                v.parsed_choices = parsed
-                v.choices_summary = ", ".join([f"{o['code']}={o['label']}" for o in parsed.get("options", [])])
-            else:
-                v.parsed_choices = None
-                v.choices_summary = ""
+    active = next((s for s in project.sections if s.id == section_id), project.sections[0] if project.sections else None)
+    plan = visit_service.schedule(db, project)
+    filled_cells = visit_service.cells_with_data(db, project)
+    used = {}
+    if active:
+        CV = models.CaseValue
+        rows = db.query(CV.variable_id, CV.value).filter(
+            CV.variable_id.in_([v.id for v in active.variables]), CV.value.isnot(None), CV.value != ""
+        ).distinct()
+        for var_id, value in rows:
+            used.setdefault(var_id, set()).add(value)
 
-    active_section = None
-    if project.sections:
-        if section_id:
-            active_section = next((s for s in project.sections if s.id == section_id), project.sections[0])
-        else:
-            active_section = project.sections[0]
+    questions = []
+    for v in active.variables if active else []:
+        options = json.loads(v.choices_json).get("options", []) if v.choices_json else []
+        questions.append({
+            "id": v.id, "label": v.label, "code": v.var_name, "type": v.var_type, "unit": v.unit or "",
+            "min": _number_text(v.min_val), "max": _number_text(v.max_val),
+            # used: kayıtlı veride geçen seçenek; kodu değiştirilemez, seçenek kaldırılamaz
+            "options": [{**o, "used": str(o["code"]) in used.get(v.id, ())} for o in options],
+            "has_data": v.id in used,
+            "visits": [vis.id for vis in project.visits if v.id in plan[vis.id]],
+            "fixed_visits": [vis.id for vis in project.visits if (vis.id, v.id) in filled_cells],
+        })
 
     archived_vars = (
         db.query(models.Variable)
@@ -141,39 +149,45 @@ def form_builder(
         .order_by(models.Variable.id)
         .all()
     )
-
-    vars_dict = {}
-    if active_section:
-        for v in active_section.variables:
-            vars_dict[v.id] = {
-                "id": v.id,
-                "label": v.label,
-                "var_name": v.var_name,
-                "var_type": v.var_type,
-                "unit": v.unit,
-                "min_val": v.min_val,
-                "max_val": v.max_val,
-                "parsed_choices": v.parsed_choices
-            }
-
-    plan = visit_service.schedule(db, project)
+    names = {v.var_name: v.id for sec in project.sections for v in sec.variables}
+    names.update({name: 0 for name in RESERVED_VAR_NAMES})
     return templates.TemplateResponse(
         "form_builder.html",
         {
-            "request": request,
-            "user": user,
-            "project": project,
-            "active_section": active_section,
-            "variables_json": json.dumps(vars_dict, ensure_ascii=False),
-            "archived_vars": archived_vars,
-            "add_visit_id": visit_id,
-            "var_visits": {
-                v.id: [vis.name for vis in project.visits if v.id in plan[vis.id]]
-                for sec in project.sections for v in sec.variables
+            "request": request, "user": user, "project": project, "active": active, "questions": questions,
+            "archived_vars": archived_vars, "error": error, "visit_names": {v.id: v.name for v in project.visits},
+            "setup": {
+                "project": project.id, "section": active.id if active else None, "questions": questions, "names": names,
+                "baseline": visit_service.baseline(project).id,
             },
-            "error": error
-        }
+        },
     )
+
+
+def _shift(items: list, index: Optional[int], step: int):
+    """Bir öğeyi listede bir basamak kaydırır ve sırayı baştan numaralar (silinenlerden kalan boşluk veya eşitlik kalmaz)."""
+    if index is None or not 0 <= index + step < len(items):
+        return
+    items = list(items)
+    items[index], items[index + step] = items[index + step], items[index]
+    for n, item in enumerate(items, start=1):
+        item.order_index = n
+
+
+def _number_text(value: Optional[float]) -> str:
+    return "" if value is None else f"{value:.10g}".replace(".", ",")
+
+
+def _picked_visits(project: models.Project, visit_ids: List[int]) -> List[models.Visit]:
+    """Formdaki "Ne zaman sorulsun?" kutuları. Tek zaman noktalı çalışmada kutu yoktur."""
+    if len(project.visits) == 1:
+        return [project.visits[0]]
+    picked = [v for v in project.visits if v.id in visit_ids]
+    if len(picked) != len(set(visit_ids)):
+        raise FormError("Seçilen zaman noktası bulunamadı. Sayfayı yenileyip tekrar deneyin.")
+    if not picked:
+        raise FormError("En az bir zaman noktası seçin.")
+    return picked
 
 
 @router.post("/project/{project_id}/sections/create")
@@ -192,6 +206,22 @@ def create_section(
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={new_sec.id}", status_code=303)
 
 
+@router.post("/project/{project_id}/sections/{section_id}/rename")
+def rename_section(
+    project_id: int,
+    section_id: int,
+    title: str = Form(...),
+    project: models.Project = Depends(managed_project),
+    db: Session = Depends(database.get_db),
+):
+    section = next((s for s in project.sections if s.id == section_id), None)
+    clean = " ".join(title.split())
+    if section and clean:
+        section.title = clean
+        db.commit()
+    return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
+
+
 @router.post("/project/{project_id}/sections/{section_id}/move")
 def move_section(
     project_id: int,
@@ -200,15 +230,11 @@ def move_section(
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
-    sections = db.query(models.Section).filter(models.Section.project_id == project_id).order_by(models.Section.order_index).all()
+    sections = list(project.sections)
     idx = next((i for i, s in enumerate(sections) if s.id == section_id), None)
 
-    if idx is not None:
-        if direction == "left" and idx > 0:
-            sections[idx].order_index, sections[idx - 1].order_index = sections[idx - 1].order_index, sections[idx].order_index
-        elif direction == "right" and idx < len(sections) - 1:
-            sections[idx].order_index, sections[idx + 1].order_index = sections[idx + 1].order_index, sections[idx].order_index
-        db.commit()
+    _shift(sections, idx, {"left": -1, "right": 1}.get(direction, 0))
+    db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={section_id}", status_code=303)
 
@@ -287,7 +313,7 @@ def create_variable(
     max_val: Optional[str] = Form(None),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
-    visit_id: Optional[int] = Form(None),
+    visit_ids: List[int] = Form(default=[]),
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
@@ -299,21 +325,14 @@ def create_variable(
     if not section:
         return RedirectResponse(url=f"/project/{project_id}/builder", status_code=303)
 
-    baseline = visit_service.baseline(project)
-    visit = baseline if visit_id is None else next((v for v in project.visits if v.id == visit_id), None)
-    # Başlangıç dışında bir zaman noktası seçildiyse art arda eklemede seçili kalsın
     url = f"/project/{project_id}/builder?section_id={section_id}"
-    if visit and visit.id != baseline.id:
-        url += f"&visit_id={visit.id}"
 
     def back(error: str):
         return RedirectResponse(url=f"{url}&error={quote(error)}", status_code=303)
 
-    if not visit:
-        return back("Seçilen zaman noktası bulunamadı. Sayfayı yenileyip tekrar deneyin.")
-
     try:
         data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, choice_codes, choice_labels)
+        visits = _picked_visits(project, visit_ids)
     except FormError as exc:
         return back(str(exc))
 
@@ -329,14 +348,14 @@ def create_variable(
         .first()
     )
     if existing:
-        return back(f"Bu değişken kodu ({data['var_name']}) projede zaten mevcut.")
+        return back(f"Bu değişken adı ({data['var_name']}) çalışmada zaten kullanılıyor.")
 
     max_order = db.query(models.Variable).filter(models.Variable.section_id == section_id).count()
     var = models.Variable(section_id=section_id, order_index=max_order + 1, **data)
     db.add(var)
     db.flush()
-    # Yeni değişken yalnızca seçilen zaman noktasında (varsayılan: başlangıç) toplanır; diğerleri tabloda işaretlenir
-    db.add(models.VisitVariable(visit_id=visit.id, variable_id=var.id))
+    for visit in visits:
+        db.add(models.VisitVariable(visit_id=visit.id, variable_id=var.id))
     db.commit()
 
     return RedirectResponse(url=url, status_code=303)
@@ -354,6 +373,7 @@ def edit_variable(
     max_val: Optional[str] = Form(None),
     choice_codes: List[str] = Form(default=[]),
     choice_labels: List[str] = Form(default=[]),
+    visit_ids: List[int] = Form(default=[]),
     project: models.Project = Depends(managed_project),
     db: Session = Depends(database.get_db),
 ):
@@ -368,6 +388,9 @@ def edit_variable(
 
     try:
         data = _parse_variable_form(label, var_name, var_type, unit, min_val, max_val, choice_codes, choice_labels)
+        # Verisi olan zaman noktasının kutusu kapalı olduğu için formdan gelmez; işareti aşağıda zaten korunur
+        fixed = [v for v, x in visit_service.cells_with_data(db, project) if x == var_id]
+        visits = _picked_visits(project, visit_ids + fixed) if not var.is_archived else []
     except FormError as exc:
         return back(str(exc))
 
@@ -384,13 +407,13 @@ def edit_variable(
         .first()
     )
     if duplicate:
-        return back(f"Bu değişken kodu ({data['var_name']}) başka bir değişkende kullanılıyor.")
+        return back(f"Bu değişken adı ({data['var_name']}) başka bir soruda kullanılıyor.")
 
     # Veri girilmiş değişkende tip değişikliği ve kullanılan seçenek kodlarının silinmesi engellenir
     used = _used_values(var.id, db)
     if used:
         if data["var_type"] != var.var_type:
-            return back("Bu değişkende veri var; tipi değiştirilemez. Yeni bir değişken oluşturup eskisini arşivleyin.")
+            return back("Bu soruya veri girilmiş; yanıt türü değiştirilemez. Yeni bir soru ekleyip eskisini silin.")
         if data["var_type"] == "single_choice":
             new_codes = {str(o["code"]) for o in json.loads(data["choices_json"])["options"]}
             missing = sorted(used - new_codes)
@@ -406,6 +429,9 @@ def edit_variable(
     var.min_val = data["min_val"]
     var.max_val = data["max_val"]
     var.choices_json = data["choices_json"]
+    if visits:
+        cells = {(v.id, var.id) for v in project.visits}
+        visit_service.update_schedule(db, project, cells, {(v.id, var.id) for v in visits})
 
     db.commit()
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={var.section_id}", status_code=303)
@@ -426,12 +452,8 @@ def move_variable(
     variables = db.query(models.Variable).filter(models.Variable.section_id == var.section_id, models.Variable.is_archived == False).order_by(models.Variable.order_index).all()
     idx = next((i for i, item in enumerate(variables) if item.id == var_id), None)
 
-    if idx is not None:
-        if direction == "up" and idx > 0:
-            variables[idx].order_index, variables[idx - 1].order_index = variables[idx - 1].order_index, variables[idx].order_index
-        elif direction == "down" and idx < len(variables) - 1:
-            variables[idx].order_index, variables[idx + 1].order_index = variables[idx + 1].order_index, variables[idx].order_index
-        db.commit()
+    _shift(variables, idx, {"up": -1, "down": 1}.get(direction, 0))
+    db.commit()
 
     return RedirectResponse(url=f"/project/{project_id}/builder?section_id={var.section_id}", status_code=303)
 

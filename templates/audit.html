@@ -1,98 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Denetim İzi - {{ project.title }}{% endblock %}
+{% block title %}Denetim izi - {{ project.title }}{% endblock %}
 {% block body %}
 <body class="ui-shell">
-
+    {% set active_nav = 'audit' %}
     {% include '_menu.html' %}
 
-    <main id="main-content" class="ui-main">
-        <div class="max-w-6xl mx-auto space-y-4">
+    {% macro diff(r) %}
+    {%- if r.event == 'value_set' %} girildi: <strong style="font-weight: 600">{{ r.new_value }}</strong>
+    {%- elif r.event == 'value_changed' %}: {% if r.old_value %}<s>{{ r.old_value }}</s>{% else %}<span class="ui-muted">boş</span>{% endif %} → <strong style="font-weight: 600">{{ r.new_value }}</strong>
+    {%- elif r.event == 'value_cleared' %}: <s>{{ r.old_value }}</s> → <strong style="font-weight: 600">silindi</strong>
+    {%- elif r.event == 'value_missing' %}: {% if r.old_value %}<s>{{ r.old_value }}</s>{% else %}<span class="ui-muted">boş</span>{% endif %} → <strong style="font-weight: 600">veri yok</strong>{% endif -%}
+    {% endmacro %}
 
-            <div>
-                <h2 class="text-base font-semibold text-slate-900">Denetim İzi</h2>
-                <p class="text-xs text-slate-500">{{ project.title }} &middot; PID {{ project.id }} &middot; Yalnızca koordinatör görür. Kayıtlar değiştirilemez ve silinemez; saatler Türkiye saatidir.</p>
-            </div>
-
-            <form method="GET" action="/project/{{ project.id }}/audit" class="bg-white border border-slate-200 rounded-lg p-3 shadow-sm flex flex-wrap items-end gap-3 text-xs">
-                <label class="block">
-                    <span class="block font-medium text-slate-600 mb-1">Vaka kodu</span>
-                    <input type="search" name="q" value="{{ q }}" placeholder="Vaka kodu ara..." class="h-9 w-40 px-2.5 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#377eb8]">
-                </label>
-                <label class="block">
-                    <span class="block font-medium text-slate-600 mb-1">Olay</span>
-                    <select name="event" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
-                        <option value="">Tümü</option>
-                        {% for key, label in events.items() %}<option value="{{ key }}" {% if event == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-                    </select>
-                </label>
-                <label class="block">
-                    <span class="block font-medium text-slate-600 mb-1">Kullanıcı</span>
-                    <select name="user_id" class="h-9 px-2.5 border border-slate-300 rounded bg-white max-w-[14rem]">
-                        <option value="">Tümü</option>
-                        {% for a in actors %}<option value="{{ a.id }}" {% if user_id == a.id|string %}selected{% endif %}>{{ a.label }}</option>{% endfor %}
-                    </select>
-                </label>
-                <label class="block">
-                    <span class="block font-medium text-slate-600 mb-1">Başlangıç</span>
-                    <input type="date" name="date_from" value="{{ date_from }}" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
-                </label>
-                <label class="block">
-                    <span class="block font-medium text-slate-600 mb-1">Bitiş</span>
-                    <input type="date" name="date_to" value="{{ date_to }}" class="h-9 px-2.5 border border-slate-300 rounded bg-white">
-                </label>
-                <button type="submit" class="h-9 px-3 btn-primary text-white font-medium rounded">Filtrele</button>
-                {% if q or event or user_id or date_from or date_to %}
-                <a href="/project/{{ project.id }}/audit" class="text-[#377eb8] hover:underline py-1.5">Filtreyi temizle</a>
-                {% endif %}
-            </form>
-
-            {% if not rows %}
-            <div class="bg-white border border-dashed border-slate-300 rounded-lg p-8 text-center text-sm text-slate-500">
-                {% if q or event or user_id or date_from or date_to %}Bu filtreyle eşleşen kayıt yok.{% else %}Henüz kayıt yok. Vaka oluşturulduğunda veya bir değer kaydedildiğinde burada görünür.{% endif %}
-            </div>
-            {% else %}
-            <div data-tour="audit" class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-x-auto">
-                <table class="w-full text-xs">
-                    <thead class="bg-slate-50 text-slate-500">
-                        <tr>
-                            <th class="py-2 px-3 text-left font-medium whitespace-nowrap">Zaman</th>
-                            <th class="py-2 px-3 text-left font-medium">Kullanıcı</th>
-                            <th class="py-2 px-3 text-left font-medium">Vaka</th>
-                            <th class="py-2 px-3 text-left font-medium">Olay</th>
-                            <th class="py-2 px-3 text-left font-medium">Değişken</th>
-                            <th class="py-2 px-3 text-left font-medium">Eski değer</th>
-                            <th class="py-2 px-3 text-left font-medium">Yeni değer</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        {% for row in rows %}{% set r = row.r %}
-                        <tr class="align-top hover:bg-slate-50/60">
-                            <td class="py-2 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">{{ row.time.strftime('%d.%m.%Y %H:%M:%S') if row.time else '' }}</td>
-                            <td class="py-2 px-3">
-                                <div class="text-slate-800">{{ r.user_name or '—' }}</div>
-                                <div class="text-[10px] text-slate-400">{{ r.user_username or '' }}{% if r.site_name %} &middot; {{ r.site_name }}{% endif %}</div>
-                            </td>
-                            <td class="py-2 px-3 font-mono">{{ r.case_code or '—' }}{% if r.visit_name %}<div class="text-[10px] text-slate-400 font-sans">{{ r.visit_name }}</div>{% endif %}</td>
-                            <td class="py-2 px-3 whitespace-nowrap">{{ row.event_label }}{% if r.detail %}<div class="text-[10px] text-amber-700 whitespace-normal max-w-[16rem]">{{ r.detail }}</div>{% endif %}</td>
-                            <td class="py-2 px-3">{% if r.variable_label %}{{ r.variable_label }}<div class="text-[10px] text-slate-400 font-mono">{{ r.variable_code }}</div>{% else %}—{% endif %}</td>
-                            <td class="py-2 px-3 text-slate-500 break-words max-w-[14rem]">{{ r.old_value if r.old_value is not none else '—' }}</td>
-                            <td class="py-2 px-3 text-slate-800 break-words max-w-[14rem]">{{ r.new_value if r.new_value is not none else '—' }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <nav class="flex items-center justify-between text-xs text-slate-600" aria-label="Sayfalama">
-                <span>{{ total }} kayıt &middot; Sayfa {{ page }} / {{ pages }} &middot; sayfa başına {{ per_page }}</span>
-                <div class="flex gap-2">
-                    {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Önceki</a>{% endif %}
-                    {% if page < pages %}<a href="?page={{ page + 1 }}{{ qs }}" class="px-3 py-1.5 border border-slate-300 bg-white rounded hover:bg-slate-50">Sonraki</a>{% endif %}
-                </div>
+    <main id="main-content" class="ui-main ui-page" style="gap: 28px">
+        <header class="ui-row">
+            <h1 class="ui-h1">Denetim izi</h1>
+            {% if total %}<a href="{{ f.url('/csv') }}" class="ui-btn">Bu listeyi indir (CSV)</a>{% endif %}
+        </header>
+        <div class="ui-cols" style="gap: 28px 32px">
+            <nav class="ui-people" aria-label="Kişiler" style="flex: 1 1 180px; max-width: 280px">
+                <a href="{{ f.url(user_id=none) }}"{% if f.user_id is none %} aria-current="true"{% endif %}><b>Herkes</b><span class="ui-sub">{{ all_count }} {{ 'kayıt' if f.kind else 'değişiklik' }}</span></a>
+                {% for p in people %}
+                <a href="{{ f.url(user_id=p.id) }}"{% if f.user_id == p.id %} aria-current="true"{% endif %}><b>{{ p.name }}</b><span class="ui-sub">{% if p.site %}{{ p.site }}, {% endif %}{{ p.count }} {{ 'kayıt' if f.kind else 'değişiklik' }}</span></a>
+                {% endfor %}
             </nav>
-            {% endif %}
+
+            <section style="flex: 4 1 400px; min-width: 0" data-tour="audit">
+                <div class="ui-row" style="gap: 10px 16px">
+                    <nav class="ui-set" style="gap: 4px" aria-label="Kayıt türü">
+                        <a href="{{ f.url(kind='') }}" class="ui-filter"{% if not f.kind %} aria-current="true"{% endif %} title="Değiştirilen ve silinen değerler, 'veri yok' işaretleri, açılan kilitler, kilit açıldıktan sonraki girişler">Değişiklikler</a>
+                        <a href="{{ f.url(kind='all') }}" class="ui-filter"{% if f.kind %} aria-current="true"{% endif %}>Tüm kayıtlar</a>
+                    </nav>
+                    <form method="GET" action="/project/{{ project.id }}/audit" class="ui-set" style="gap: 10px">
+                        {% if f.user_id is not none %}<input type="hidden" name="user_id" value="{{ f.user_id }}">{% endif %}
+                        {% if f.kind %}<input type="hidden" name="kind" value="all">{% endif %}
+                        <input type="search" name="q" value="{{ f.q }}" class="ui-input" style="width: 170px" aria-label="Vaka kodu ara" placeholder="Vaka kodu ara">
+                        <select name="period" class="ui-input" aria-label="Dönem" onchange="const own = this.value === 'ozel'; document.getElementById('days').hidden = !own; if (!own) this.form.submit()">
+                            <option value="">Tüm tarihler</option>
+                            {% for key, text in periods.items() %}<option value="{{ key }}" {% if f.period == key %}selected{% endif %}>{{ text }}</option>{% endfor %}
+                        </select>
+                        <span id="days" class="ui-set" style="gap: 8px"{% if f.period != 'ozel' %} hidden{% endif %}>
+                            <input type="date" name="date_from" value="{{ f.date_from }}" class="ui-input" aria-label="İlk gün"> <input type="date" name="date_to" value="{{ f.date_to }}" class="ui-input" aria-label="Son gün"> <button type="submit" class="ui-btn">Göster</button>
+                        </span>
+                    </form>
+                </div>
+
+                {% for d in days %}
+                <h2 style="margin: 0; padding: 18px 0 8px; font-size: 15px; font-weight: 600; border-bottom: 1px solid #c9d4de">{{ d.name }}</h2>
+                {% for group in d['items'] %}
+                {% set r = group[0] %}
+                <div class="ui-log">
+                    <span class="ui-muted" style="flex: 0 0 44px">{{ r.created_at|tr_time }}</span>
+                    <div style="flex: 0 0 130px; overflow-wrap: anywhere">{% if r.case_id %}<a href="/project/{{ project.id }}/cases/{{ r.case_id }}{% if r.visit_id %}?visit_id={{ r.visit_id }}{% endif %}" style="font-weight: 600">{{ r.case_code }}</a>{% elif r.case_code %}{{ r.case_code }}{% else %}<span class="ui-muted">Çalışma</span>{% endif %}{% if r.visit_name %}<div class="ui-sub">{{ r.visit_name }}</div>{% endif %}</div>
+                    <div style="flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere">
+                        {% if group|length > 1 %}
+                        <details class="ui-more"><summary style="padding: 0">{{ group|length }} değer girildi</summary>{% for x in group %}<div style="padding-top: 4px" title="{{ x.variable_code or '' }}">{{ x.variable_label }}: <strong style="font-weight: 600">{{ x.new_value }}</strong></div>{% endfor %}</details>
+                        {% else %}
+                        <div title="{{ r.variable_code or '' }}">{% if r.event.startswith('value_') %}{{ r.variable_label }}{{ diff(r) }}{% else %}{{ events.get(r.event, r.event) }}{% if r.variable_label %}: {{ r.variable_label }}{% endif %}{% endif %}</div>
+                        {% if r.detail %}<div class="ui-sub">{{ r.detail }}</div>{% endif %}
+                        {% endif %}
+                        {% if r.id in flagged %}<div class="flag">Kilit açıldıktan sonra {{ 'girildi' if r.event == 'value_set' else 'değiştirildi' }}</div>{% endif %}
+                        {% if f.user_id is none %}<div class="ui-sub">{{ r.user_name or 'Bilinmiyor' }}</div>{% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="ui-empty" style="margin: 0">{% if f.q or f.period or f.user_id is not none %}Bu seçimle eşleşen kayıt yok.{% elif not f.kind and people %}Henüz bir değişiklik yapılmadı. İlk veri girişleri “Tüm kayıtlar” içinde.{% else %}Henüz kayıt yok.{% endif %}</p>
+                {% endfor %}
+
+                {% if pages > 1 %}
+                <nav class="ui-row" aria-label="Sayfalama" style="padding-top: 18px"><span class="ui-muted">Sayfa {{ page }} / {{ pages }}, {{ total }} kayıt</span>
+                    <div class="ui-set">{% if page > 1 %}<a href="{{ f.url(page=page - 1) }}" class="ui-btn">Önceki</a>{% endif %}{% if page < pages %}<a href="{{ f.url(page=page + 1) }}" class="ui-btn">Sonraki</a>{% endif %}</div></nav>
+                {% endif %}
+            </section>
         </div>
     </main>
-    <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
 {% endblock %}

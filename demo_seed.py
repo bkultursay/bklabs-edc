@@ -68,6 +68,7 @@ def build(db: Session):
         first_log = _last_log_id(db)
         case = case_service.create_case(db, who, project.id, row["vaka"])
         case.created_at = when
+        fixes = [c for c in spec["corrections"] if c["case"] == row["vaka"]]
         for code, visit in visits.items():
             prefix = "" if code == baseline else f"{code}_"
             raw = {var.id: row[prefix + name].strip() for name, (var, where) in variables.items() if code in where}
@@ -78,11 +79,22 @@ def build(db: Session):
             )
             if result.errors:
                 raise ValueError(f"demo_data/vakalar.csv, {row['vaka']}, {visit.name}: {result.errors}")
+            for fix in fixes:
+                if fix["visit"] == code:
+                    _add_correction(db, project, case, visit, variables[fix["variable"]][0], fix, who, coordinator)
             if code in row["durum"].split("+"):
                 db.add(models.VisitLock(case_id=case.id, visit_id=visit.id, locked_by=coordinator.id, locked_at=when))
                 case_service.audit.record(db, coordinator, project.id, "case_locked", case=case, visit=visit)
         db.flush()
         db.query(models.AuditLog).filter(models.AuditLog.id > first_log).update({"created_at": when})
+        # Düzeltmeler ilk girişten bir gün sonra yapılmış görünsün
+        db.query(models.AuditLog).filter(
+            models.AuditLog.id > first_log, models.AuditLog.event.in_(("value_changed", "case_unlocked"))
+        ).update({"created_at": when + timedelta(days=1)})
+
+    for note in spec["updates"]:
+        db.add(models.ProtocolNote(project_id=project.id, text=note["text"], author_id=coordinator.id,
+                                   author_name=coordinator.full_name, created_at=now - timedelta(days=note["days_ago"])))
 
     # Admin ile koordinatörün gördüğü liste farklı olsun diye koordinatöre verilmemiş boş bir çalışma
     other = models.Project(title="Demo: Boş Çalışma", created_at=now - timedelta(days=90))
@@ -92,6 +104,18 @@ def build(db: Session):
     db.flush()
     _build_follow_up_study(db, now, team, entry, coordinator)
     db.commit()
+
+
+def _add_correction(db: Session, project, case, visit, var, fix: dict, who, coordinator):
+    """Denetim izinde görünsün diye bir değeri "önce yanlış girilmiş, sonra düzeltilmiş" yapar; son değer aynı kalır."""
+    db.flush()
+    log = db.query(models.AuditLog).filter_by(case_id=case.id, visit_id=visit.id, variable_id=var.id, event="value_set").one()
+    final, log.new_value = log.new_value, fix["first"]
+    if fix.get("after_unlock"):
+        for event in ("case_locked", "case_unlocked"):
+            case_service.audit.record(db, coordinator, project.id, event, case=case, visit=visit)
+        db.flush()
+    case_service.audit.record(db, who, project.id, "value_changed", case=case, visit=visit, var=var, old=fix["first"], new=final)
 
 
 def _add_study(db: Session, spec: dict, created_at: datetime, team, extra_summary: str = ""):

@@ -69,7 +69,7 @@ r=adm.post(f'/users/{uid["bora"]}/deactivate'); ok(r.status_code==303,'admin ara
 ok(bora.get('/dashboard').status_code==303,'pasife alınınca AÇIK oturum anında kapanır')
 c,r=login('bora'); ok(r.status_code==403 and 'pasif' in r.text,'pasif kullanıcı doğru şifreyle girerken açıklayıcı mesaj alır')
 c,r=login('bora','yanlissifre123'); ok(r.status_code==401 and 'pasif' not in r.text,'yanlış şifrede hesabın pasif olduğu sızdırılmaz')
-ok('Pasif' in adm.get('/dashboard').text and f'/users/{uid["bora"]}/activate' in adm.get('/dashboard').text,'dashboard pasif rozetini ve Etkinleştir düğmesini gösteriyor')
+ok('Pasif' in adm.get(f'/project/{pid}/members').text and f'/users/{uid["bora"]}/activate' in adm.get(f'/project/{pid}/members').text,'üyeler sayfası pasif rozetini ve Etkinleştir düğmesini gösteriyor')
 r=adm.post(f'/users/{uid["bora"]}/activate'); c,r=login('bora'); ok(r.status_code==303 and c.get('/dashboard').status_code==200,'yeniden etkinleştirilince giriş yapılır')
 ok(bora.get('/dashboard').status_code==303,'eski (pasife alma öncesi) çerez etkinleştirmeden sonra da geçersiz kalır')
 # diğer admin: araştırmacıyı yönetir, admin/master'ı yönetemez

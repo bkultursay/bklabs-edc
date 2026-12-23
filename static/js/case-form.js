@@ -3,6 +3,7 @@
 const form = document.getElementById("case-data-form");
 const fields = form ? [...form.querySelectorAll("[data-field]")] : [];
 const editable = !!document.getElementById("save");
+const preview = !!form && "preview" in form.dataset;
 const field = id => form.querySelector(`[data-field="${id}"]`);
 
 function showTab(id, focus) {
@@ -84,6 +85,7 @@ function refresh() {
     });
     document.getElementById("save").disabled = !n;
     document.getElementById("undo").hidden = !n;
+    if (preview) return;
     if (n) status.textContent = `${n} değişiklik kaydedilmedi`;
     else if (status.classList.contains("is-dirty")) status.textContent = "Kaydedilmemiş değişiklik yok";
     status.classList.toggle("is-dirty", n > 0);
@@ -118,6 +120,7 @@ if (editable) {
     });
     form.addEventListener("submit", e => {
         const bad = fields.find(isBlocking);
+        if (preview) { e.preventDefault(); return; }
         if (bad || !changed().length) {
             e.preventDefault();
             if (!bad) return;
@@ -129,7 +132,7 @@ if (editable) {
         form.elements.fields.value = changed().map(f => f.dataset.field).join(",");
         window.onbeforeunload = null;
     });
-    window.onbeforeunload = e => { if (changed().length) { e.preventDefault(); return ""; } };
+    window.onbeforeunload = e => { if (changed().length && !preview) { e.preventDefault(); return ""; } };
     document.addEventListener("keydown", e => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
             e.preventDefault();

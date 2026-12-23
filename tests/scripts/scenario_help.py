@@ -28,7 +28,7 @@ r=res.post('/login',data={'username':'ayse','password':'uzunsifre123'}); ok(r.st
 pages=help_docs.list_pages(web.DOCS_DIR)
 ok(len(pages)==9,'9 kılavuz sayfası yüklendi (%d)'%len(pages))
 for who,c in (('admin',adm),('araştırmacı',res)):
-    r=c.get('/yardim'); ok(r.status_code==200 and 'Yardım Merkezi' in r.text,who+': indeks 200')
+    r=c.get('/yardim'); ok(r.status_code==200 and '>Yardım</h1>' in r.text,who+': indeks 200')
     for p in pages:
         r=c.get('/yardim/'+p.slug)
         ok(r.status_code==200 and p.title in r.text and 'Son güncelleme' in r.text,who+': /yardim/%s 200'%p.slug)
@@ -72,6 +72,6 @@ import inspect
 ok('timedelta(days=7)' in inspect.getsource(accounts.create_invite),'davet kodu 7 gün')
 ok('timedelta(hours=24)' in inspect.getsource(accounts.create_reset_link) and '24 saat' in docs['baslarken'],'sıfırlama 24 saat = kılavuz')
 ok(cases.CASES_PER_PAGE==50 and '50 vaka' in docs['vaka-listesi'],'50 vaka/sayfa = kılavuz')
-ok('5 MB' in docs['calisma-kurulumu'] and protocol.PROTOCOL_IMAGE_MAX_BYTES==5*1024*1024,'protokol görseli 5 MB = kılavuz')
+ok('10 MB' in docs['calisma-kurulumu'] and protocol.FILE_MAX_BYTES==10*1024*1024 and protocol.FILES_PER_PROJECT==10,'protokol dosyası 10 MB, 10 dosya = kılavuz')
 ok(all(n in docs['calisma-kurulumu'] for n in builder.RESERVED_VAR_NAMES),'ayrılmış değişken adları kılavuzda')
 print('\nHATA:',len(fails)); [print(' -',f) for f in fails]

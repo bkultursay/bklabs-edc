@@ -1,12 +1,15 @@
 """Router'ların ortak web katmanı: yollar, şablonlar, statik dosyalar, çerez ve adres yardımcıları."""
 import os
 import sys
+from typing import Optional
+from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import audit
 from nav import nav
 
 if getattr(sys, 'frozen', False):
@@ -37,6 +40,28 @@ class SafeStaticFiles(StaticFiles):
 
 templates = Jinja2Templates(directory=os.path.join(RESOURCE_DIR, "templates"))
 templates.env.globals["nav"] = nav
+
+MONTHS = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
+
+
+def tr_date(value) -> str:
+    """UTC zamanı Türkiye saatine çevirip "23 Aralık 2026" yazar."""
+    local = audit.to_local(value)
+    return f"{local.day} {MONTHS[local.month - 1]} {local.year}"
+
+
+templates.env.filters["tr_date"] = tr_date
+templates.env.filters["tr_time"] = lambda value: audit.to_local(value).strftime("%H:%M")
+
+
+def members_url(project_id: Optional[int], error: str = "", msg: str = "") -> str:
+    """Hesap ve merkez işlemlerinden sonra dönülecek sayfa: çalışmanın üyeleri; çalışma yoksa çalışma listesi."""
+    query = urlencode({k: v for k, v in (("error", error), ("msg", msg)) if v})
+    return (f"/project/{project_id}/members" if project_id else "/dashboard") + (f"?{query}" if query else "")
+
+
+def wants_json(request: Request) -> bool:
+    return "application/json" in request.headers.get("accept", "")
 DOCS_DIR = os.path.join(RESOURCE_DIR, "docs")
 DEMO_MODE = os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 

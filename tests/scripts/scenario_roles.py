@@ -57,12 +57,12 @@ k.post(f'/projects/{pb}/cross-center'); ok(q(lambda db:db.get(models.Project,pb)
 k.post(f'/project/{pb}/sections/create',data={'title':'X'}); ok(q(lambda db:db.query(models.Section).filter_by(project_id=pb,title='X').count())==0,'yetkisiz projede bölüm eklenemez')
 k.post(f'/project/{pa}/sections/create',data={'title':'Y'}); ok(q(lambda db:db.query(models.Section).filter_by(project_id=pa,title='Y').count())==1,'yetkili projede bölüm eklenir')
 n=q(lambda db:db.query(models.InviteToken).count()); k.post('/invites/create',data={'project_id':pb,'site_id':sid,'email':''}); ok(q(lambda db:db.query(models.InviteToken).count())==n,'yetkisiz proje için davet oluşturulamaz')
-k.post(f'/projects/{pb}/members',data={'user_ids':[uid('cem')]}); ok(members(pb)==sorted([uid('ayse'),uid('bora')]),'yetkisiz projenin üyeleri değiştirilemez')
+k.post(f'/projects/{pb}/members/add',data={'user_id':uid('cem')}); k.post(f'/projects/{pb}/members/{uid("bora")}/remove'); ok(members(pb)==sorted([uid('ayse'),uid('bora')]),'yetkisiz projenin üyeleri değiştirilemez')
 
 # --- kullanıcı listesi kapsamı
-d=k.get('/dashboard').text
+d=k.get(f'/project/{pa}/members').text
 ok('cem' in d and 'ayse' not in d and 'bora' not in d,'koordinatör yalnızca kendi projesindeki araştırmacıları listede görür')
-ok('Master Admin' not in d,'koordinatör master hesabını listede görmez')
+ok('Master admin' not in d,'koordinatör master hesabını listede görmez')
 ok('Koordinatör yap' not in d and 'Araştırmacı yap' not in d,'koordinatör rol değiştirme düğmesi görmez')
 ok(f'/users/{uid("cem")}/deactivate' in d,'kendi araştırmacısı için pasife alma düğmesi var')
 k.post(f'/users/{uid("ayse")}/deactivate'); ok(q(lambda db:db.query(models.User).filter_by(username='ayse').first().is_active),'başka projenin araştırmacısı pasife alınamaz')
@@ -80,11 +80,11 @@ k.post(f'/sites/{bid}/delete'); ok(q(lambda db:db.get(models.Site,bid)) is not N
 m.post(f'/sites/{bid}/rename',data={'name':'Bursa2'}); ok(q(lambda db:db.get(models.Site,bid).name)=='Bursa2','master merkezi yeniden adlandırır')
 
 # --- master: rol değiştirme ve tüm kapsam
-d=m.get('/dashboard').text
+d=m.get('/dashboard').text+m.get(f'/project/{pa}/members').text+m.get(f'/project/{pb}/members').text
 ok('Proje A' in d and 'Proje B' in d and 'ayse' in d and 'koord' in d,'master tüm proje ve kullanıcıları görür')
 ok('Koordinatör yap' in d and 'Araştırmacı yap' in d,'master rol değiştirme düğmelerini görür')
 m.post(f'/users/{uid("ayse")}/role',data={'role':'coordinator'}); ok(role('ayse')=='admin','master araştırmacıyı koordinatör yapar')
-ay=login('ayse'); d=ay.get('/dashboard').text
+ay=login('ayse'); d=ay.get('/dashboard').text+ay.get(f'/project/{pb}/members').text
 ok('Proje B' in d and 'Proje A' not in d,'yeni koordinatör üyesi olduğu projeyi yönetir (diğerini görmez)')
 ok(ay.get(f'/project/{pb}/builder').status_code==200 and ay.get(f'/project/{pa}/builder').status_code==303,'yeni koordinatör yalnızca kendi projesinin tasarımını açar')
 ok('bora' in d,'yeni koordinatör kendi projesindeki araştırmacıyı görür')
@@ -95,14 +95,14 @@ m.post(f'/users/{uid("ayse")}/role',data={'role':'researcher'}); ok(role('ayse')
 ok(ay.get(f'/project/{pb}/builder').status_code==303,'geri çevrilen kullanıcı yönetim ekranlarına giremez')
 m.post(f'/users/{uid("admin")}/role',data={'role':'researcher'}); ok(role('admin')=='admin','master hesabının rolü değiştirilemez')
 # master koordinatöre yetki verir (Üyeler) ve geri alır
-m.post(f'/projects/{pb}/members',data={'user_ids':[uid('ayse'),uid('bora'),uid('koord')]})
+m.post(f'/projects/{pb}/members/add',data={'user_id':uid('koord')})
 ok(uid('koord') in members(pb),'master koordinatöre ikinci proje yetkisi verir')
 ok('Proje B' in k.get('/dashboard').text,'koordinatör yeni yetkili projeyi görür')
-m.post(f'/projects/{pb}/members',data={'user_ids':[uid('ayse'),uid('bora')]})
+m.post(f'/projects/{pb}/members/{uid("koord")}/remove')
 ok(uid('koord') not in members(pb) and k.get(f'/project/{pb}/builder').status_code==303,'yetki geri alınınca erişim kapanır')
 # koordinatör üye listesi düzenlerken koordinatör yetkisini silemez
-m.post(f'/projects/{pa}/members',data={'user_ids':[uid('koord'),uid('cem')]})
-k.post(f'/projects/{pa}/members',data={'user_ids':[]}); ok(uid('koord') in members(pa) and uid('cem') not in members(pa),'koordinatör araştırmacı üyeliklerini yönetir, koordinatör üyeliğini silemez')
+ortak=k.post(f'/projects/{pa}/members/{uid("koord")}/remove')
+k.post(f'/projects/{pa}/members/{uid("cem")}/remove'); ok(uid('koord') in members(pa) and uid('cem') not in members(pa),'koordinatör araştırmacı üyeliklerini yönetir, koordinatör üyeliğini silemez')
 # masterın koordinatörü pasife alması
 m.post(f'/users/{uid("koord")}/deactivate'); ok(k.get('/dashboard').status_code==303,'master koordinatörü pasife alır, oturumu kapanır')
 # eski veritabanı geçişi

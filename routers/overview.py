@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import database
 import models
+import protocol_service
 import visit_service
 from guards import current_user, member_project
 from permissions import can_edit_case, visible_cases
@@ -69,6 +70,7 @@ def overview(
             "request": request, "user": user, "project": project, "visits": visits, "multi_visit": len(visits) > 1,
             "waiting": waiting[:SHOWN], "waiting_count": len(waiting), "site_rows": site_rows, "total_cases": len(cases),
             "locked_totals": {v.id: sum(r["locked"][v.id] for r in site_rows) for v in visits},
-            "has_form": any(plan.values()), "user_initials": get_user_initials(user.full_name),
+            "has_form": any(plan.values()), "news": protocol_service.news(db, user, project),
+            "user_initials": get_user_initials(user.full_name),
         },
     )

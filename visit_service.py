@@ -90,6 +90,9 @@ def fill_status(filled: int, total: int) -> str:
 
 def suggest_code(name: str) -> str:
     text = unicodedata.normalize("NFKD", name.translate(_TR)).encode("ascii", "ignore").decode().lower()
+    timed = re.fullmatch(r"\s*(\d+)\W*(ay|hafta|yil|gun)\s*", text)
+    if timed:  # "3. ay" -> ay3
+        return timed[2] + timed[1]
     return re.sub(r"[^a-z0-9]+", "_", text).strip("_")[:20].strip("_")
 
 

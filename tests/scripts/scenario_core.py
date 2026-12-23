@@ -35,7 +35,7 @@ routers.protocol.import_legacy_protocols()
 with database.SessionLocal() as db:
     p=db.query(models.Project).get(1)
     ok(p.protocol_summary=='Eski özet' and p.protocol_inclusion=='A\nB','eski protokol JSON veritabanına aktarıldı')
-    ok(p.protocol_image_type=='image/png','eski PNG görseli aktarıldı (SVG alınmadı)')
+    ok(db.query(models.ProtocolFile).filter_by(project_id=p.id).one().content_type=='image/png','eski PNG görseli aktarıldı (SVG alınmadı)')
 ok(not os.listdir(LEG) and len(os.listdir(run+'/legacy_protocols_backup'))==3,'eski dosyalar (SVG dahil) yedek klasöre taşındı')
 
 # --- proje + merkez + kullanıcılar kurulumu
@@ -80,14 +80,13 @@ ex.post('/login',data={'username':'ayse','password':'uzunsifre123'}); ex.get('/l
 
 # --- 3) dashboard apostrof + sayı sızıntısı
 adm.post('/invites/create',data={'project_id':1,'site_id':sB,'email':''})
-d=adm.get('/dashboard').text
+d=adm.get('/project/1/members').text
 ok('data-name="Bakırköy&#39;ün Merkezi"' in d and "confirm('{{" not in d and "confirm('Bak" not in d,'merkez silme onayı apostrofta bozulmuyor')
-ok('data-url=' in d and "copyInviteLink('http" not in d,'davet linki kopyalama data-url ile')
+ok('data-copy="' in d and '/register?token=' in d,'davet linki kopyalama data-copy ile')
 # --- ayse'yi projeye ekle, sadece kendi merkezinin vakaları
-adm.post(f'/projects/{pid}/members',data={'user_ids':[2,3]})
+[adm.post(f'/projects/{pid}/members/add',data={'user_id':i}) for i in (2,3)]
 with database.SessionLocal() as db:
     ids={u.username:u.id for u in db.query(models.User)}
-adm.post(f'/projects/{pid}/members',data={'user_ids':[ids['ayse'],ids['bora']]})
 # builder: bölüm + değişkenler
 adm.post(f'/project/{pid}/sections/create',data={'title':'Lab'})
 with database.SessionLocal() as db: sec=db.query(models.Section).first().id
@@ -122,7 +121,7 @@ r=a.post(f'/project/{pid}/cases/{cid}/save',data={'section_id':sec,f'var_{vc}':'
 def ed(vid,**kw):
     d=dict(label='X',var_name='sex',var_type='single_choice',display_style='radio',choice_codes=['0','1'],choice_labels=['E','K'],unit='',min_val='',max_val=''); d.update(kw)
     return adm.post(f'/project/{pid}/variables/{vid}/edit',data=d)
-ok('veri var' in (err(ed(vs,var_type='text')) or ''),'veri varken tip değişikliği engellendi')
+ok('veri girilmiş' in (err(ed(vs,var_type='text')) or ''),'veri varken tip değişikliği engellendi')
 ok('kaldırılamaz' in (err(ed(vs,choice_codes=['0','2'],choice_labels=['E','D'])) or ''),'kullanılan seçenek kodu silinemiyor')
 ok(err(ed(vs,choice_codes=['0','1','2','3'],choice_labels=['E','K','D','Bilinmiyor'],label='Cinsiyet'))is None,'yeni seçenek eklemek serbest')
 ok(err(ed(vc,var_name='creat',var_type='numeric',label='Kreatinin 2',unit='mg/dL'))is None,'sayısal değişkeni düzenleme serbest')
@@ -192,7 +191,7 @@ ok('X-Frame-Options' in r.headers and r.headers.get('x-content-type-options')=='
 # --- 2) şifre sıfırlama
 r=adm.post(f'/users/{ids["ayse"]}/reset-link'); 
 with database.SessionLocal() as db: rt=db.query(models.PasswordResetToken).first().token
-ok('/reset?token='+rt in adm.get('/dashboard#users').text,'dashboardda sıfırlama linki görünüyor')
+ok('/reset?token='+rt in adm.get(f'/project/{pid}/members').text,'üyeler sayfasında sıfırlama linki görünüyor')
 y=client(); r=y.get('/reset?token='+rt); ok('name="password2"' in r.text,'sıfırlama sayfası açılıyor')
 r=y.post('/reset',data={'token':rt,'password':'kisa','password2':'kisa'}); ok(r.status_code==400,'sıfırlamada kısa şifre reddedildi')
 r=y.post('/reset',data={'token':rt,'password':'yenisifre1234','password2':'yenisifre1234'}); ok('güncellendi' in r.text,'şifre sıfırlandı')
@@ -207,17 +206,24 @@ a=client(); a.post('/login',data={'username':'ayse','password':'yenisifre1234'})
 ok(a.get('/dashboard').status_code==200,'yeni şifreyle yeniden giriş')
 
 # --- 4) protokol
-r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'s','inclusion':'i','exclusion':'e'},files={'flowchart':('x.svg',b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>','image/svg+xml')}); ok('error=' in r.headers['location'],'SVG yükleme reddedildi')
-r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'s','inclusion':'i','exclusion':'e'},files={'flowchart':('x.png',b'<svg onload=1>','image/png')}); ok('error=' in r.headers['location'],'PNG adlı SVG içerik reddedildi (içerik kontrolü)')
-r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'s','inclusion':'i','exclusion':'e'},files={'flowchart':('x.png',b'\x89PNG\r\n\x1a\n'+b'0'*(5*1024*1024+10),'image/png')}); ok('error=' in r.headers['location'],'5 MB üstü reddedildi')
-r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'Yeni','inclusion':'i','exclusion':'e'},files={'flowchart':('x.png',PNG,'image/png')}); ok('saved=1' in r.headers['location'],'geçerli PNG kaydedildi')
-r=a.get(f'/project/{pid}/protocol/image'); ok(r.status_code==200 and r.headers['content-type']=='image/png' and r.headers.get('x-content-type-options')=='nosniff' and r.content==PNG,'üye görseli yetkili route’tan alıyor (nosniff)')
-r=client().get(f'/project/{pid}/protocol/image'); ok(r.status_code==401,'girişsiz görsel 401')
+FL=f'/project/{pid}/protocol/files'
+def nfile(): return database.SessionLocal().query(models.ProtocolFile).filter_by(project_id=pid).count()
+def up(name,data,c=None): return (c or adm).post(FL+'/create',files={'upload':(name,data,'application/octet-stream')})
+n0=nfile()
+r=up('x.svg',b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'); ok('error=' in r.headers['location'],'SVG yükleme reddedildi')
+r=up('x.png',b'<svg onload=1>'); ok('error=' in r.headers['location'],'PNG adlı SVG içerik reddedildi (içerik kontrolü)')
+r=up('x.png',b'\x89PNG\r\n\x1a\n'+b'0'*(10*1024*1024)); ok('error=' in r.headers['location'] and nfile()==n0,'10 MB üstü reddedildi')
+up('..\\gizli/akış şeması<b>.png',PNG); up('protokol v2.pdf',b'%PDF-1.7 ...'); up('kacak.pdf',b'%PDF-1.7',a); ok(nfile()==n0+2,'PNG ve PDF kaydedildi, araştırmacı yükleyemez')
+png,pdf=[(f.id,f.name) for f in database.SessionLocal().query(models.ProtocolFile).filter_by(project_id=pid).order_by(models.ProtocolFile.id)][-2:]
+ok(png[1]=='akış şeması<b>.png','dosya adından yol ve denetim karakterleri atılır')
+r=a.get(f'{FL}/{png[0]}'); ok(r.status_code==200 and r.headers['content-type']=='image/png' and r.headers.get('x-content-type-options')=='nosniff' and 'sandbox' in r.headers['content-security-policy'] and r.content==PNG,'üye dosyayı yetkili route’tan alıyor (nosniff, sandbox)')
+r=client().get(f'{FL}/{png[0]}'); ok(r.status_code==303,'girişsiz dosya açılmaz')
 with database.SessionLocal() as db:
     outsider=models.User(username='out',email='o@x.com',password_hash=auth.hash_password('xxxxxxxxxx1'),full_name='Out',role='researcher'); db.add(outsider); db.commit()
-o=client(); o.post('/login',data={'username':'out','password':'xxxxxxxxxx1'}); ok(o.get(f'/project/{pid}/protocol/image').status_code==404,'proje üyesi olmayan görseli göremiyor')
-r=a.get(f'/project/{pid}/protocol'); ok('/protocol/image?v=2' in r.text and 'Yeni' in r.text,'protokol sayfası DB içeriğini gösteriyor')
-r=adm.post(f'/project/{pid}/protocol/save',data={'summary':'Yeni','inclusion':'i','exclusion':'e','remove_image':'1'}); ok(adm.get(f'/project/{pid}/protocol/image').status_code==404,'görsel kaldırılabiliyor')
+o=client(); o.post('/login',data={'username':'out','password':'xxxxxxxxxx1'}); ok(o.get(f'/project/{pid}/protocol/files/{png[0]}').status_code==303,'proje üyesi olmayan dosyayı göremiyor')
+adm.post(f'/project/{pid}/protocol/save',data={'summary':'Yeni','inclusion':'i','exclusion':'e'}); r=a.get(f'/project/{pid}/protocol'); ok(f'{FL}/{pdf[0]}"' in r.text and 'Yeni' in r.text and '<b>.png' not in r.text and 'Metni düzenle' not in r.text,'protokol sayfası: metin ve dosyalar, ad kaçışlı, araştırmacıda düzenleme yok')
+for i in range(12): up(f'd{i}.pdf',b'%PDF-1.7')
+ok(nfile()==10 and '10 dosya sınırına' in adm.get(f'/project/{pid}/protocol').text,'en çok 10 dosya'); adm.post(f'{FL}/{png[0]}/delete'); ok(adm.get(f'{FL}/{png[0]}').status_code==404 and nfile()==9,'dosya kaldırılır')
 
 # şablonlar render ediliyor
 for u_,cl in [(f'/project/{pid}/builder',adm),(f'/project/{pid}/analysis',adm),(f'/project/{pid}/cases/{cid}',a),('/profile',a),(f'/project/{pid}/cases',adm)]:

@@ -12,6 +12,14 @@
         </header>
         {% include '_new_case.html' %}
 
+        {% if news %}
+        <div class="ui-set" style="gap: 10px 24px; padding: 16px 20px; border-radius: 14px; background: var(--tint)" data-tour="news">
+            <div style="flex: 1 1 360px; min-width: 0"><div class="ui-sub" style="color: #3d4d60">Protokol güncellemesi, {{ news.note.created_at|tr_date }}{% if news.count > 1 %} (okunmamış {{ news.count }} güncelleme var){% endif %}</div><div style="font-weight: 600; white-space: pre-line; overflow-wrap: anywhere">{{ news.note.text|truncate(300) }}</div></div>
+            <a href="/project/{{ project.id }}/protocol" class="ui-link">Protokole git</a>
+            <form action="/project/{{ project.id }}/protocol/read" method="POST"><input type="hidden" name="note_id" value="{{ news.note.id }}"><button type="submit" class="ui-btn">Okudum</button></form>
+        </div>
+        {% endif %}
+
         {% if not has_form %}
         <section>
             <h2 class="ui-h2">Formda henüz soru yok</h2>
@@ -78,6 +86,5 @@
         </section>
         {% endif %}
     </main>
-    <script>lucide.createIcons();</script>
 </body>
 {% endblock %}

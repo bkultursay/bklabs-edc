@@ -1,0 +1,2 @@
+{% if error %}<div class="ui-error" role="alert">{{ error }}</div>{% endif %}
+<div id="ui-note" class="ui-ok" role="status"{% if not msg %} hidden{% endif %}>{{ msg or '' }}</div>
