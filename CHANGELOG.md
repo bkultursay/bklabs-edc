@@ -1,4 +1,18 @@
 # BKLabs - Revizyon ve Değişiklik Günlüğü
+## [Unreleased] - 2026-12-23 (Kendi verim: kullanıcının kendi dosyasıyla analiz)
+
+### Added
+- **Kendi verim** (`/kendi-verim`): bütün üyeler Excel (.xlsx), CSV veya SPSS (.sav) dosyalarını sitedeki analizlerle inceleyebilir. En çok 5 MB ve 10.000 satır.
+- Dosya tarayıcıda okunur ve saklanmaz. Sunucuya yalnızca o analizde kullanılan sütunlar gider; veritabanına ve denetim izine hiçbir şey yazılmaz. Sayfadan ayrılırken uyarı çıkar.
+- Hazırlık: T.C. numarası, telefon ve e-posta içeren sütunlar kullanılamaz, kişi adına benzeyenler ayrılır; tür tahmini, kategori etiketleri; metin, 999 kodu, farklı yazım, iki bilgili hücre ve belirsiz tarih soruları satır numarasıyla.
+- R kodu kullanıcının dosyasını okuyup hazırlıktaki seçimleri uygular.
+- Örnek Excel (sentetik) ve dosya hazırlama kılavuzu. Demo ziyaretçisi dosya yükleyemez, örnek dosyayla dener. Araştırmacı turuna bir adım eklendi.
+- Testler: `scenario_own.py`, `own_prep.test.js`.
+
+### Changed
+- Menüde **Analiz** herkese görünür. İzni olmayan araştırmacıda Kendi verim'i açar; izni olanlar başlığın yanından **Çalışma verisi / Kendi verim** arasında geçer. Çalışma verisinin izin kuralı değişmedi.
+- İndirilen Word ve Excel dosyalarında hangi verinin analiz edildiği yazar.
+
 ## [Unreleased] - 2026-12-23 (Yeni tasarım, Paket 2: kurulum ekranları, denetim izi, protokol)
 
 ### Added

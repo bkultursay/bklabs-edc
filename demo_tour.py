@@ -5,7 +5,7 @@ Her adım: hangi sayfa (url), sayfadaki hangi öğe (hedef: CSS seçici), başl�
 """
 ROLE_CARDS = [
     {"key": "arastirmaci", "title": "Araştırmacı", "text": "Hasta ekler ve veri girer.",
-     "learn": ["Vaka açma ve değer girme", "Aralık uyarısı ve “Veri yok” işareti", "3. ay takibi ve kilitli kayıt"]},
+     "learn": ["Vaka açma ve değer girme", "Aralık uyarısı ve “Veri yok” işareti", "3. ay takibi ve kilitli kayıt", "Kendi dosyanızla analiz"]},
     {"key": "koordinator", "title": "Koordinatör", "text": "Yetkili olduğu çalışmayı yönetir.",
      "learn": ["Form ve zaman noktaları", "Davet, kilitleme, dışa aktarma", "Regresyon, Cox, Kaplan-Meier, ROC ve denetim izi"]},
     {"key": "admin", "title": "Admin", "text": "Tüm sistemi yönetir.",
@@ -73,6 +73,8 @@ STEPS = {
          "text": "3. ay verisini buradan açarsınız. Burada yalnızca tekrarlanan alanlar vardır; yaş yeniden sorulmaz."},
         {"url": _CASES + "/{a001}?visit_id={baslangic}", "target": "[data-tour=locked]", "title": "Kilitli kayıt",
          "text": "Kilitli kaydı görebilir ama değiştiremezsiniz. Düzeltme gerekirse koordinatör kilidi açar."},
+        {"url": "/kendi-verim?p={p}", "target": "[data-tour=own]", "title": "Kendi verinizi analiz edin",
+         "text": "Kendi Excel dosyanızla aynı analizleri yapabilirsiniz. Dosya saklanmaz. Demoda dosya yüklenmez; “Örnek dosyayla dene”ye basıp adımları izleyin."},
     ],
     "koordinator": [
         {"url": "/dashboard", "target": "[data-tour=projects]", "title": "Çalışmalarınız",

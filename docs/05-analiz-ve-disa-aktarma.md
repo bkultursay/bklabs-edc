@@ -15,7 +15,32 @@ Sol menüdeki **Analiz** sayfasında kod yazmadan analiz yapabilirsiniz. Soldan 
 
 ### Kimler analiz yapabilir?
 
-Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar. İzin için master admin **Üyeler ve merkezler** sayfasında kişinin **Düzenle** kutusundaki **Analiz izni ver** düğmesini kullanır. Koordinatör izin veremez. İzni olmayanlar menüde bu bağlantıyı görmez.
+Master admin, çalışmanın koordinatörü ve master admin'in izin verdiği araştırmacılar. İzin için master admin **Üyeler ve merkezler** sayfasında kişinin **Düzenle** kutusundaki **Analiz izni ver** düğmesini kullanır. Koordinatör izin veremez. İzni olmayanlar çalışma verisini analiz edemez; **Analiz** onlarda doğrudan [Kendi verim](#kendi-verim) sayfasını açar.
+
+### Kendi verim
+
+Kendi Excel (.xlsx), CSV veya SPSS (.sav) dosyanızla aynı analizleri yapabilirsiniz. Bütün üyelere açıktır. Çalışma verisini analiz etme izniniz varsa sayfa başlığının yanındaki **Çalışma verisi / Kendi verim** düğmesiyle geçersiniz; iki veri birleştirilmez.
+
+**Dosyanız saklanmaz.** Dosya tarayıcınızda açılır. Sunucuya yalnızca o analizde kullandığınız sütunlar gider ve sonuç hesaplanınca silinir. Sayfadan ayrılınca hazırlık da silinir; site sizi önce uyarır.
+
+Dosyanızı hazırlarken:
+
+- İlk satırda sütun adları olsun, her satır bir hasta olsun. 3. ay ölçümü yeni satıra değil yeni sütuna yazılır.
+- Var için 1, yok için 0 yazın. Boş hücre "yok" değil, eksik veri sayılır.
+- Her hücreye tek bilgi yazın: 120/80 yerine sistolik ve diyastolik diye iki sütun.
+- Birimi hücreye değil sütun adına yazın: kreatinin (mg/dL).
+- Ad, T.C. numarası, telefon, e-posta ve adres sütunlarını silin.
+
+Sonra üç adım vardır:
+
+1. **Dosya:** En çok 5 MB ve 10.000 satır. Örnek Excel dosyasını indirip biçimine bakabilirsiniz.
+2. **Sütunlar:** Kullanacağınız sütunları, tabloda görünecek adlarını, birimlerini, türlerini ve kategori etiketlerini seçin. Kimlik bilgisi olabilecek sütunlar kendiliğinden çıkarılır.
+3. **Kontrol:** Site sorunlu hücreleri Excel'deki satır numarasıyla gösterir: sayı sütununda metin, 999 gibi eksik veri kodları, farklı yazılmış kategoriler, belirsiz tarihler. Hepsini yanıtlayınca analiz başlar. Hücreler sitede düzeltilmez; Excel'de düzeltip dosyayı yeniden yükleyebilirsiniz.
+
+R kodu bu sayfada kendi dosyanızı okur ve hazırlıkta yaptığınız seçimleri uygular.
+
+!!! warning "Kimlik denetimi kusursuz değildir"
+    Site T.C. numarası, telefon ve e-postayı tanır, kişi adına benzeyen sütunları ayırır. Notların içine yazılmış bir adı ise kaçırabilir. Dosyayı seçmeden önce siz de bakın.
 
 ### Analiz türleri
 

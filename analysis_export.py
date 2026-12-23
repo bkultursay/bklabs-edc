@@ -7,6 +7,13 @@ from analysis_engine import Report, Table
 from analysis_text import SUP, Words
 
 
+def download(kind: str, report: Report, w: Words) -> tuple:
+    """(içerik, dosya türü). kind: docx veya xlsx"""
+    if kind == "docx":
+        return to_docx(report, w), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return to_xlsx(report, w), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
 def _stamp(w: Words) -> str:
     return w("report_generated", d=datetime.now(audit.TR_TZ).strftime("%d.%m.%Y" if w.lang == "tr" else "%Y-%m-%d"))
 
@@ -93,6 +100,8 @@ def to_docx(report: Report, w: Words) -> bytes:
     title = doc.add_paragraph()
     run = title.add_run(report.title)
     run.bold, run.font.size = True, Pt(14)
+    if report.source:
+        doc.add_paragraph(report.source)
     doc.add_paragraph(_flow_line(report))
     for t in report.tables:
         add(t)
@@ -136,7 +145,8 @@ def to_xlsx(report: Report, w: Words) -> bytes:
 
     put(1, 1, report.title, Font(bold=True, size=13), measure=False)
     put(2, 1, _flow_line(report), measure=False)
-    r = 4
+    put(3, 1, report.source, measure=False)
+    r = 5
     for t in report.tables:
         put(r, 1, t.title, bold, measure=False)
         r += 1

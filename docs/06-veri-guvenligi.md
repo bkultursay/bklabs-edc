@@ -1,7 +1,7 @@
 ---
 baslik: Veri güvenliği
 kimler: Herkes
-guncelleme: 2026-12-21
+guncelleme: 2026-12-23
 ozet: Kimlik bilgisi girmeme kuralı ve hesap güvenliği için temel alışkanlıklar.
 ---
 
@@ -19,6 +19,10 @@ Vakayı yalnızca çalışmaya özgü bir kodla tanımlayın. Kodu gerçek kişi
 
 !!! warning "Test ortamı"
     Sayfanın üstünde "Test ortamı" bandı varsa bu sürüm yalnızca deneme içindir. Bu sürüme gerçek hasta verisi girmeyin; veriler silinebilir. Gerçek çalışma, ayrı ve kalıcı bir kurulumda yürütülecektir.
+
+## Kendi dosyanızı analiz ederken
+
+[Kendi verim](/yardim/analiz-ve-disa-aktarma) sayfasında seçtiğiniz dosya sitede saklanmaz. Yalnızca o analizde kullandığınız sütunlar şifreli bağlantıyla sunucuya gider, hesap bitince silinir ve denetim izine yazılmaz. Dosyada yine de kimlik bilgisi bulunmamalıdır ve veriyi kullanma yetkisi sizde olmalıdır.
 
 ## Hesabınızı koruyun
 

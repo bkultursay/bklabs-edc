@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from sqlalchemy.orm import Session
 
+import export_service
 import models
 import visit_service
 from analysis_text import Words
@@ -130,10 +131,13 @@ class Study:
     """
 
     def __init__(self, db: Session, project: models.Project, w: Words, derived=None):
-        self.db, self.project, self.w = db, project, w
-        self.plan = visit_service.schedule(db, project)
-        self.variables = {v.id: v for sec in project.sections for v in sec.variables}
-        self.visits = {v.id: v for v in visit_service.active_visits(project, self.plan)}
+        self.db, self.project = db, project
+        plan = visit_service.schedule(db, project)
+        self._start(w, plan, {v.id: v for sec in project.sections for v in sec.variables},
+                    {v.id: v for v in visit_service.active_visits(project, plan)}, derived)
+
+    def _start(self, w: Words, plan: dict, variables: dict, visits: dict, derived) -> None:
+        self.w, self.plan, self.variables, self.visits = w, plan, variables, visits
         self.base: Dict[tuple, Pick] = {}
         self.total = 0
         self.derived: Dict[str, tuple] = {}
@@ -194,7 +198,7 @@ class Study:
                 raise AnalysisError("Seçilen değişken bulunamadı. Sayfayı yenileyip yeniden deneyin.")
             if var.id not in self.plan[visit.id]:
                 raise AnalysisError(f"“{var.label}” {visit.name} zaman noktasında toplanmıyor.")
-            many, extra = sum(var.id in ids for ids in self.plan.values()) > 1, {}
+            many, extra = sum(var.id in ids for ids in self.plan.values()) > 1, {"ordered": bool(getattr(var, "ordered", False))}
         if var.var_type not in allow:
             raise AnalysisError(f"“{var.label}” burada kullanılamaz: {_NEEDS.get(allow, 'yalnızca sayısal ve tek seçimli değişkenler analiz edilebilir')}.")
         transform = str(data.get("transform") or "none")
@@ -211,7 +215,7 @@ class Study:
     def load(self, picks: Sequence[Pick]) -> int:
         """Seçimlerin değerlerini ve kilit durumunu doldurur; çalışmadaki vaka sayısını döndürür."""
         base = {(p.var.id, p.visit.id): p for p in self.base.values()}
-        self.total = _read(self.db, self.project, list(base.values()))
+        self.total = self.read(list(base.values()))
         done = {key: (p.raw, p.locked, []) for key, p in base.items()}
         for key in self._defs:
             var, kind, item, sources = self.derived[key]
@@ -225,6 +229,19 @@ class Study:
             p.raw, p.locked, notes = done[(p.var.id, p.visit.id)]
             p.notes = list(notes)
         return self.total
+
+    def read(self, picks: Sequence[Pick]) -> int:
+        """Değerlerin geldiği yer. Kendi verim için own_data.OwnStudy bunu değiştirir."""
+        return _read(self.db, self.project, picks)
+
+    def r_names(self) -> dict:
+        """(değişken, zaman noktası) -> R'daki sütun adı"""
+        return export_service.wide_names(self.project, self.plan)
+
+    def r_head(self) -> List[str]:
+        return ["# Veri: Vakalar > Kilitlileri indir (.zip). Zip'i bir klasöre açın, bu dosyayı aynı klasöre koyup çalıştırın.",
+                "# Eksik paket varsa: install.packages(\"paket_adi\")", "",
+                "source(\"load_data.R\")  # df: vaka başına bir satır, yalnızca kilitli veriler"]
 
     def _derive(self, var, kind, item, sources, full):
         w, rows, first = self.w, [i for i, ok in enumerate(full) if ok], sources[0]

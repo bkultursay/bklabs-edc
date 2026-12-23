@@ -1,0 +1,5 @@
+{# Hangi verinin analiz edileceği. Çalışma verisi yalnızca izni olana görünür; izin sunucuda da denetlenir. #}
+<nav class="ui-seg" aria-label="Analiz edilecek veri">
+    <a href="/project/{{ project.id }}/analysis"{% if not own %} aria-current="page"{% endif %}>Çalışma verisi</a>
+    <a href="/kendi-verim?p={{ project.id }}"{% if own %} aria-current="page"{% endif %}>Kendi verim</a>
+</nav>

@@ -44,3 +44,44 @@ def test_scenario(script, tmp_path):
     assert proc.returncode == 0, f"Betik çökti (kod {proc.returncode}):\n{proc.stderr[-3000:]}"
     assert not failed, f"{len(failed)} kontrol başarısız:\n{detail}"
     assert passed, "Betik hiç kontrol çalıştırmadı"
+
+
+def _reader_cases(folder: Path) -> Path:
+    """Aynı tabloyu Excel, CSV ve SPSS olarak yazar; tarayıcıdaki okuyucunun hepsini aynı okuması beklenir."""
+    import csv
+    import json
+    from datetime import date, datetime
+
+    import openpyxl
+    import pandas as pd
+    import pyreadstat
+
+    head = ["Yaş <yıl> & x", "Ölçüm", "tarih", "metin"]
+    rows = [[50 + i, None if i % 7 == 3 else round(1.1 * i + 0.01, 2), date(1955 + i, 1 + i % 12, 1 + i % 28), ["Erkek", "ığüşöçİ \"a\"", "x < y & z"][i % 3]] for i in range(60)]
+    want = [[a, b, c.isoformat(), d] for a, b, c, d in rows]
+    cases = []
+    book = openpyxl.Workbook()
+    book.active.append(head)
+    for r in rows:
+        book.active.append(r)
+    book.active["C5"] = datetime(1958, 4, 4, 13, 30)
+    book.save(folder / "a.xlsx")
+    cases.append({"file": str(folder / "a.xlsx"), "rows": want})
+    for name, encoding, sep in (("a.csv", "utf-8-sig", ";"), ("b.csv", "cp1254", ","), ("c.csv", "utf-16", "\t")):
+        with open(folder / name, "w", encoding=encoding, newline="") as f:
+            csv.writer(f, delimiter=sep).writerows([head] + want)
+        cases.append({"file": str(folder / name), "rows": [[None if x is None else str(x) for x in r] for r in want]})
+    frame = pd.DataFrame(rows, columns=["yaş_uzun_değişken_adı", "olcum", "tarih", "metin"])
+    for name, more in (("a.sav", {}), ("b.sav", {"row_compress": True}), ("c.zsav", {"compress": True})):
+        pyreadstat.write_sav(frame, str(folder / name), column_labels=["Yaş", "Ölçüm", "", "Çok"], variable_value_labels={"yaş_uzun_değişken_adı": {50: "Elli ş"}}, **more)
+        cases.append({"file": str(folder / name), "rows": want, "columns": [["yaş_uzun_değişken_adı", "Yaş", [["50", "Elli ş"]]], ["olcum", "Ölçüm", []], ["tarih", "", []], ["metin", "Çok", []]]})
+    (folder / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
+    return folder / "cases.json"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node kurulu değil")
+def test_own_file_preparation(tmp_path):
+    """Kendi verim'in tarayıcıda çalışan bölümü (static/js/own-read.js, own-prep.js)."""
+    proc = subprocess.run(["node", str(ROOT / "tests" / "scripts" / "own_prep.test.js"), str(_reader_cases(tmp_path))],
+                          capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert proc.returncode == 0 and "TAMAM" in proc.stdout, proc.stderr[-3000:] + proc.stdout

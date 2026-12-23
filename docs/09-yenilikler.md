@@ -9,6 +9,7 @@ Bu sayfa yalnızca kullanıcıların fark edeceği başlıca değişiklikleri i�
 
 ## Aralık 2026
 
+- **Kendi verinizi analiz edin.** Excel, CSV veya SPSS dosyanızı seçip sitedeki bütün analizleri kullanabilirsiniz. Dosya saklanmaz; kimlik sütunları ayrılır ve sorunlu hücreler satır numarasıyla gösterilir.
 - **Yeni görünüm.** Sol menü artık çalışmanızın bölümlerini gösterir ve tek çalışması olan kişi girişte doğrudan çalışmasına gider. **Özet** sayfası sizi bekleyen vakaları listeler.
 - **Protokol güncellemeleri ve dosyaları.** Protokoldeki değişiklikler Özet sayfasında duyurulur; PDF ve görseller protokol sayfasına eklenebilir.
 - **Üyeler, merkezler ve davetler tek sayfada.** Kişiler merkezlerine göre sıralanır; davet ve şifre bağlantıları tek düğmeyle kopyalanır.

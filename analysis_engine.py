@@ -41,15 +41,17 @@ class Report:
     notes: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     flow: Optional[dict] = None
+    source: str = ""                    # hangi verinin analiz edildiği (indirilen dosyalarda yazar)
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def _flow(flow: Flow, w: Words) -> dict:
+    rows = [[w("flow_total"), flow.total], [w("flow_unlocked"), flow.unlocked], [w("flow_missing"), flow.missing], [w("flow_n"), flow.n]]
     return {
-        "rows": [[w("flow_total"), flow.total], [w("flow_unlocked"), flow.unlocked],
-                 [w("flow_missing"), flow.missing], [w("flow_n"), flow.n]],
+        "rows": [r for k, r in enumerate(rows) if k != 1 or not w.own],
+        "counts": [n for _, n in rows],
         "missing": [[name, k] for name, k in flow.by_var],
     }
 

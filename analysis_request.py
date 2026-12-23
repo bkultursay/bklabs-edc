@@ -15,13 +15,14 @@ DAYS = {"days": 1.0, "months": 30.4375, "years": 365.25}
 class Request:
     """İstekteki değişkenleri okur, verilerini yükler. R kodu üreticisi (analysis_rcode.py) de aynı nesneyi kullanır."""
 
-    def __init__(self, db: Session, project, data: dict, w: Words):
+    def __init__(self, db: Optional[Session], project, data: dict, w: Words, study=None):
+        """study: verinin geldiği yer farklıysa (own_data.OwnStudy) onu kuran işlev: study(w, derived)"""
         self.data, self.w, self.mode = data, w, data.get("mode")
         derived = [d for d in data.get("derived") or [] if isinstance(d, dict)] if isinstance(data.get("derived"), list) else []
         self.time_item = None
         if self.mode in ("cox", "km"):
             derived, self.time_item = self._time(data.get("time"), derived)
-        self.study = Study(db, project, w, derived)
+        self.study = study(w, derived) if study else Study(db, project, w, derived)
         self.items = self._list("vars")
         self.picks: List[Pick] = [self.study.pick(x) for x in self.items]
         self.group = self._one("group")

@@ -1,8 +1,8 @@
 /* Analiz sayfası: seçim paneli, sonuç tabloları ve grafikler.
    Hesap sunucuda yapılır (analysis_engine.py). Sunucudan gelen metinler yalnızca textContent ile basılır. */
-(function () {
+/** S: { base, space, visits, variables, examples } ve yalnızca Kendi verim'de own: true, pack: isteğe dosyanın sütunlarını ekler (own-data.js) */
+function startAnalysis(S) {
     'use strict';
-    var S = JSON.parse(document.getElementById('an-setup').textContent);
     var panel = document.getElementById('an-panel'), out = document.getElementById('an-out');
     var VARS = {}, VISITS = { 0: '' };
     S.variables.forEach(function (v) { VARS[v.id] = v; });
@@ -76,7 +76,7 @@
     function binary(v) { return isCat(v) && v.options.length === 2; }
     function model(more) { return Object.assign({ vars: {}, order: [], nested: false, inter: null }, more); }
     // Takip süresi ve olay, Cox ile Kaplan-Meier sekmelerinde ortaktır
-    var surv = { time: { kind: 'dates', first: null, second: null, source: null, unit: 'days' }, outcome: initial(firstVar(binary)), event: '' };
+    var surv = { time: { kind: 'dates', first: null, second: null, source: null, unit: 'days' }, outcome: initial(S.own && firstVar(function (v) { return binary(v) && /ölüm|ölen|eksitus|exitus|mortalite|olay|sonlan|nüks|death|died|event/i.test(v.label); }) || firstVar(binary)), event: '' };
     (function () {
         var dates = S.variables.filter(function (v) { return v.type === 'date'; });
         if (dates.length > 1) {
@@ -553,8 +553,8 @@
         return JSON.parse(JSON.stringify(body));
     }
     function post(path, body) {
-        return fetch('/project/' + S.project + '/analysis/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
-            if (r.redirected) throw new Error('Oturumunuz kapanmış veya analiz izniniz kaldırılmış. Sayfayı yenileyin.');
+        return fetch(S.base + '/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S.pack ? S.pack(body) : body) }).then(function (r) {
+            if (r.redirected) throw new Error(S.own ? 'Oturumunuz kapanmış. Yeni bir sekmede giriş yapıp bu sayfada devam edin; bu sayfayı yenilerseniz hazırlık silinir.' : 'Oturumunuz kapanmış veya analiz izniniz kaldırılmış. Sayfayı yenileyin.');
             if (!r.ok) return r.json().then(function (d) { throw new Error(d.error); }, function () { throw new Error('Sunucu yanıt vermedi. Biraz sonra yeniden deneyin.'); });
             return r;
         }, function () { throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.'); });
@@ -609,15 +609,15 @@
     /** Vaka akışı tek cümle: [çalışmadaki, kilitli olmayan, eksik verili, analize giren] */
     function flowText(n) {
         var en = last.lang === 'en', out = n[1] || n[2], bold = h('b', {}, n[3] + (en ? ' cases' : ' vaka'));
-        var rest = en ? ' analysed.' + (out ? ' Of ' + n[0] + ' cases in the study, ' + [n[1] ? n[1] + ' not locked' : '', n[2] ? n[2] + ' with missing data' : ''].filter(Boolean).join(' and ') + ' were excluded.' : '')
-            : ' analize girdi.' + (out ? ' Çalışmadaki ' + n[0] + ' vakadan ' + [n[1] ? 'kilitli olmayan ' + n[1] : '', n[2] ? 'verisi eksik ' + n[2] : ''].filter(Boolean).join(' ve ') + ' vaka çıkarıldı.' : '');
+        var rest = en ? ' analysed.' + (out ? ' Of ' + n[0] + ' cases in the ' + (S.own ? 'file' : 'study') + ', ' + [n[1] ? n[1] + ' not locked' : '', n[2] ? n[2] + ' with missing data' : ''].filter(Boolean).join(' and ') + ' were excluded.' : '')
+            : ' analize girdi.' + (out ? (S.own ? ' Dosyadaki ' : ' Çalışmadaki ') + n[0] + ' vakadan ' + [n[1] ? 'kilitli olmayan ' + n[1] : '', n[2] ? 'verisi eksik ' + n[2] : ''].filter(Boolean).join(' ve ') + ' vaka çıkarıldı.' : '');
         return h('p', { class: 'an-flow' }, bold, rest);
     }
     function render(rep) {
         out.classList.remove('an-stale');
         drawLang();
         function dl(kind, text) { var b = h('button', { type: 'button', class: 'an-btn', onclick: function () { download(kind, b); } }, text); return b; }
-        var head = h('div', { class: 'an-card' }, h('h2', { class: 'an-title' }, rep.title), flowText(rep.flow.rows.map(function (r) { return r[1]; })),
+        var head = h('div', { class: 'an-card' }, h('h2', { class: 'an-title' }, rep.title), flowText(rep.flow.counts),
             h('div', { class: 'an-acts' }, rep.tables.length ? h('span', { class: 'an-acts' }, dl('docx', 'Word indir'), dl('xlsx', 'Excel indir'), codeButton('R kodu', 'code'), codeButton('Yapay zekâ için kopyala', 'prompt')) : null, hidePanel()));
         if (rep.flow.missing.length) {
             head.append(h('p', { class: 'an-note' }, (last.lang === 'en' ? 'Missing values: ' : 'Eksik değer: ') + rep.flow.missing.map(function (m) { return m[0] + ' ' + m[1]; }).join(', ')));
@@ -655,7 +655,7 @@
         }
         var main = h('button', { type: 'button', class: 'an-run btn-primary', onclick: copy }, t[2]);
         var save = kind === 'code' ? h('button', { type: 'button', class: 'an-btn', onclick: function () { give(new Blob([content], { type: 'text/plain;charset=utf-8' }), 'bklabs-' + last.mode + '.R'); } }, '.R dosyası indir') : null;
-        var dialog = h('dialog', { class: 'an-dialog an-wide-dlg', 'aria-label': t[0] }, h('div', { class: 'an-panel an-dlg' }, h('h3', { class: 'an-title' }, t[0]), h('p', { class: 'an-hint' }, t[1]), area,
+        var dialog = h('dialog', { class: 'an-dialog an-wide-dlg', 'aria-label': t[0] }, h('div', { class: 'an-panel an-dlg' }, h('h3', { class: 'an-title' }, t[0]), h('p', { class: 'an-hint' }, S.own && kind === 'code' ? 'Kod, yüklediğiniz dosyayı okuyup hazırlıktaki seçimlerinizi uygular. İkisini aynı klasöre koyup çalıştırın.' : t[1]), area,
             h('div', { class: 'an-dlg-foot' }, done, h('button', { type: 'button', class: 'an-btn', onclick: function () { dialog.close(); } }, 'Kapat'), save, main)));
         dialog.addEventListener('close', function () { dialog.remove(); });
         document.body.append(dialog);
@@ -927,7 +927,7 @@
     function hello() {
         out.classList.remove('an-stale');
         out.replaceChildren(h('div', { class: 'an-card an-hint' }, S.variables.some(function (v) { return !reason(v); })
-            ? 'Soldan değişkenleri seçip “Analiz et” deyin.' : 'Bu çalışmada analiz edilebilecek sayısal veya tek seçimli değişken yok.'));
+            ? 'Soldan değişkenleri seçip “Analiz et” deyin.' : (S.own ? 'Bu dosyada' : 'Bu çalışmada') + ' analiz edilebilecek sayısal veya tek seçimli değişken yok.'));
     }
     /** Demo turunda hazır gelen seçimler (demo_tour.EXAMPLES). */
     function apply(mode, ex) {
@@ -944,4 +944,5 @@
     if (example) apply(wanted, example);
     draw(); drawLang(); hello();
     if (example) run(request());
-})();
+}
+if (document.getElementById('an-setup')) startAnalysis(JSON.parse(document.getElementById('an-setup').textContent));

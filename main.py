@@ -23,6 +23,7 @@ from routers import (
     login,
     members,
     overview,
+    own_data,
     profile,
     protocol,
     visits,
@@ -49,6 +50,6 @@ app.add_exception_handler(AccessDenied, redirect_denied)  # guards.py: yetkisiz 
 
 for module in (
     login, demo_area, dashboard, overview, members, accounts, profile, help, protocol, audit_log, builder, visits, cases, export,
-    analysis,
+    analysis, own_data,
 ):
     app.include_router(module.router)

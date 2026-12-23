@@ -52,6 +52,9 @@ uvicorn main:app --reload
 | `analysis_models.py`, `analysis_curves.py` | Regresyon ve Cox raporu; Kaplan-Meier ve ROC raporu |
 | `analysis_request.py`, `analysis_rcode.py` | İsteğin okunup rapora yönlendirilmesi; aynı isteğin R kodu ve yapay zekâ metni |
 | `analysis_text.py`, `analysis_export.py` | TR/EN çıktı metinleri; Word ve Excel dosyaları |
+| `routers/own_data.py`, `own_data.py` | Kendi verim: istekle gelen sütunların denetimi, `Study` yerine geçen `OwnStudy`, kullanıcının dosyasını okuyan R kodu. Veritabanına dokunmaz |
+| `static/js/own-read.js`, `own-prep.js`, `own-data.js` | Tarayıcıda dosya okuma (xlsx, csv, sav); kimlik denetimi, tür tahmini, sorunlar; ekranlar |
+| `demo_data/uret_ornek_excel.py` | Örnek Excel (`static/ornek/`); satır sayısı değişirse `own_data.SAMPLE_ROWS` da değişir |
 | `routers/audit_log.py` | Denetim izi ekranı (kaydı yazan: `audit.py`) |
 | `routers/help.py` | Yardım sayfaları |
 
@@ -70,6 +73,7 @@ python -m pytest -q -k audit   # yalnızca denetim izi senaryosu
 - `scenario_access.py`: tüm adresleri otomatik tarar; yetki kontrolü unutulan yeni bir proje sayfasını yakalar.
 - `scenario_models.py`: regresyon, Cox, KM ve ROC sonuçlarını R değerleriyle karşılaştırır. `analysis_rcode.py` değişirse üretilen betikler R'da yeniden çalıştırılmalıdır.
 - `scenario_analysis.py`: istatistik sonuçlarını R 4.6.0 değerleriyle karşılaştırır; `demo_data/sagkalim.csv` değişirse referanslar R'da yeniden hesaplanmalıdır.
+- `scenario_own.py`: aynı veriyi hem çalışma hem yüklenmiş dosya olarak analiz edip sonuçları karşılaştırır. `own_prep.test.js` (Node 20+): dosya okuma ve hazırlık; Node yoksa atlanır.
 - `tests/test_hygiene.py`: dış kaynaklı betik/yazı tipi yok, `main.py`'de route yok, router'lar bağlı, bağımlılıklar sabit, Python sürümü tutarlı.
 - GitHub'a her push'ta `.github/workflows/tests.yml` aynı testleri çalıştırır.
 

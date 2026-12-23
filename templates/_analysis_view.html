@@ -1,0 +1,17 @@
+{# Analiz türü sekmeleri, seçim paneli ve sonuç alanı: static/js/analysis.js doldurur #}
+<div class="ui-tabs" style="gap: 0 22px" role="tablist" aria-label="Analiz türü" data-tour="analysis">
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="table1" aria-controls="an-panel">Tablo 1</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="describe" aria-controls="an-panel">Tek değişken</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="compare" aria-controls="an-panel">Grup karşılaştırması</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="paired" aria-controls="an-panel">Eşleştirilmiş test</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="correlation" aria-controls="an-panel">Korelasyon</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="regression" aria-controls="an-panel">Regresyon</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="cox" aria-controls="an-panel">Cox</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="km" aria-controls="an-panel">Kaplan-Meier</button>
+    <button type="button" role="tab" class="ui-tab an-tab" data-mode="roc" aria-controls="an-panel">ROC</button>
+</div>
+
+<div class="an-grid">
+    <form id="an-panel" class="an-panel" role="tabpanel"></form>
+    <div id="an-out" class="an-out" data-tour="analysis-result" aria-live="polite"></div>
+</div>

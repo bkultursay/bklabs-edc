@@ -22,10 +22,7 @@ router = APIRouter()
 # Sol menü: bağlantı yalnızca izni olana gösterilir
 
 MAX_BODY = 64 * 1024
-FILES = {
-    "docx": (analysis_export.to_docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-    "xlsx": (analysis_export.to_xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-}
+KINDS = ("docx", "xlsx")
 
 
 @router.get("/project/{project_id}/analysis", response_class=HTMLResponse)
@@ -43,7 +40,7 @@ def analysis_page(
         {
             "request": request, "user": user, "project": project,
             "setup": {
-                "project": project.id,
+                "base": f"/project/{project.id}/analysis",
                 "space": request.state.demo.tag if getattr(request.state, "demo", None) else "",
                 "visits": [{"id": v.id, "name": v.name} for v in visits],
                 "variables": analysis_data.catalogue(project, plan),
@@ -64,7 +61,9 @@ async def _body(request: Request) -> dict:
 
 def _report(db: Session, project: models.Project, data: dict) -> tuple:
     w = Words(str(data.get("lang")))
-    return analysis_request.run(db, project, data, w), w
+    report = analysis_request.run(db, project, data, w)
+    report.source = w("source", t=project.title)
+    return report, w
 
 
 def _wrong_space(request: Request, data: dict) -> bool:
@@ -136,7 +135,7 @@ def download_analysis(
     data: dict = Depends(_body),
     db: Session = Depends(database.get_db),
 ):
-    if kind not in FILES:
+    if kind not in KINDS:
         return JSONResponse({"error": "Bilinmeyen dosya türü."}, status_code=404)
     if _wrong_space(request, data):
         return JSONResponse({"error": "Bu tarayıcıda demo alanı açıldı veya kapandı. Sayfayı yenileyin."}, status_code=409)
@@ -146,6 +145,6 @@ def download_analysis(
             raise AnalysisError("İndirilecek tablo yok.")
     except AnalysisError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    convert, mime = FILES[kind]
-    return Response(convert(report, w), media_type=mime,
+    content, mime = analysis_export.download(kind, report, w)
+    return Response(content, media_type=mime,
                     headers={"Content-Disposition": f'attachment; filename="bklabs-analiz.{kind}"', "Cache-Control": "no-store"})

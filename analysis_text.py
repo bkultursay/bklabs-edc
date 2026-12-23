@@ -78,6 +78,10 @@ TEXT = {
     "flow_unlocked": ("Kilitli olmadığı için çıkarılan", "Excluded: record not locked"),
     "flow_missing": ("Eksik veri nedeniyle çıkarılan", "Excluded: missing data"),
     "flow_n": ("Analize giren", "Analysed"),
+    "source": ("Veri: {t}, kilitli kayıtlar", "Data: {t}, locked records"),
+    # hatalar (yalnızca Türkçe)
+    "error_outcome": ("Sonuç değişkeninde en az 10 dolu ve kilitli vaka gerekir.",) * 2,
+    "error_survival": ("Takip süresi ve olay bilgisi dolu, kilitli yeterli vaka yok.",) * 2,
     # notlar
     "note_complete": (
         "Yalnızca seçilen tüm değişkenleri dolu olan vakalar kullanıldı (complete-case).",
@@ -256,15 +260,31 @@ TEXT = {
 }
 
 
+# Kendi verim (own_data.py): dosyada kilit ve çalışma yoktur
+OWN = {
+    "flow_total": ("Dosyadaki hasta", "Patients in file"),
+    "note_quantile": (
+        "{v}: grup sınırları ({c}) dolu tüm vakalardan hesaplandı (n = {n}).",
+        "{v}: cut points ({c}) derived from all patients with data (n = {n})."),
+    "note_bins_n": (
+        "Sınırlar dolu tüm vakalardan hesaplandı (n = {n}).",
+        "Cut points derived from all patients with data (n = {n})."),
+    "source": ("Veri: {t}", "Data: {t}"),
+    "error_outcome": ("Sonuç değişkeninde en az 10 dolu vaka gerekir.",) * 2,
+    "error_survival": ("Takip süresi ve olay bilgisi dolu yeterli vaka yok.",) * 2,
+}
+
+
 class Words:
     """w('key') -> seçili dildeki metin. Sayı biçimi de dile göredir (1,25 / 1.25)."""
 
-    def __init__(self, lang: str):
+    def __init__(self, lang: str, own: bool = False):
+        self.own = own
         self.lang = lang if lang in LANGS else "tr"
         self._i = LANGS.index(self.lang)
 
     def __call__(self, key: str, **kw) -> str:
-        text = TEXT[key][self._i]
+        text = (self.own and OWN.get(key) or TEXT[key])[self._i]
         return text.format(**kw) if kw else text
 
     def num(self, value, digits: int = 2) -> str:

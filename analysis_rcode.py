@@ -32,7 +32,7 @@ class Script:
     def __init__(self, r: Request, rep: Report):
         self.r, self.rep, self.w = r, rep, r.w
         study = r.study
-        self.columns = export_service.wide_names(study.project, study.plan)
+        self.columns = study.r_names()
         self.taken = set(self.columns.values()) | {"df", "d", "fit", "dd"}
         self.names, self.lines, self.packages, self.dictionary = {}, [], [], []
 
@@ -405,8 +405,7 @@ class Script:
         fn = {"regression": self.models, "cox": self.models}.get(self.r.mode) or getattr(self, self.r.mode)
         fn()
         packages = [f"library({p})" for p in self.packages]
-        head = ["# BKLabs: " + _r(self.rep.title), "# Veri: Vakalar > Kilitlileri indir (.zip). Zip'i bir klasöre açın, bu dosyayı aynı klasöre koyup çalıştırın.",
-                "# Eksik paket varsa: install.packages(\"paket_adi\")", "", "source(\"load_data.R\")  # df: vaka başına bir satır, yalnızca kilitli veriler", *packages, "", "# Değişkenler"]
+        head = ["# BKLabs: " + _r(self.rep.title), *self.r.study.r_head(), *packages, "", "# Değişkenler"]
         return "\n".join(head + self.lines) + "\n"
 
 

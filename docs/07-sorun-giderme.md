@@ -57,7 +57,8 @@ Dışa aktarma yalnızca koordinatör hesabında vardır ve yalnızca kilitli ve
 
 ## Analiz ekranı sonuç göstermiyor
 
-- Menüde **Analiz** bağlantısı yoksa izniniz yoktur; izni master admin verir.
+- **Analiz** sayfasında **Çalışma verisi** seçeneği yoksa izniniz yoktur; izni master admin verir. Kendi dosyanızı izin olmadan da analiz edebilirsiniz.
+- Dosyanız açılmıyorsa Excel'de açıp şifresiz .xlsx olarak yeniden kaydedin. Eski .xls dosyaları açılmaz.
 - “Bu seçimle analize giren vaka yok” yazıyorsa seçilen zaman noktası henüz kilitlenmemiştir. Yalnızca kilitli veriler kullanılır.
 - “Bu şekilde bölünemiyor” uyarısında aynı değer çok tekrarlanıyordur; quartil yerine medyan seçin veya bölme değerini kendiniz yazın.
 - Bir testin yanında **hesaplanamadı** yazıyorsa veri yetersizdir ya da tüm değerler aynıdır.

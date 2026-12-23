@@ -161,7 +161,7 @@ def _choose_event(col: Column, event) -> int:
 def outcome_regression(pick: Pick, total: int, event, w: Words) -> Outcome:
     rows = [i for i in range(total) if pick.raw[i] is not None]
     if len(rows) < 10:
-        raise AnalysisError("Sonuç değişkeninde en az 10 dolu ve kilitli vaka gerekir.")
+        raise AnalysisError(w("error_outcome"))
     col = build(pick, rows, w)
     if col.numeric:
         y = dict(zip(rows, col.values))
@@ -200,7 +200,7 @@ def survival_outcome(time: Pick, event: Pick, code, total: int, w: Words, factor
         raise AnalysisError("Olay değişkeni iki seçenekli olmalı (ör. Hayır / Evet).")
     rows = [i for i in range(total) if time.raw[i] is not None and event.raw[i] is not None]
     if len(rows) < 5:
-        raise AnalysisError("Takip süresi ve olay bilgisi dolu, kilitli yeterli vaka yok.")
+        raise AnalysisError(w("error_survival"))
     col = build(event, rows, w)
     if len(col.levels) != 2:
         raise AnalysisError("Olay değişkeni iki seçenekli olmalı (ör. Hayır / Evet). Daha fazla seçenek varsa “Değişken türet” ile birleştirin.")
